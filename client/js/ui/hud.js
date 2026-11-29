@@ -68,7 +68,7 @@
     refs.pauseBtn.addEventListener('click', () => Net.pause(true));
     refs.resumeBtn.addEventListener('click', () => Net.pause(false));
     refs.leaveBtn.addEventListener('click', () => {
-      if (confirm('Leave this game? Your team keeps playing without you.')) location.href = location.pathname;
+      if (confirm('Leave this game? Your team keeps playing without you.')) { Net.forgetRun(); location.href = location.pathname; }
     });
     // Esc pauses, and Esc again resumes.
     document.addEventListener('keydown', (e) => {

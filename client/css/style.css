@@ -514,3 +514,14 @@ img { -webkit-user-drag: none; user-drag: none; }
   .menu-main .lead { font-size: 17px; }
   .how-to { width: 100%; }
 }
+
+/* the shop's Ready bar stays on screen on short laptop screens (it used to sit below the fold) */
+.shop-bottom { position: sticky; bottom: -32px; z-index: 5; margin: 0 -44px -32px; padding: 12px 44px 16px; background: linear-gradient(rgba(20,17,27,0), #14111B 30%); }
+@media (max-width: 600px) {
+  .shop-bottom { margin: 0 -16px -32px; padding: 10px 16px 14px; gap: 8px; }
+  .shop-bottom .team-strip { display: none; }   /* phones: just the count and the button; the crew list is in the lobby */
+  .shop-bottom .lobby-actions { width: 100%; justify-content: space-between; }
+  .shop-bottom #shop-ready { white-space: nowrap; flex: 1; }
+}
+/* the end screen's buttons stay on screen too */
+#end .end-buttons { position: sticky; bottom: -32px; z-index: 5; margin-bottom: -32px; padding: 14px 0 18px; background: linear-gradient(rgba(20,17,27,0), #14111B 35%); }

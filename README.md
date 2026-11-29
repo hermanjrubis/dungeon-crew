@@ -189,6 +189,14 @@ party only.
   Game settings live in `client/js/prefs.js` as `dc-pref-*`; the town reads the same localStorage, so mute, effects
   volume and screen shake apply there too.
 
+## When someone drops mid-run
+
+If a player refreshes or loses their connection during a run, the server keeps their hero standing for 60 seconds
+(`REJOIN_MS` in `server/hub.js`). Each player gets a secret pass in `game:start`; the browser keeps it in that tab
+(`sessionStorage`, `dc-run`) and, after a refresh or a dropped connection, rejoins with `room:rejoin` as the same
+hero, with their gold and gear. Leaving on purpose (Leave, Back to menu, Back to Eldmere) forgets the pass. Joining a
+run that already started is still not allowed.
+
 ## Tests
 
 ```bash

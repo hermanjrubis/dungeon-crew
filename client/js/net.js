@@ -57,6 +57,11 @@
     id: null, // my connection id, set as soon as the server says hello
     create: (name) => ask('room:create', { name }),
     join: (name, code) => ask('room:join', { name, code }),
+    rejoin: (code, token) => ask('room:rejoin', { code, token }),
+    // The pass to get my hero back after a refresh or a dropped connection (this tab only).
+    saveRun(code, token) { try { sessionStorage.setItem('dc-run', JSON.stringify({ code, token })); } catch (e) { /* private mode */ } },
+    savedRun() { try { const r = JSON.parse(sessionStorage.getItem('dc-run')); return r && r.code && r.token ? r : null; } catch (e) { return null; } },
+    forgetRun() { try { sessionStorage.removeItem('dc-run'); sessionStorage.removeItem('dc-retry'); } catch (e) { /* ignore */ } },
     pick: (choice) => ask('lobby:pick', choice),
     lock: (locked) => emit('lobby:lock', { locked }),
     start: () => ask('lobby:start', {}),

@@ -13,9 +13,20 @@ const { townHandlers } = require('./town');
 const DEBUG_GOLD = { 2: 300, 3: 500, 4: 900 };
 
 // debug: testing switches { floor: 3, room: 1, skipToShop: true }
+// A player who drops mid-run (refresh, Wi-Fi) has this long to come back as the same hero.
+const REJOIN_MS = 60 * 1000;
+function makePass() {   // a secret only that player's browser tab knows
+  const c = globalThis.crypto;
+  if (c && c.getRandomValues) return Array.from(c.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+}
+
 function createHub({ debug = {} } = {}) {
   const lobby = new Lobby();
-  const clients = new Map(); // id -> send(event, data)
+  const clients = new Map(); // player id -> send(event, data)
+  const alias = new Map();   // connection id -> player id, for players who came back on a new connection
+  const held = new Map();    // player id -> { code, until }: dropped mid-run, hero kept for REJOIN_MS
+  const pid = (connId) => alias.get(connId) || connId;
 
   const sendTo = (id, e, d) => {
     const send = clients.get(id);
@@ -31,6 +42,7 @@ function createHub({ debug = {} } = {}) {
     const players = [...room.players.values()].map(({ id, name, heroClass, color }) => ({ id, name, heroClass, color }));
     const game = new Game(players);
     room.game = game;
+    room.passes = new Map(players.map((p) => [p.id, makePass()]));
     if (debug.floor) {
       const floor = Math.max(1, Math.min(game.floors.length, Number(debug.floor)));
       game.startFloor(floor - 1);
@@ -48,7 +60,7 @@ function createHub({ debug = {} } = {}) {
     room.lastTick = Date.now();
     room.phaseSent = game.phase;
     sendLobby(room);
-    for (const pl of players) sendTo(pl.id, 'game:start', { you: pl.id, code: room.code });
+    for (const pl of players) sendTo(pl.id, 'game:start', { you: pl.id, code: room.code, token: room.passes.get(pl.id) });
     if (game.phase === 'shop') sendShop(room);
   }
 
@@ -62,6 +74,22 @@ function createHub({ debug = {} } = {}) {
     'town:descend': town['town:descend'],
     'room:create': (id, p, reply) => joined(id, lobby.createRoom(id, p.name), reply),
     'room:join': (id, p, reply) => joined(id, lobby.joinRoom(id, p.name, p.code), reply),
+    // Back after a refresh or a dropped connection: take your hero back with the pass from game:start.
+    'room:rejoin': (id, p, reply) => {
+      const room = lobby.rooms.get(String(p.code || '').trim().toUpperCase());
+      const token = typeof p.token === 'string' ? p.token : '';
+      const entry = room && room.passes && token ? [...room.passes].find(([, t]) => t === token) : null;
+      if (!entry || !room.game || lobby.roomOf(id)) return reply({ ok: false, error: 'That run is over' });
+      const me = entry[0];
+      if (!held.has(me)) return reply({ ok: false, error: 'That hero is still playing' });
+      held.delete(me);
+      clients.set(me, clients.get(id)); clients.delete(id); alias.set(id, me);
+      reply({ ok: true, you: me, code: room.code });
+      sendLobby(room);
+      sendTo(me, 'game:start', { you: me, code: room.code, token });
+      if (room.game.phase === 'shop') sendShop(room);
+      if (room.game.phase === 'done') sendTo(me, 'game:done', room.game.shopState());
+    },
     'lobby:pick': (id, p, reply) => {
       reply(lobby.pick(id, { heroClass: p.heroClass, color: p.color }));
       const room = lobby.roomOf(id);
@@ -114,13 +142,14 @@ function createHub({ debug = {} } = {}) {
     if (res.ok) sendLobby(lobby.roomOf(id));
   }
 
-  return {
+  const api = {
     connect(id, send) {
       clients.set(id, send);
     },
 
     // One message from a connected browser. Bad input never throws.
-    message(id, event, payload, reply = () => {}) {
+    message(connId, event, payload, reply = () => {}) {
+      const id = pid(connId);
       if (!clients.has(id)) return;
       const handler = Object.prototype.hasOwnProperty.call(handlers, event) ? handlers[event] : null;
       if (!handler) return;
@@ -144,20 +173,39 @@ function createHub({ debug = {} } = {}) {
       });
     },
 
-    disconnect(id) {
+    disconnect(connId) {
+      const id = pid(connId);
+      alias.delete(connId);
       clients.delete(id);
       town.forget(id);
-      const room = lobby.leave(id);
-      if (!room) return;
-      if (room.game) {
-        room.game.removePlayer(id);
-        if (room.game.phase === 'shop') sendShop(room);
+      const room = lobby.roomOf(id);
+      if (room && room.game && (room.game.phase === 'playing' || room.game.phase === 'shop')) {
+        // mid-run: keep the hero standing still for a while, in case they come back
+        held.set(id, { code: room.code, until: Date.now() + REJOIN_MS });
+        room.game.setInput(id, {});
+        if (room.game.pausedBy === id) room.game.setPaused(id, false);
+        return;
       }
-      sendLobby(room);
+      leaveRoom(id);
     },
+  };
 
+  // Gone for good: out of the room and out of the run.
+  function leaveRoom(id) {
+    held.delete(id);
+    const room = lobby.leave(id);
+    if (!room) return;
+    if (room.game) {
+      room.game.removePlayer(id);
+      if (room.game.phase === 'shop') sendShop(room);
+    }
+    sendLobby(room);
+  }
+
+  return Object.assign(api, {
     // Move every running game forward and tell its players.
     tick(now) {
+      for (const [id, h] of held) if (now > h.until) leaveRoom(id);   // never came back
       for (const room of lobby.rooms.values()) {
         const game = room.game;
         if (!game) continue;
@@ -195,7 +243,7 @@ function createHub({ debug = {} } = {}) {
     size() {
       return clients.size;
     }
-  };
+  });
 }
 
-module.exports = { createHub };
+module.exports = { createHub, REJOIN_MS };

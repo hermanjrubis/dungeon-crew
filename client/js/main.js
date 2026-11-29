@@ -131,7 +131,7 @@
       const res = d.type === 'dc:party-create' ? await Net.create(name) : await Net.join(name, String(d.code || '').trim());
       toTown({ type: 'dc:party-result', ok: !!res.ok, error: res.error || '' });
     }
-    if (d.type === 'dc:party-leave') location.href = location.pathname + '?to=eldmere';   // leaving a room = a fresh connection
+    if (d.type === 'dc:party-leave') Net.forgetRun(), location.href = location.pathname + '?to=eldmere';   // leaving a room = a fresh connection
     if (d.type === 'dc:dungeon' && HERO_NAMES[d.heroClass]) {
       myTown = { ...(myTown || {}), role: d.heroClass, color: d.color };
       if (party && party.phase === 'lobby') { Net.townDescend(); return; }   // the whole party goes
@@ -148,8 +148,28 @@
     if (state.phase === 'lobby' && (App.screen === 'menu' || App.screen === 'end')) App.show('lobby');
   });
 
+  // ---------- dropped mid-run (refresh, Wi-Fi): get the same hero back (server/hub.js holds it for a minute) ----------
+  Net.on('game:start', ({ code, token }) => { if (token) Net.saveRun(code, token); try { sessionStorage.removeItem('dc-retry'); } catch (e) { /* ignore */ } });
+  Net.on('game:done', () => Net.forgetRun());
+  Net.on('connect', async () => {
+    const run = Net.savedRun();
+    if (!run || new URLSearchParams(location.search).has('to')) return;
+    Menu.showError('Getting you back into your run...');
+    const res = await Net.rejoin(run.code, run.token);
+    if (res.ok) { Menu.showError(''); return; }
+    Net.forgetRun();
+    Menu.showError(res.error === 'That run is over' ? 'Your last run is over. Start a new one!' : res.error);
+  });
   Net.on('disconnect', () => {
     App.show('menu');
+    let tries = 0;
+    try { tries = Number(sessionStorage.getItem('dc-retry')) || 0; } catch (e) { /* ignore */ }
+    if (Net.savedRun() && tries < 8) {   // mid-run: reconnect by itself and rejoin
+      try { sessionStorage.setItem('dc-retry', String(tries + 1)); } catch (e) { /* ignore */ }
+      Menu.showError('Lost connection. Reconnecting to your run...');
+      setTimeout(() => location.reload(), 1500 + tries * 1000);
+      return;
+    }
     Menu.showError('Lost connection to the server. Refresh the page to try again.');
   });
 

@@ -138,8 +138,8 @@
         </div>
         <p class="muted small" id="end-note"></p>`;
   function wireEndButtons(root) {
-    root.querySelector('#end-menu').addEventListener('click', () => { location.href = location.pathname; });
-    root.querySelector('#end-town').addEventListener('click', () => { location.href = location.pathname + '?to=eldmere'; });
+    root.querySelector('#end-menu').addEventListener('click', () => { Net.forgetRun(); location.href = location.pathname; });
+    root.querySelector('#end-town').addEventListener('click', () => { Net.forgetRun(); location.href = location.pathname + '?to=eldmere'; });
     const again = root.querySelector('#end-again');
     again.addEventListener('click', async () => {
       again.disabled = true;

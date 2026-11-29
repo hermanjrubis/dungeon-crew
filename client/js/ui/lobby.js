@@ -205,7 +205,7 @@
         const res = await Net.start();
         $('lobby-error').textContent = res.ok ? '' : res.error;
       });
-      $('leave-btn').addEventListener('click', () => { location.href = location.pathname; });
+      $('leave-btn').addEventListener('click', () => { Net.forgetRun(); location.href = location.pathname; });
       $('copy-link').addEventListener('click', async () => {
         const link = `${location.origin}${location.pathname}?room=${state.code}`;
         try {

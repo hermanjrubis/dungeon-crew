@@ -35,8 +35,10 @@ test('create, join, pick, lock and start send lobby states and game:start to bot
   a.send('lobby:lock', { locked: true });
   b.send('lobby:lock', { locked: true });
   assert.strictEqual((await a.ask('lobby:start', {})).ok, true);
-  assert.deepStrictEqual(a.last('game:start').d, { you: 'a', code: created.code });
-  assert.deepStrictEqual(b.last('game:start').d, { you: 'b', code: created.code });
+  const { token: ta, ...startA } = a.last('game:start').d, { token: tb, ...startB } = b.last('game:start').d;
+  assert.deepStrictEqual(startA, { you: 'a', code: created.code });
+  assert.deepStrictEqual(startB, { you: 'b', code: created.code });
+  assert.ok(ta && tb && ta !== tb, 'each gets their own rejoin pass (see rejoin.test.js)');
 });
 
 test('tick sends snapshots to everyone in the game', async () => {
