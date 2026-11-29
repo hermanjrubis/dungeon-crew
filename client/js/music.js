@@ -89,6 +89,20 @@
               'E6 - D6 - B5 - G5 - | E5 - G5 - B5 - D6 - | C6 - B5 - A5 - G5 - | F#5 - - - D#5 - . .',
       drums: { k: 'x...x...x...x...', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx' }
     },
+    eldmere: {
+      title: 'Eldmere (day)', bpm: 108, lead: 'triangle', leadVol: 0.12, bassStyle: 'quarter', arp: true,
+      chords: ['G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D'],
+      melody: 'D5 - B4 - G4 - B4 D5 | A4 - - - F#4 - A4 - | B4 - G4 - E4 - G4 B4 | C5 - - - E5 - D5 C5 | ' +
+              'B4 - D5 - G5 - F#5 E5 | D5 - - A4 F#4 - A4 - | G4 - C5 - E5 - D5 C5 | D5 - - - - - . .',
+      drums: { k: 'x.....x.x.......', s: '....x.......x...', h: '..x...x...x...x.' }
+    },
+    'eldmere-night': {
+      title: 'Eldmere (night)', bpm: 72, lead: 'sine', leadVol: 0.11, bassStyle: 'half', arp: true, echo: true,
+      chords: ['Em', 'C', 'G', 'D', 'Em', 'C', 'Am', 'B'],
+      melody: 'G4 - - B4 - - E5 - | E5 - - D5 - - C5 - | B4 - - - G4 - - - | A4 - - - - - . . | ' +
+              'G4 - - B4 - - E5 - | G5 - - F#5 - - E5 - | C5 - - E5 - - A4 - | B4 - - - D#5 - - .',
+      drums: { k: 'x...............', s: '................', h: '........x.......' }
+    },
     victory: {
       title: 'Victory', bpm: 130, lead: 'square', leadVol: 0.08, bassStyle: 'quarter', arp: true, once: true,
       chords: ['C', 'F', 'G', 'C'],

@@ -230,3 +230,16 @@ function drawStoryFx(now) {
 function updateStoryHud() {
   const show = Q.i >= CH1; $('shardchip').style.display = show ? '' : 'none'; if (show) $('shards').textContent = story.shards + '/6';
 }
+
+// ---------------- music and settings: the game page plays the songs (client/js/music.js); we say which one
+let songNow = null, songT = 0;
+function wantedTownSong() {
+  if (mobs.some((m) => m.type === 'king' && !m.dead && Math.hypot(m.x - P.x, m.y - P.y) < 420)) return 'boss';
+  return night() > .5 ? 'eldmere-night' : 'eldmere';
+}
+function updateSong(dt) {
+  if (!embedded || (songT -= dt) > 0) return; songT = 1;
+  const s = wantedTownSong(); if (s !== songNow) { songNow = s; toParent({ type: 'dc:song', name: s }); }
+}
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') songNow = null; });
+$('hset').addEventListener('click', () => { $('helpcard').style.display = 'none'; embedded ? toParent({ type: 'dc:settings' }) : toast('Settings', 'Open Eldmere from the Dungeon Crew main menu to change settings.'); });

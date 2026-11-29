@@ -113,13 +113,13 @@ let AC = null;
 function beep(f, d = 0.08, type = 'square', v = 0.05, slide = 0, delay = 0) {
   if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + delay;
   o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(sfxOut()); o.start(t); o.stop(t + d + 0.02);
 }
 function noise(d = .2, v = .08, f = 800) {
   if (!AC) return; const n = AC.sampleRate * d, b = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0);
   for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = v;
-  s.connect(fl).connect(g).connect(AC.destination); s.start();
+  s.connect(fl).connect(g).connect(sfxOut()); s.start();
 }
 const sfx = {
   level: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, .1, 'square', .035, 0, i * .07)); },
@@ -132,6 +132,15 @@ const sfx = {
   gift: () => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => beep(f, .18, 'triangle', .04, 0, i * .09)); },
 };
 const unlock = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} };
+// The game's Settings (Mute, Effects volume) apply here too: they live in localStorage, which this page shares.
+let SFX_OUT = null;
+const readPref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
+function sfxLevel() { return readPref('dc-muted', false) ? 0 : Math.max(0, Math.min(1, Number(readPref('dc-volume', 0.7)))) / 0.7; }
+function sfxOut() { if (!SFX_OUT) { SFX_OUT = AC.createGain(); SFX_OUT.gain.value = sfxLevel(); SFX_OUT.connect(AC.destination); } return SFX_OUT; }
+let shakeOn = readPref('dc-pref-shake', true);
+function refreshPrefs() { shakeOn = readPref('dc-pref-shake', true); if (SFX_OUT) SFX_OUT.gain.setValueAtTime(sfxLevel(), AC.currentTime); }
+window.addEventListener('storage', refreshPrefs);
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:prefs') refreshPrefs(); });
 
 // ---------------- state
 const P = { x: WORLD.spawn.x * T, y: WORLD.spawn.y * T, face: 'down', moving: false, t: 0, hp: 100, max: 100, lv: 1, xp: 0, gold: store.get('eldmere-gold', 0), pots: 2, inv: 0, kx: 0, ky: 0,
@@ -531,7 +540,7 @@ function autoAim(range) {   // the closest monster in front of you, else the clo
   }
   return best ?? fa;
 }
-const shakeIt = (t, m) => { shake.t = Math.max(shake.t, t); shake.m = Math.max(m, shake.t > 0 ? shake.m : 0); };
+const shakeIt = (t, m) => { if (!shakeOn) return; shake.t = Math.max(shake.t, t); shake.m = Math.max(m, shake.t > 0 ? shake.m : 0); };
 function burst(x, y, c, n, sp = 90, life = .45, glow = true) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = rnd(.3, 1) * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: life * rnd(.6, 1.1), c, g: 120, glow }); } }
 const rgbHex = (c) => toHex(c.map((v) => Math.round(v)));
 function hitMob(m, mult, o = {}) {
@@ -871,7 +880,7 @@ function update(dt) {
     const fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(LOOK.gender, fc, 0), hx = P.face === 'left' ? 32 - h[0] : h[0];
     parts.push({ x: P.x - 16 + hx + rnd(-5, 5), y: P.y - 44 + h[1] - rnd(4, 14), vx: rnd(-6, 6), vy: rnd(-22, -10), life: .7, c: ROLES[P.role].hex, g: 0, glow: true });
   }
-  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateShots(dt); updateZones(dt); updateGadgets(dt);
+  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
   // monsters
   const w = want();
   for (const type of Object.keys(w)) { const alive = mobs.filter((m) => m.type === type && !m.dead).length; if (alive < w[type] && Math.random() < dt * 1.5) spawnMob(type); }
@@ -1549,6 +1558,19 @@ function drawStoryFx(now) {
 function updateStoryHud() {
   const show = Q.i >= CH1; $('shardchip').style.display = show ? '' : 'none'; if (show) $('shards').textContent = story.shards + '/6';
 }
+
+// ---------------- music and settings: the game page plays the songs (client/js/music.js); we say which one
+let songNow = null, songT = 0;
+function wantedTownSong() {
+  if (mobs.some((m) => m.type === 'king' && !m.dead && Math.hypot(m.x - P.x, m.y - P.y) < 420)) return 'boss';
+  return night() > .5 ? 'eldmere-night' : 'eldmere';
+}
+function updateSong(dt) {
+  if (!embedded || (songT -= dt) > 0) return; songT = 1;
+  const s = wantedTownSong(); if (s !== songNow) { songNow = s; toParent({ type: 'dc:song', name: s }); }
+}
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') songNow = null; });
+$('hset').addEventListener('click', () => { $('helpcard').style.display = 'none'; embedded ? toParent({ type: 'dc:settings' }) : toast('Settings', 'Open Eldmere from the Dungeon Crew main menu to change settings.'); });
 
 // ---------------- draw
 const IM = {};

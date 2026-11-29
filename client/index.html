@@ -92,6 +92,15 @@
     <div class="panel settings-card">
       <h2>Settings</h2>
       <div id="settings-sound"></div>
+      <div class="set-group">
+        <span class="label">Game</span>
+        <label class="set-row"><span>Screen shake<small>Shake the screen on big hits and explosions</small></span>
+          <input id="set-shake" type="checkbox" class="set-switch"></label>
+        <div class="set-row"><span>Fullscreen<small>Fill the whole screen</small></span>
+          <button id="set-full" type="button" class="btn btn-small btn-outline">Go fullscreen</button></div>
+        <div class="set-row"><span>Restart Eldmere<small>Start the town story over (gold, quests, Heart Shards). Can't be undone.</small></span>
+          <button id="set-reset" type="button" class="btn btn-small btn-outline btn-danger">Restart</button></div>
+      </div>
       <button id="settings-close" type="button" class="btn btn-primary">Done</button>
     </div>
   </div>
@@ -149,6 +158,7 @@
   <script src="/shared/art/index.js"></script>
   <script src="/shared/art/terrain.js"></script>
   <script src="/shared/icons.js"></script>
+  <script src="js/prefs.js"></script>
   <script src="js/music.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/net.js"></script>
@@ -160,6 +170,7 @@
   <script src="js/eldmere.js"></script>
   <script src="js/ui/results.js"></script>
   <script src="js/ui/shop.js"></script>
+  <script src="js/titlebg.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

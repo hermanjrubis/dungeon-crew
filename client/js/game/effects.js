@@ -64,6 +64,7 @@
     }
 
     shake(ms, strength) {
+      if (window.Prefs && !Prefs.get('shake')) return;   // Settings: Screen shake off
       this.scene.cameras.main.shake(ms, strength);
     }
 

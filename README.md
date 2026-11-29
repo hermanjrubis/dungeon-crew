@@ -176,6 +176,19 @@ party only.
   `gen/world2.py` draws the map, houses and props, `gen/map_objects.py` places chests, pots and herbs, and
   `gen/avatar2_export.py` packs the hair, faces, outfits and weapons into `client/town/data/avatar.json`.
 
+## Music, title screen and settings
+
+- **Music** is chiptune played by code (`client/js/music.js`, no audio files): the menu, the shop, one song per floor,
+  bosses, victory, and Eldmere's own day and night songs. Inside Eldmere the town tells the game page which one fits
+  (`dc:song`: day, night, or the boss song when King Gloop is near).
+- **Title screen:** `client/js/titlebg.js` draws torchlight, embers and a crew of heroes marching across the floor
+  with a slime after them, from the real sprite sheets. It sleeps when the menu is hidden and holds still when the
+  system asks for less motion.
+- **Settings** (main menu, or the *Settings* button in Eldmere's help card): music and effects volume, mute, screen
+  shake on/off, fullscreen, and *Restart Eldmere* (two taps; clears only `eldmere-*` saves, keeps your name and sound).
+  Game settings live in `client/js/prefs.js` as `dc-pref-*`; the town reads the same localStorage, so mute, effects
+  volume and screen shake apply there too.
+
 ## Tests
 
 ```bash

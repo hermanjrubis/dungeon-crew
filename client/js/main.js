@@ -22,6 +22,32 @@
   document.getElementById('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') Settings.close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.getElementById('settings').classList.contains('hidden')) Settings.close(); });
   document.getElementById('menu-settings').addEventListener('click', () => Settings.open());
+  // Game settings: screen shake, fullscreen, restart Eldmere.
+  const shakeBox = document.getElementById('set-shake'), fullBtn = document.getElementById('set-full'), resetBtn = document.getElementById('set-reset');
+  shakeBox.checked = Prefs.get('shake');
+  shakeBox.addEventListener('change', () => { Prefs.set('shake', shakeBox.checked); Sound.play('click'); toTown({ type: 'dc:prefs' }); });
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const syncFull = () => { fullBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Go fullscreen'; };
+  if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) fullBtn.closest('.set-row').hidden = true;
+  fullBtn.addEventListener('click', () => {
+    const d = document.documentElement;
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (d.requestFullscreen || d.webkitRequestFullscreen).call(d).catch?.(() => {});
+  });
+  document.addEventListener('fullscreenchange', syncFull); document.addEventListener('webkitfullscreenchange', syncFull); syncFull();
+  let resetArmed = null;
+  resetBtn.addEventListener('click', () => {
+    if (!resetArmed) {   // two taps, so it can't happen by accident
+      resetBtn.textContent = 'Tap again to restart'; resetBtn.classList.add('armed');
+      resetArmed = setTimeout(() => { resetArmed = null; resetBtn.textContent = 'Restart'; resetBtn.classList.remove('armed'); }, 4000);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = null; Prefs.resetEldmere();
+    resetBtn.textContent = 'Done! Eldmere starts over'; resetBtn.classList.remove('armed'); Sound.play('click');
+    const frame = document.getElementById('town-frame');
+    if (frame.getAttribute('src')) { frame.removeAttribute('src'); if (App.screen === 'town') { Settings.close(); Town.open(); } }
+    setTimeout(() => { resetBtn.textContent = 'Restart'; }, 2500);
+  });
   Menu.init();
   Lobby.init();
 
@@ -68,6 +94,8 @@
   // we pass it to the server, and pass your crewmates back to the town.
   let party = null;     // the last lobby state while in a room
   let myTown = null;    // my last town position, role and look
+  const TOWN_SONGS = ['eldmere', 'eldmere-night', 'boss'];   // the town picks: day, night, or a big fight
+  let townSong = 'eldmere';
   const toTown = (msg) => {
     const f = document.getElementById('town-frame');
     if (f && f.getAttribute('src') && f.contentWindow) f.contentWindow.postMessage(msg, location.origin);
@@ -94,6 +122,8 @@
     if (d.type === 'dc:hello') toTown(partyMsg());
     if (d.type === 'dc:here') { myTown = d; if (party && party.phase === 'lobby') Net.townHere({ x: d.x, y: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, title: d.title }); }
     if (d.type === 'dc:wave' && party) Net.townWave();
+    if (d.type === 'dc:song' && TOWN_SONGS.includes(d.name)) townSong = d.name;
+    if (d.type === 'dc:settings') Settings.open();
     if (d.type === 'dc:party-create' || d.type === 'dc:party-join') {
       const name = String(d.name || '').trim().slice(0, 16);
       if (!name) return toTown({ type: 'dc:party-result', ok: false, error: 'Type your name first.' });
@@ -129,7 +159,8 @@
   let lastWanted = null;
   Net.on('game:snapshot', (s) => { lastSnap = s; });
   function wantedSong() {
-    if (App.screen === 'menu' || App.screen === 'lobby' || App.screen === 'town') return 'menu';
+    if (App.screen === 'town') return townSong;
+    if (App.screen === 'menu' || App.screen === 'lobby') return 'menu';
     if (App.screen === 'shop') return 'shop';
     if (App.screen === 'end') return 'victory';
     const results = document.getElementById('results');

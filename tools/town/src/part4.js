@@ -33,7 +33,7 @@ function autoAim(range) {   // the closest monster in front of you, else the clo
   }
   return best ?? fa;
 }
-const shakeIt = (t, m) => { shake.t = Math.max(shake.t, t); shake.m = Math.max(m, shake.t > 0 ? shake.m : 0); };
+const shakeIt = (t, m) => { if (!shakeOn) return; shake.t = Math.max(shake.t, t); shake.m = Math.max(m, shake.t > 0 ? shake.m : 0); };
 function burst(x, y, c, n, sp = 90, life = .45, glow = true) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = rnd(.3, 1) * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: life * rnd(.6, 1.1), c, g: 120, glow }); } }
 const rgbHex = (c) => toHex(c.map((v) => Math.round(v)));
 function hitMob(m, mult, o = {}) {
