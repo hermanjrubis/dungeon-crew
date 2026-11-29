@@ -219,6 +219,7 @@ function update(dt) {
   if (z && z.name !== zoneName) { zoneName = z.name; zoneTimer = 2.6; $('zone').innerHTML = ''; const a = document.createTextNode(z.name), s = document.createElement('small'); s.textContent = z.name === 'Hearthhold' ? 'Safe town' : z.name === 'Starfall Hill' ? 'Circle of Callings' : 'Eldmere'; $('zone').append(a, s); }
   zoneTimer -= dt; $('zone').classList.toggle('on', zoneTimer > 0 && !(touch && (tipT > 0 || toastT > 0)));
   toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none';
+  if (toastT <= 0 && qbT <= 0 && toastQueue.length) showToast(...toastQueue.shift());
   $('hpn').textContent = Math.ceil(P.hp); $('hpm').textContent = P.max; $('vig').style.opacity = P.hp < P.max * .35 ? .6 + Math.sin(performance.now() / 180) * .3 : 0;
   { const nn = night() > .5; if ($('sunico').dataset.n !== String(nn)) { $('sunico').dataset.n = nn; $('sunico').className = 'ico ' + (nn ? 'moon' : 'sun'); } }
   { const pg = QUESTS[Q.i].prog; $('qbarw').style.display = pg ? 'block' : 'none'; if (pg) $('qbar').style.width = (pg() * 100) + '%'; }

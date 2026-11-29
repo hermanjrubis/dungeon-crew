@@ -53,6 +53,7 @@
   }
 
   function show(r) {
+    if (window.Town && Town.bank) Town.bank(r);   // save what I earned for Eldmere
     root = root || document.getElementById('results');
     clearTimeout(hideTimer);
     const reasons = [

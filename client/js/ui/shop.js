@@ -133,11 +133,13 @@
   const END_BUTTONS = `
         <div class="end-buttons">
           <button type="button" id="end-again" class="btn btn-primary btn-big">Play again</button>
+          <button type="button" id="end-town" class="btn btn-big">Back to Eldmere</button>
           <button type="button" id="end-menu" class="btn btn-big">Back to menu</button>
         </div>
         <p class="muted small" id="end-note"></p>`;
   function wireEndButtons(root) {
     root.querySelector('#end-menu').addEventListener('click', () => { location.href = location.pathname; });
+    root.querySelector('#end-town').addEventListener('click', () => { location.href = location.pathname + '?to=eldmere'; });
     const again = root.querySelector('#end-again');
     again.addEventListener('click', async () => {
       again.disabled = true;
@@ -219,6 +221,7 @@
         render(state);
       });
       Net.on('game:done', (state) => {
+        if (window.Town && Town.finish) Town.finish(state);
         renderEnd(state);
         App.show('end');
       });

@@ -147,6 +147,31 @@ function drawWorldGlows(now) {
   });
 }
 
+// ---------------- back from the Deepwell: collect what you earned in the dungeon (saved by the game, see client/js/eldmere.js)
+const DEEPWELL_Q = 7;
+const delves = store.get('eldmere-delves', { runs: 0, floors: 0, best: 0, kills: 0 });
+function claimRewards() {
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem('eldmere-rewards') || 'null'); } catch (e) { r = null; }
+  if (!r || (!r.gold && !r.xp)) return;
+  try { localStorage.removeItem('eldmere-rewards'); } catch (e) { /* ignore */ }
+  delves.runs += r.runs || 0; delves.floors += r.floors || 0; delves.best = Math.max(delves.best, r.best || 0); delves.kills += r.kills || 0;
+  store.set('eldmere-delves', delves);
+  P.gold += r.gold; store.set('eldmere-gold', P.gold);
+  startGame();
+  setTimeout(() => {
+    fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: 1.4, c: [255, 214, 120], w: 24 }); burst(P.x, P.y - 20, '#FFE68A', 40, 170, .8); sfx.gift();
+    floats.push({ x: P.x, y: P.y - 60, text: `+${r.gold} gold`, c: '#F2C14E', life: 1.6, s: 1.6, vy: -30 });
+    gainXp(r.xp);
+    const where = r.names && r.names.length ? r.names.join(', ') : 'the Deepwell';
+    openDialog('Lolo Tomas', [
+      `You came back from the Deepwell, apo! You made it through ${where}${r.runs ? ', and you cleared the whole dungeon!' : '.'}`,
+      `You brought home ${r.gold} gold and earned ${r.xp} XP. That is ${r.kills} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
+    ], () => { if (Q.i === DEEPWELL_Q && r.floors > 0) advance(); });
+  }, 900);
+}
+window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') claimRewards(); });
+
 // ---------------- the big world map (M)
 let bigOpen = false;
 function openBigMap() { bigOpen = true; $('bigmap').style.display = 'flex'; }
@@ -172,7 +197,7 @@ function drawBigMap(now) {
   if (qt) { x.strokeStyle = '#F2C14E'; x.lineWidth = 3; x.beginPath(); x.arc(qt.x * sx, qt.y * sy, 9 + Math.sin(now / 200) * 2, 0, 7); x.stroke(); }
   const a = FACE_A[P.face]; x.save(); x.translate(P.x * sx, P.y * sy); x.rotate(a); x.fillStyle = '#14101C'; x.beginPath(); x.moveTo(10, 0); x.lineTo(-7, -7); x.lineTo(-3, 0); x.lineTo(-7, 7); x.closePath(); x.fill();
   x.fillStyle = '#F2C14E'; x.beginPath(); x.moveTo(8, 0); x.lineTo(-5, -5); x.lineTo(-2, 0); x.lineTo(-5, 5); x.closePath(); x.fill(); x.restore();
-  $('legend').innerHTML = `<span><i class="ico chest"></i> Chests found: <b>${found} / ${CHESTS.length}</b></span><span style="color:#F2C14E">◯ Quest</span><span style="color:#9AD7F0">■ Places to enter</span><span>${mobs.some((m) => m.type === 'king' && !m.dead) ? '<b style="color:#E5534B">♛ King Gloop is out!</b>' : ''}</span>`;
+  $('legend').innerHTML = `<span><i class="ico chest"></i> Chests found: <b>${found} / ${CHESTS.length}</b></span><span>Deepest floor: <b>${delves.best || '-'}</b></span><span style="color:#F2C14E">◯ Quest</span><span style="color:#9AD7F0">■ Places to enter</span><span>${mobs.some((m) => m.type === 'king' && !m.dead) ? '<b style="color:#E5534B">♛ King Gloop is out!</b>' : ''}</span>`;
 }
 
 // ---------------- quest guidance: banner, tracker with distance and direction, and a trail on the ground
@@ -181,6 +206,7 @@ ICONS.arrow = pix(16, 16, (x) => { x.fillStyle = O; x.beginPath(); x.moveTo(15, 
 let qbT = 0;
 function questBanner(label) {
   const q = QUESTS[Q.i]; $('qbl').textContent = label; $('qbt').textContent = q.text(); $('qbh').textContent = q.hint || '';
+  if (toastT > 0) { toastQueue.unshift([$('toast').firstChild.textContent, $('toast').lastChild.textContent]); toastT = 0; $('toast').style.display = 'none'; }   // the banner goes first
   const b = $('qbanner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); qbT = 3.2;
 }
 const trail = { pts: [], t: 0 };

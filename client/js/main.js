@@ -27,14 +27,41 @@
 
   // ---------- Eldmere: the town is its own page in an iframe; it talks to us with postMessage ----------
   const HERO_NAMES = { knight: 'Knight', archer: 'Archer', mage: 'Mage', warden: 'Warden', engineer: 'Engineer', cleric: 'Cleric' };
+  // What you earn in the dungeon waits in localStorage until the town collects it (see js/eldmere.js).
+  const R = window.EldmereRewards;
+  let bankedFloor = -1, finished = false;
+  const savePending = (add) => {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem(R.KEY) || 'null'); } catch (e) { p = null; }
+    try { localStorage.setItem(R.KEY, JSON.stringify(R.merge(p, add))); } catch (e) { /* private mode: nothing saved */ }
+  };
   window.Town = {
     open() {
       const frame = document.getElementById('town-frame');
       if (!frame.getAttribute('src')) frame.setAttribute('src', 'town/');
+      else if (frame.contentWindow) frame.contentWindow.postMessage({ type: 'dc:show' }, location.origin);
       App.show('town');
       setTimeout(() => { frame.focus(); if (frame.contentWindow) frame.contentWindow.focus(); }, 50);
+    },
+    // a floor is cleared: keep my gold, kills and XP for the town (once per floor per run)
+    bank(results) {
+      if (!results || results.floorIndex <= bankedFloor) return;
+      const add = R.floorReward(results, App.me);
+      if (!add) return;
+      bankedFloor = results.floorIndex;
+      savePending(add);
+    },
+    // the whole dungeon is cleared: a bonus on top
+    finish() {
+      if (finished) return;
+      finished = true;
+      savePending({ runs: 1, xp: R.RUN_BONUS_XP });
     }
   };
+  // a new run starts from the lobby
+  Net.on('lobby:state', (s) => { if (s.phase === 'lobby') { bankedFloor = -1; finished = false; } });
+  // "Back to Eldmere" on the end screen reloads the page with ?to=eldmere (leaving the room), then opens the town
+  if (new URLSearchParams(location.search).get('to') === 'eldmere') { history.replaceState(null, '', location.pathname); Town.open(); }
   document.getElementById('town-btn').addEventListener('click', () => Town.open());
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;

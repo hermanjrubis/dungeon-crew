@@ -339,6 +339,7 @@ function frame(now) {
   for (let i = 0; i < 9; i++) spawnMob('gloop');
   for (let i = 0; i < 8; i++) spawnMob('sporecap');
   updateSkillUI(true);
+  claimRewards();
   window.__eld = { trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);

@@ -41,12 +41,13 @@ const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
 const power = () => 10 + 3 * (P.lv - 1);
 function gainXp(n) {
   P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
+  const was = P.lv;
   while (P.xp >= xpNext(P.lv)) {
     P.xp -= xpNext(P.lv); P.lv++; P.max = 90 + 10 * P.lv; P.hp = P.max;
     for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; parts.push({ x: P.x, y: P.y - 20, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, life: .8, c: pick(['#F2C14E', '#FFF2A8', '#9AD7F0']), g: 0, glow: true }); }
     fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .9, c: [255, 220, 120], w: 16 });
-    toast('Level ' + P.lv + '!', '+10 max HP and stronger attacks. Fully healed.'); sfx.level();
   }
+  if (P.lv > was) { toast('Level ' + P.lv + '!', (P.lv - was > 1 ? `Up ${P.lv - was} levels! ` : '') + `+${10 * (P.lv - was)} max HP and stronger attacks. Fully healed.`); sfx.level(); }
   store.set('eldmere-prog', { lv: P.lv, xp: P.xp });
 }
 { const pg = store.get('eldmere-prog', null); if (pg) { P.lv = pg.lv; P.xp = pg.xp; P.max = 90 + 10 * P.lv; P.hp = P.max; } }
@@ -108,7 +109,8 @@ const QUESTS = [
   { prog: () => Math.min(1, Q.n / 30), hint: 'Defeat monsters, then walk over the coins they drop.', text: () => `Collect 30 gold (${Math.min(30, Q.n)}/30)`, target: () => nearestLoot() || nearestMob() || { x: 30 * T, y: 46 * T } },
   { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
-  { text: () => 'Explore Eldmere', hint: 'Prologue done! Open chests, hunt the King Gloop, and check the map (M).', target: () => null },
+  { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town and choose Go down. Clear a floor with your crew, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Explore Eldmere', hint: 'Prologue done! Go deeper in the Deepwell, open chests, hunt the King Gloop, and check the map (M).', target: () => null },
 ];
 let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
 if (Q.i === 2 && P.role) Q.i = 3;
@@ -117,7 +119,7 @@ function advance() {
   Q.i = Math.min(QUESTS.length - 1, Q.i + 1); Q.n = 0; store.set('eldmere-quest2', Q);
   $('quest').classList.add('flash'); setTimeout(() => $('quest').classList.remove('flash'), 900); sfx.level();
   questBanner(Q.i === QUESTS.length - 1 ? 'Quest complete' : 'New quest');
-  if (Q.i === QUESTS.length - 1) toast('Prologue complete', 'You found the Grotto. The Deepwell and the six Fallen are next.');
+  if (Q.i === QUESTS.length - 1) toast('Prologue complete', 'You went down the Deepwell and came back. The six Fallen wait deeper below.');
 }
 function nearestMob(type, from = P) { let b = null, bd = 1e9; for (const m of mobs) if (!m.dead && (!type || m.type === type)) { const d = Math.hypot(m.x - from.x, m.y - from.y); if (d < bd) { bd = d; b = m; } } return b; }
 function nearestLoot() { let b = null, bd = 1e9; for (const l of loot) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d < bd) { bd = d; b = l; } } return b && bd < 400 ? b : null; }
@@ -128,6 +130,7 @@ function loloLine() {
   if (Q.i === 3 || Q.i === 4) return `That ${w} suits you, apo. Slimes are in the fields south of town. Pick up what they drop.`;
   if (Q.i === 5) return 'Maren is waiting at the Guild Hall, the big blue roof by the plaza.';
   if (Q.i === 6) return 'The Grotto is in Whisperwood, west along the dirt path.';
+  if (Q.i === 7) return 'The Deepwell goes down to the Sunken Cellar. Gather a crew, apo, and come back with treasure!';
   return 'You did well, apo. When your crew is ready, the Deepwell goes down to the Sunken Cellar.';
 }
 const MAREN = ['Lolo Tomas wants to see you first. He is by the Deepwell.', 'Bring back some gold first, Delver. A guild runs on coin.',

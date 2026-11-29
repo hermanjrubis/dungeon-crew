@@ -194,6 +194,8 @@ function faint() {
   toast('You fainted', `Lolo Tomas dragged you back to town${lost ? ` (dropped ${lost} gold)` : ''}.`);
 }
 let toastT = 0;
-function toast(a, b) { $('toast').innerHTML = ''; const s = document.createElement('div'); s.textContent = a; const m = document.createElement('small'); m.textContent = b; $('toast').append(s, m); $('toast').style.display = 'block'; toastT = 2.8; }
+const toastQueue = [];
+function toast(a, b) { if (toastT > 0 || qbT > 0) { toastQueue.push([a, b]); return; } showToast(a, b); }   // one pop-up at a time
+function showToast(a, b) { $('toast').innerHTML = ''; const s = document.createElement('div'); s.textContent = a; const m = document.createElement('small'); m.textContent = b; $('toast').append(s, m); $('toast').style.display = 'block'; toastT = 2.8; }
 let tipT = 0; const tipsSeen = store.get('eldmere-tips2', {});
 function tip(id, text, again) { if ((tipsSeen[id] && !again) || tipT > 0) return; tipsSeen[id] = 1; store.set('eldmere-tips2', tipsSeen); $('tip').textContent = text; tipT = 4.5; }

@@ -143,6 +143,11 @@ a role (Knight, Archer, Mage, Warden, Engineer, Cleric). With a weapon, press E 
 hero color closest to your outfit. The town sends `{ type: 'dc:dungeon', heroClass, color }` with `postMessage`;
 `client/js/main.js` listens for it.
 
+**Progress goes both ways.** After every cleared floor, `client/js/eldmere.js` saves what you earned (your gold,
+plus XP for the floor, your kills and the stars) in `localStorage`; finishing the whole dungeon adds a bonus. The
+next time Eldmere is open it collects it: Lolo welcomes you back, your town gold and level go up, and the quest
+"Go down the Deepwell" is done. **Back to Eldmere** on the end screen takes you straight there.
+
 - **Edit the town:** change `tools/town/src/` (page markup in `head.html`, code in `part1-7.js`), then run
   `python3 tools/town/build.py`. Don't edit `client/town/town.js` by hand: the build overwrites it.
 - **Redraw the map or the characters:** `python3 tools/town/build.py --art` (needs Python with Pillow and numpy).
