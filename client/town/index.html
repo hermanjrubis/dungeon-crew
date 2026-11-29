@@ -202,6 +202,39 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
   #dialog { bottom: 250px; }
   #toast { top: 258px; font-size: 22px; padding: 8px 14px; } #toast small { font-size: 16px; }
 }
+/* a phone held sideways: everything smaller and out of the middle, so you can see the world */
+#bX { right: 222px; width: 46px; height: 46px; top: 12px; font-size: 15px; border-color: #9AD7F0; color: #9AD7F0; }
+@media (pointer: coarse) and (max-height: 520px) {
+  #hud { top: 8px; left: 8px; padding: 4px 8px 4px 4px; gap: 6px; font-size: 14px; max-width: 190px; border-width: 2px; }
+  #portrait { width: 40px; height: 40px; border-width: 2px; } #portrait canvas { width: 40px; height: 40px; }
+  #lvb { left: 26px; top: 26px; min-width: 18px; height: 18px; line-height: 16px; font-size: 13px; border-width: 1px; }
+  .hname, #role, #clock { font-size: 13px; } .chips { font-size: 14px; gap: 6px; } .ico { width: 14px; height: 14px; background-size: 14px 14px; }
+  #hud .bar { height: 10px; margin: 2px 0 3px; border-width: 1px; } #hud .hp { height: 10px; } #hud .bar em { font-size: 11px; line-height: 10px; } #hud .xp { height: 4px; }
+  #quest { top: 96px; left: 8px; max-width: 190px; padding: 3px 8px 4px; border-width: 2px; }
+  #quest .qh { font-size: 12px; } #qtext { font-size: 15px; } #qhint { display: none; } .qnav { font-size: 14px; margin-top: 1px; min-height: 16px; }
+  body.banner #quest { visibility: visible; }
+  #pchip { top: 166px; left: 8px; font-size: 14px; }
+  #qbanner { top: 8px; padding: 4px 16px 6px; min-width: 0; max-width: min(420px, 50vw); border-width: 2px; }
+  #qbanner small { font-size: 12px; letter-spacing: 2px; } #qbt { font-size: 20px; } #qbh { font-size: 13px; }
+  #qbanner.chapter { padding: 6px 18px 8px; } #qbanner.chapter div { font-size: 22px; }
+  #toast { top: 8px; font-size: 18px; padding: 4px 12px; max-width: 50vw; border-width: 2px; } #toast small { font-size: 13px; }
+  #zone { bottom: 10px; font-size: 17px; padding: 2px 20px 3px; } #zone small { font-size: 12px; }
+  #tip { bottom: 10px; font-size: 14px; padding: 3px 10px; max-width: 46vw; border-width: 2px; }
+  #dialog { bottom: 8px; width: min(560px, 62vw); padding: 6px 10px 6px 6px; gap: 8px; }
+  #dface { width: 44px; height: 44px; } #dialog b { font-size: 18px; } #dialog p { font-size: 15px; line-height: 1.2; } #dialog i { font-size: 12px; margin-top: 2px; }
+  #dchoice button { font-size: 15px; min-height: 32px; padding: 2px 12px; }
+  #intro { width: min(460px, 70vw); padding: 10px 14px; } #intro h1 { font-size: 26px; } #intro p { font-size: 14px; margin-top: 4px; }
+  #helpcard { max-height: 92vh; overflow-y: auto; padding: 8px 14px; } #helpcard h2 { font-size: 22px; } #helpcard table { font-size: 15px; } #helpcard td { padding: 1px 0; } #helpcard p { font-size: 14px; margin: 4px 0; }
+  .modal h2 { font-size: 24px; }
+  .btn { border-width: 2px; font-size: 16px; } .btn small { font-size: 10px; } .btn canvas { width: 22px; height: 22px; }
+  #bA { right: 12px; bottom: 12px; width: 60px; height: 60px; font-size: 18px; }
+  #bQs { right: 82px; bottom: 10px; width: 46px; height: 46px; }
+  #bFs { right: 74px; bottom: 64px; width: 46px; height: 46px; }
+  #bE { right: 14px; bottom: 82px; width: 46px; height: 46px; font-size: 18px; }
+  #bP { right: 136px; bottom: 12px; width: 40px; height: 40px; font-size: 14px; }
+  #bC, #bM, #bH, #bX { top: 8px; width: 34px; height: 34px; font-size: 13px; }
+  #bC { right: 8px; } #bM { right: 46px; } #bH { right: 84px; } #bY { top: 8px; right: 122px; width: 48px; height: 34px; font-size: 13px; border-radius: 17px; } #bX { right: 174px; }
+}
 </style>
 </head>
 <body>
@@ -213,7 +246,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="helpcard" class="ui frame"><h2>How to play</h2><table>
 <tr><td>Walk</td><td>WASD or arrows &middot; drag on a phone</td></tr><tr><td>Run</td><td>Shift &middot; drag farther</td></tr>
 <tr><td>Attack</td><td>Space, or click to aim at the cursor &middot; Hit button</td></tr><tr><td>Skill</td><td>Q &middot; Q button</td></tr><tr><td>Special</td><td>F &middot; F button</td></tr>
-<tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Journal</td><td>J &middot; tap the quest box</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
+<tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Journal</td><td>J &middot; tap the quest box</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Full screen</td><td>Full button &middot; on iPhone: Share, then Add to Home Screen</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
 <p>Esc closes panels. <button id="hmenu" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A2438;color:#F4F0FF;border:2px solid #4A4060">Back to main menu</button> <button id="hset" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A2438;color:#F4F0FF;border:2px solid #4A4060">Settings</button></p><p>Your weapon decides your attacks. Lolo Tomas will take you to the Circle of Callings to choose one, and you can switch there anytime. The town is safe: monsters never come in.</p><button id="hclose">Got it</button></div>
 <div id="zone" class="ui frame"></div>
 <div id="prompt" class="ui"></div>
@@ -230,7 +263,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="journal" class="ui modal"><div class="panel frame"><h2>Journal</h2><div id="jbody"></div><div class="actions"><button id="jclose" class="ghost">Close</button></div></div></div>
 <div id="party" class="ui modal"><div class="panel frame"><h2>Party</h2><div id="pbody"></div><p id="pmsg" role="alert"></p><div class="actions"><button id="pclose" class="ghost">Close</button></div></div></div>
 <div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub">Each weapon gives you a different attack, skill and special. Pick the one that calls to you. You can come back and switch anytime.</p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
-<button id="bA" class="btn">Hit</button><button id="bQs" class="btn"><canvas width="16" height="16"></canvas><small>Q</small></button><button id="bFs" class="btn"><canvas width="16" height="16"></canvas><small>F</small></button><button id="bE" class="btn">E</button><button id="bP" class="btn">Pot</button><button id="bY" class="btn">Party</button><button id="bC" class="btn">Look</button><button id="bM" class="btn">Map</button><button id="bH" class="btn">?</button>
+<button id="bA" class="btn">Hit</button><button id="bQs" class="btn"><canvas width="16" height="16"></canvas><small>Q</small></button><button id="bFs" class="btn"><canvas width="16" height="16"></canvas><small>F</small></button><button id="bE" class="btn">E</button><button id="bP" class="btn">Pot</button><button id="bY" class="btn">Party</button><button id="bC" class="btn">Look</button><button id="bM" class="btn">Map</button><button id="bH" class="btn">?</button><button id="bX" class="btn" aria-label="Full screen">Full</button>
 <script src="town.js"></script>
 </body>
 </html>

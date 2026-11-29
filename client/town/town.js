@@ -21,6 +21,8 @@ function resize() {
   dark.width = Math.ceil(cv.width / 2); dark.height = Math.ceil(cv.height / 2);
   const base = Math.max(2, Math.round(Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
   zoom = Math.max(2 * dpr, Math.round(base * dpr * 1.25));   // a closer camera so the heroes read bigger
+  // a phone held sideways is short: pull the camera back so you see about 13 tiles up and down, not 8
+  if (innerHeight <= 520) zoom = Math.max(2, Math.round(dpr * Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
 }
 addEventListener('resize', resize); resize();
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -1572,6 +1574,28 @@ function updateSong(dt) {
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') songNow = null; });
 $('hset').addEventListener('click', () => { $('helpcard').style.display = 'none'; embedded ? toParent({ type: 'dc:settings' }) : toast('Settings', 'Open Eldmere from the Dungeon Crew main menu to change settings.'); });
 
+// ---------------- full screen (phones): the game page goes full screen; iPhones can't, so we say how to add it to the home screen
+{
+  const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+  const can = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  const bX = $('bX');
+  if (!touch || standalone) bX.style.display = 'none';
+  const goFull = () => {
+    if (!can) return toast('Full screen on iPhone', 'Tap Share, then Add to Home Screen. Open Dungeon Crew from your home screen and it fills the whole screen.');
+    if (embedded) return toParent({ type: 'dc:fullscreen' });
+    const d = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
+    if (on) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else Promise.resolve((d.requestFullscreen || d.webkitRequestFullscreen).call(d)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+  };
+  // touchend, not touchstart: browsers only allow full screen from a finished tap
+  bX.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  bX.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); unlock(); goFull(); });
+  bX.addEventListener('click', goFull);
+  const label = (on) => { bX.textContent = on ? 'Exit' : 'Full'; };
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:fullstate') label(!!e.data.on); });
+  document.addEventListener('fullscreenchange', () => label(!!document.fullscreenElement));
+}
+
 // ---------------- draw
 const IM = {};
 const NPC_LOOKS = {
@@ -1876,7 +1900,7 @@ function draw(now) {
   // minimap
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (showMap) {
-    const s = touch ? .75 : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? 66 : 14) * dpr;
+    const short = innerHeight <= 520, s = touch ? (short ? .55 : .75) : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? (short ? 50 : 66) : 14) * dpr;
     ctx.globalAlpha = .93; ctx.drawImage(IM.mini, mx, my, mw, mh); ctx.globalAlpha = 1;
     if (n > .05) { ctx.fillStyle = `rgba(12,14,46,${.5 * n})`; ctx.fillRect(mx, my, mw, mh); }
     ctx.strokeStyle = '#5A4E78'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(mx, my, mw, mh);

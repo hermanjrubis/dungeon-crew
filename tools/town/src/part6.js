@@ -303,7 +303,7 @@ function draw(now) {
   // minimap
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (showMap) {
-    const s = touch ? .75 : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? 66 : 14) * dpr;
+    const short = innerHeight <= 520, s = touch ? (short ? .55 : .75) : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? (short ? 50 : 66) : 14) * dpr;
     ctx.globalAlpha = .93; ctx.drawImage(IM.mini, mx, my, mw, mh); ctx.globalAlpha = 1;
     if (n > .05) { ctx.fillStyle = `rgba(12,14,46,${.5 * n})`; ctx.fillRect(mx, my, mw, mh); }
     ctx.strokeStyle = '#5A4E78'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(mx, my, mw, mh);

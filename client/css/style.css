@@ -589,3 +589,19 @@ body.touch #game-canvas canvas { cursor: default; }
   #menu .menu-main { gap: 10px; }
   #menu .lead { font-size: 16px; margin: 0; }
 }
+
+/* Opened from the home screen, a notched phone has no browser bars: keep the town, HUD and buttons clear of the notch */
+#town-frame { left: env(safe-area-inset-left, 0px); width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+#hud, #touch-pad { inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+
+/* very short screens (a sideways phone with the browser bar showing): smaller dungeon buttons */
+@media (max-height: 420px) {
+  .tp-attack { width: 64px; height: 64px; right: 12px; bottom: 12px; } .tp-attack .tp-name { font-size: 15px; }
+  .tp-q { right: 84px; bottom: 8px; width: 48px; height: 48px; } .tp-space { right: 74px; bottom: 64px; width: 48px; height: 48px; }
+  .tp-use { right: 14px; bottom: 84px; width: 46px; height: 46px; }
+  .tp-name { font-size: 12px; }
+  .tp-small { width: 40px; height: 40px; } .tp-small img { width: 22px; height: 22px; }
+  .tp-pot { right: 136px; bottom: 10px; } .tp-fea { right: 136px; bottom: 56px; }
+  .tp-base { left: 70px; top: calc(100% - 70px); width: 100px; height: 100px; margin: -50px 0 0 -50px; }
+  .tp-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+}

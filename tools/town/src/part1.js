@@ -22,6 +22,8 @@ function resize() {
   dark.width = Math.ceil(cv.width / 2); dark.height = Math.ceil(cv.height / 2);
   const base = Math.max(2, Math.round(Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
   zoom = Math.max(2 * dpr, Math.round(base * dpr * 1.25));   // a closer camera so the heroes read bigger
+  // a phone held sideways is short: pull the camera back so you see about 13 tiles up and down, not 8
+  if (innerHeight <= 520) zoom = Math.max(2, Math.round(dpr * Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
 }
 addEventListener('resize', resize); resize();
 const touch = matchMedia('(pointer: coarse)').matches;

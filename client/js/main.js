@@ -29,12 +29,16 @@
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const syncFull = () => { fullBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Go fullscreen'; };
   if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) fullBtn.closest('.set-row').hidden = true;
-  fullBtn.addEventListener('click', () => {
+  const toggleFull = () => {
     const d = document.documentElement;
     if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else (d.requestFullscreen || d.webkitRequestFullscreen).call(d).catch?.(() => {});
-  });
-  document.addEventListener('fullscreenchange', syncFull); document.addEventListener('webkitfullscreenchange', syncFull); syncFull();
+    else Promise.resolve((d.requestFullscreen || d.webkitRequestFullscreen).call(d))
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});   // phones: stay sideways
+  };
+  fullBtn.addEventListener('click', toggleFull);
+  window.__toggleFull = toggleFull;
+  const onFull = () => { syncFull(); toTown({ type: 'dc:fullstate', on: !!fsEl() }); };
+  document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull); syncFull();
   let resetArmed = null;
   resetBtn.addEventListener('click', () => {
     if (!resetArmed) {   // two taps, so it can't happen by accident
@@ -124,6 +128,7 @@
     if (d.type === 'dc:wave' && party) Net.townWave();
     if (d.type === 'dc:song' && TOWN_SONGS.includes(d.name)) townSong = d.name;
     if (d.type === 'dc:settings') Settings.open();
+    if (d.type === 'dc:fullscreen') window.__toggleFull();
     if (d.type === 'dc:party-create' || d.type === 'dc:party-join') {
       const name = String(d.name || '').trim().slice(0, 16);
       if (!name) return toTown({ type: 'dc:party-result', ok: false, error: 'Type your name first.' });
