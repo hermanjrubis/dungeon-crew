@@ -78,12 +78,15 @@
         <div class="res-badges">${p.badges.map((b) => `<span class="badge badge-${b}" title="${BADGES[b].title}">${BADGES[b].label}</span>`).join('')}</div>
       </div>`).join('');
 
+    let note = null;
+    try { note = window.EldmereRewards && EldmereRewards.storyNote(r.floorName, localStorage.getItem('eldmere-quest2')); } catch (e) { note = null; }
     root.innerHTML = `
       ${confetti()}
       <div class="res-inner">
         <p class="res-eyebrow">${esc(r.floorName)} · ${clock(r.time)}</p>
         <h1 class="res-title">FLOOR ${r.floorIndex + 1} CLEARED!</h1>
         <div class="res-stars">${stars}</div>
+        ${note ? `<p class="res-story">${esc(note)}</p>` : ''}
         ${r.starGold ? `<p class="res-stargold">+${r.starGold} gold each for the stars</p>` : ''}
         <div class="res-cards">${cards}</div>
       </div>`;

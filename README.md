@@ -148,6 +148,20 @@ plus XP for the floor, your kills and the stars) in `localStorage`; finishing th
 next time Eldmere is open it collects it: Lolo welcomes you back, your town gold and level go up, and the quest
 "Go down the Deepwell" is done. **Back to Eldmere** on the end screen takes you straight there.
 
+**Chapter 1: The Gloop Mother.** After the prologue, Guildmaster Maren tells the story of the six Heart Shards
+and the six Fallen who swallowed them. Get ready (Brannoc sharpens your weapon for 40 gold, and you pick glowing herbs
+for Sister Lio's potions), then beat the Gloop Mother at the bottom of the Sunken Cellar in the real dungeon. The
+results screen tells you when you found the shard; bring it to Maren to set it in the Deepwell, which glows from then
+on, and earn the title **Gloopbane** (crewmates see it over your head). Things to come back for:
+
+- **Pip's errands:** three a day (the same three for everyone on the same day), in town or down the Deepwell. Pip pays
+  40 gold each, plus a bonus for all three.
+- **Farmer Tess** asks you to clear the Fungal Caverns (floor 2).
+- **Journal (J, or tap the quest box):** your chapter steps, Heart Shards, side quests, today's errands and your
+  Deepwell record.
+
+The chapter lives in `tools/town/src/part9.js`; the quest steps are in `part2.js`.
+
 **Walk around with your crew.** Press **P** (or the *Party* button) in Eldmere to create a party and share its
 4-letter code, or type a friend's code to join. A party is a normal room still in the lobby, so everyone in it sees
 each other walking around town with name tags, levels and weapons, and on both maps. **G** waves. When anyone goes
@@ -156,7 +170,7 @@ only talks to the game page (`dc:here`, `dc:wave`, `dc:party-create` / `-join` /
 relays to the server, and `server/town.js` checks and forwards `town:here`, `town:wave` and `town:descend` to the
 party only.
 
-- **Edit the town:** change `tools/town/src/` (page markup in `head.html`, code in `part1-8.js`), then run
+- **Edit the town:** change `tools/town/src/` (page markup in `head.html`, code in `part1-9.js`), then run
   `python3 tools/town/build.py`. Don't edit `client/town/town.js` by hand: the build overwrites it.
 - **Redraw the map or the characters:** `python3 tools/town/build.py --art` (needs Python with Pillow and numpy).
   `gen/world2.py` draws the map, houses and props, `gen/map_objects.py` places chests, pots and herbs, and

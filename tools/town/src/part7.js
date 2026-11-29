@@ -11,6 +11,7 @@ const ICONS = {
   sun: pix(16, 16, (x) => { for (const [a, b] of [[7, 0], [7, 13], [0, 7], [13, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) R_(x, '#F2C14E', a, b, 2 + (a % 7 === 0 && b % 7 === 0 ? 0 : 0), 2); DISC(x, O, 8, 8, 5); DISC(x, '#FFD45E', 8, 8, 4); DISC(x, '#FFF2A8', 7, 7, 2); }),
   moon: pix(16, 16, (x) => { DISC(x, O, 8, 8, 7); DISC(x, '#E8E4F0', 8, 8, 6); DISC(x, O, 11, 6, 5); DISC(x, 'rgba(0,0,0,0)', 11, 6, 4); x.clearRect(8, 2, 8, 8); DISC(x, O, 11, 5, 5); x.globalCompositeOperation = 'destination-out'; DISC(x, '#000', 11, 5, 4); x.globalCompositeOperation = 'source-over'; }),
   scroll: pix(16, 16, (x) => { R_(x, O, 2, 2, 12, 12); R_(x, '#F4E6C0', 3, 3, 10, 10); R_(x, '#C8A86A', 3, 3, 10, 2); R_(x, '#C8A86A', 3, 11, 10, 2); for (const y of [6, 8]) R_(x, '#8A6A3A', 5, y, 6, 1); }),
+  shard: pix(16, 16, (x) => { for (const [a, b, w] of [[7, 0, 2], [6, 1, 4], [5, 2, 6], [4, 3, 8], [3, 4, 10], [2, 5, 12], [2, 6, 12], [3, 7, 10], [3, 8, 10], [4, 9, 8], [4, 10, 8], [5, 11, 6], [6, 12, 4], [7, 13, 2]]) { R_(x, O, a - 1, b, w + 2, 1); } for (const [a, b, w] of [[7, 1, 2], [6, 2, 4], [5, 3, 6], [4, 4, 8], [3, 5, 10], [3, 6, 10], [4, 7, 8], [4, 8, 8], [5, 9, 6], [5, 10, 6], [6, 11, 4], [7, 12, 2]]) R_(x, '#E0509A', a, b, w, 1); for (const [a, b, w] of [[7, 2, 1], [6, 3, 2], [5, 4, 3], [4, 5, 3], [4, 6, 2]]) R_(x, '#FFB8E0', a, b, w, 1); R_(x, '#FFFFFF', 6, 3, 1, 1); R_(x, '#A02868', 8, 9, 2, 3); }),
   chest: pix(16, 16, (x) => { R_(x, O, 1, 4, 14, 11); R_(x, '#8A5A34', 2, 5, 12, 9); R_(x, '#B87A44', 2, 5, 12, 3); R_(x, '#F2C14E', 2, 8, 12, 1); R_(x, '#F2C14E', 7, 7, 2, 4); R_(x, '#FFF2A8', 7, 8, 1, 1); }),
 };
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
@@ -59,7 +60,7 @@ function openChest(c) {
   const n = Object.keys(chestState.open).length; toast('Treasure!', `Chest ${n} of ${CHESTS.length} found in ${c.zone}.`);
 }
 function breakPot(p) {
-  p.broken = 90; sfx.clank(); noise(.12, .05, 1800);
+  p.broken = 90; sfx.clank(); noise(.12, .05, 1800); errand('pots');
   burst(p.x, p.y - 6, p.k === 'crate' ? '#B87A44' : '#C86A4A', 14, 110, .5, false);
   if (Math.random() < .45) dropLoot(p.x, p.y - 4, 1, [1, 5]);
   if (Math.random() < .07) dropLoot(p.x, p.y - 4, 0, [0, 0], ['heart']);
@@ -111,7 +112,7 @@ function updateWorld(dt) {
       h.gone = 120;
       if (h.k === 'herb') { P.hp = Math.min(P.max, P.hp + 15); floats.push({ x: P.x, y: P.y - 48, text: '+15 HP', c: '#8CE05A', life: 1, s: 1.1 }); burst(h.x, h.y - 4, '#8CE05A', 14, 70, .6); sfx.drink(); }
       else { gainXp(8); burst(h.x, h.y - 6, '#9AD7F0', 16, 90, .6); sfx.chime(); }
-      tip('herbs', 'Glowing herbs heal you, and blue crystals give XP. They grow back after a while.');
+      tip('herbs', 'Glowing herbs heal you, and blue crystals give XP. They grow back after a while.'); onHerbPicked(h);
     }
     else if (Math.random() < dt * 1.5) parts.push({ x: h.x + rnd(-4, 4), y: h.y - rnd(4, 10), vx: 0, vy: -14, life: .8, c: h.k === 'herb' ? '#B8F08A' : '#BDE6FF', g: 0, glow: true });
   }
@@ -167,7 +168,7 @@ function claimRewards() {
     openDialog('Lolo Tomas', [
       `You came back from the Deepwell, apo! You made it through ${where}${r.runs ? ', and you cleared the whole dungeon!' : '.'}`,
       `You brought home ${r.gold} gold and earned ${r.xp} XP. That is ${r.kills} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
-    ], () => { if (Q.i === DEEPWELL_Q && r.floors > 0) advance(); });
+    ], () => afterDelve(r));
   }, 900);
 }
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') claimRewards(); });
@@ -227,7 +228,7 @@ function updateGuide(dt) {
   qbT -= dt; if (qbT <= 0) $('qbanner').classList.remove('show');
   document.body.classList.toggle('banner', qbT > 0);
   const q = QUESTS[Q.i], tg = q.target();
-  $('qstep').textContent = Q.i < QUESTS.length - 1 ? `Step ${Q.i + 1} of ${QUESTS.length - 1}` : 'Free roam';
+  const ch = chapterOf(Q.i); $('qstep').textContent = ch ? `${ch.name} · ${ch.step}/${ch.of}` : 'Free roam';
   $('qtext').textContent = q.text(); $('qhint').textContent = q.hint || '';
   if (!tg || !started) { trail.pts = []; $('qdist').textContent = ''; $('qarrow').style.display = 'none'; $('qkey').style.display = 'none'; return; }
   const dx = tg.x - P.x, dy = tg.y + 18 - P.y, d = Math.hypot(dx, dy);

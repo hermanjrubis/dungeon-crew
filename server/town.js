@@ -15,6 +15,7 @@ const LOOK_OPTIONS = {
 };
 const COLOR_FIELDS = ['hair_c', 'main', 'trim', 'acc_c', 'hat_c', 'skin', 'eye', 'pants', 'boots'];
 const FACES = ['down', 'up', 'left', 'right'];
+const TITLES = ['Gloopbane'];   // earned in the town story (Chapter 1: beat the Gloop Mother)
 const MAX_XY = 5000;          // the town is 2304 x 1536 pixels; this leaves room for bigger maps
 const MIN_GAP_MS = 60;        // at most ~16 position updates a second per player
 
@@ -40,7 +41,8 @@ function cleanHere(p) {
     moving: !!p.moving,
     role: CLASSES.includes(p.role) ? p.role : null,
     lv: Number.isFinite(p.lv) ? clamp(Math.round(p.lv), 1, 99) : 1,
-    look: cleanLook(p.look)
+    look: cleanLook(p.look),
+    title: TITLES.includes(p.title) ? p.title : null
   };
 }
 
@@ -77,4 +79,4 @@ function townHandlers({ lobby, sendTo }) {
   };
 }
 
-module.exports = { cleanHere, cleanLook, townHandlers, LOOK_OPTIONS };
+module.exports = { TITLES, cleanHere, cleanLook, townHandlers, LOOK_OPTIONS };

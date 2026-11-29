@@ -172,7 +172,7 @@ function update(dt) {
     const fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(LOOK.gender, fc, 0), hx = P.face === 'left' ? 32 - h[0] : h[0];
     parts.push({ x: P.x - 16 + hx + rnd(-5, 5), y: P.y - 44 + h[1] - rnd(4, 14), vx: rnd(-6, 6), vy: rnd(-22, -10), life: .7, c: ROLES[P.role].hex, g: 0, glow: true });
   }
-  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
+  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateShots(dt); updateZones(dt); updateGadgets(dt);
   // monsters
   const w = want();
   for (const type of Object.keys(w)) { const alive = mobs.filter((m) => m.type === type && !m.dead).length; if (alive < w[type] && Math.random() < dt * 1.5) spawnMob(type); }

@@ -33,6 +33,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 .qbar { height: 6px; background: #2A2438; border: 2px solid #14101C; margin: 4px 0 2px; display: none; } .qbar i { display: block; height: 100%; background: linear-gradient(90deg, #F2C14E, #FFE68A); transition: width .3s; }
 #quest { border-color: #F2C14E; box-shadow: 0 4px 0 rgba(0,0,0,.35), 0 0 14px -4px rgba(242,193,78,.6); }
 #quest .qh { display: flex; align-items: center; gap: 5px; color: #F2C14E; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
+#quest { pointer-events: auto; cursor: pointer; } #quest:hover { filter: brightness(1.12); }
 #quest .qh b { margin-left: auto; font-weight: normal; color: #8E84A8; letter-spacing: 0; text-transform: none; }
 #qtext { font-size: 21px; line-height: 1.1; margin: 2px 0; color: #FFFFFF; }
 #qhint { font-size: 16px; color: #C8C0DA; line-height: 1.15; }
@@ -111,6 +112,25 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 .modal h2 { margin: 0; font-weight: normal; font-size: 32px; color: #F2C14E; }
 .panel .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
 .panel .actions button.ghost { background: #2A2438; color: #F4F0FF; border-color: #4A4060; }
+/* chapter title card */
+#qbanner.chapter { padding: 18px 40px 20px; border-color: #FF9AD0; box-shadow: 0 0 40px -6px rgba(255,140,210,.7), 0 6px 0 rgba(0,0,0,.4); }
+#qbanner.chapter small { color: #FF9AD0; } #qbanner.chapter div { font-size: 40px; color: #FFE68A; letter-spacing: 1px; }
+/* journal */
+#journal .panel { width: min(560px, 95vw); max-height: 88vh; overflow-y: auto; }
+#jbody section { margin: 6px 0 12px; } #jbody h3 { margin: 0 0 6px; font-weight: normal; font-size: 21px; color: #F2C14E; border-bottom: 1px solid #2A2438; padding-bottom: 2px; }
+.jsteps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; } .jsteps li { counter-increment: s; font-size: 18px; padding: 2px 0 2px 28px; position: relative; color: #6E6488; }
+.jsteps li::before { content: counter(s); position: absolute; left: 0; top: 4px; width: 20px; height: 20px; line-height: 20px; text-align: center; font-size: 14px; border: 1px solid #4A4060; color: #8E84A8; }
+.jsteps li.done { color: #8E84A8; text-decoration: line-through; } .jsteps li.done::before { content: '✓'; color: #8CE05A; border-color: #8CE05A; }
+.jsteps li.now { color: #FFF2C8; } .jsteps li.now::before { background: #F2C14E; color: #1A1222; border-color: #F2C14E; }
+.jnote { color: #C8C0DA; font-size: 16px; margin: 4px 0; }
+.jshards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .jshards div { display: flex; align-items: center; gap: 6px; padding: 4px 6px; background: #14101C; border: 1px solid #2A2438; font-size: 16px; color: #6E6488; }
+.jshards div .ico { opacity: .25; filter: grayscale(1); } .jshards div.got { color: #FF9AD0; border-color: #FF9AD0; } .jshards div.got .ico { opacity: 1; filter: none; }
+.jside, .jerr { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 5px 8px; background: #14101C; border: 1px solid #2A2438; margin-bottom: 5px; font-size: 17px; }
+.jside span { grid-column: 1 / -1; color: #C8C0DA; font-size: 15px; } .jside.done b { color: #8CE05A; }
+.jerr b { font-weight: normal; } .jerr span { color: #8E84A8; font-size: 15px; } .jerr u { grid-column: 1 / -1; height: 5px; background: #2A2438; display: block; } .jerr u i { display: block; height: 100%; background: #F2C14E; }
+.jerr.ready { border-color: #8CE05A; } .jerr.ready span { color: #8CE05A; } .jerr.ready u i { background: #8CE05A; } .jerr.paid { opacity: .55; }
+.jstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .jstats div { text-align: center; background: #14101C; border: 1px solid #2A2438; padding: 4px; } .jstats b { display: block; font-weight: normal; font-size: 26px; color: #9AD7F0; } .jstats span { font-size: 13px; color: #8E84A8; }
+@media (max-width: 520px) { .jshards { grid-template-columns: repeat(2, 1fr); } .jstats { grid-template-columns: repeat(2, 1fr); } #qbanner.chapter div { font-size: 30px; } }
 /* party */
 #party .panel { width: min(460px, 94vw); }
 #pbody input { font-family: 'Jersey 15', monospace; font-size: 20px; padding: 6px 10px; background: #14101C; color: #F4F0FF; border: 2px solid #4A4060; min-height: 40px; box-sizing: border-box; flex: 1; min-width: 0; }
@@ -186,14 +206,14 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud" class="ui frame"><div id="portrait"><canvas id="face" width="24" height="24"></canvas><div id="lvb"><span id="lv">1</span></div></div><div class="hinfo"><div class="hname" id="role">No weapon yet</div><div class="bar hp"><i id="hpbar" style="width:100%"></i><u id="shbar" style="width:0%"></u><em><span id="hpn">100</span> / <span id="hpm">100</span></em></div><div class="bar xp"><i id="xpbar" style="width:0%"></i></div><div class="chips"><span class="chip"><i class="ico coin"></i><span id="gold">0</span></span><span class="chip"><i class="ico potion"></i><span id="pots">2</span></span><span class="chip"><i class="ico sun" id="sunico"></i><span id="clock" style="color:#9AD7F0">Day 1</span></span></div></div></div>
+<div id="hud" class="ui frame"><div id="portrait"><canvas id="face" width="24" height="24"></canvas><div id="lvb"><span id="lv">1</span></div></div><div class="hinfo"><div class="hname" id="role">No weapon yet</div><div class="bar hp"><i id="hpbar" style="width:100%"></i><u id="shbar" style="width:0%"></u><em><span id="hpn">100</span> / <span id="hpm">100</span></em></div><div class="bar xp"><i id="xpbar" style="width:0%"></i></div><div class="chips"><span class="chip"><i class="ico coin"></i><span id="gold">0</span></span><span class="chip"><i class="ico potion"></i><span id="pots">2</span></span><span class="chip" id="shardchip" style="display:none" title="Heart Shards"><i class="ico shard"></i><span id="shards" style="color:#FF9AD0">0/6</span></span><span class="chip"><i class="ico sun" id="sunico"></i><span id="clock" style="color:#9AD7F0">Day 1</span></span></div></div></div>
 <div id="quest" class="ui frame"><div class="qh"><i class="ico scroll"></i><span>Quest</span><b id="qstep"></b></div><div id="qtext"></div><div id="qhint"></div><div class="qbar" id="qbarw"><i id="qbar"></i></div><div class="qnav"><i class="ico arrow" id="qarrow"></i><span id="qdist"></span><b id="qkey"></b></div></div>
 <div id="qbanner" class="ui"><small id="qbl">New quest</small><div id="qbt"></div><p id="qbh"></p></div><div id="vig" class="ui"></div><button id="pchip" class="ui frame"></button>
 <div id="tip" class="ui frame"></div>
 <div id="helpcard" class="ui frame"><h2>How to play</h2><table>
 <tr><td>Walk</td><td>WASD or arrows &middot; drag on a phone</td></tr><tr><td>Run</td><td>Shift &middot; drag farther</td></tr>
 <tr><td>Attack</td><td>Space, or click to aim at the cursor &middot; Hit button</td></tr><tr><td>Skill</td><td>Q &middot; Q button</td></tr><tr><td>Special</td><td>F &middot; F button</td></tr>
-<tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
+<tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Journal</td><td>J &middot; tap the quest box</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
 <p>Esc closes panels. <button id="hmenu" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A2438;color:#F4F0FF;border:2px solid #4A4060">Back to main menu</button></p><p>Your weapon decides your attacks. Lolo Tomas will take you to the Circle of Callings to choose one, and you can switch there anytime. The town is safe: monsters never come in.</p><button id="hclose">Got it</button></div>
 <div id="zone" class="ui frame"></div>
 <div id="prompt" class="ui"></div>
@@ -207,6 +227,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
   <div><div class="tabs" id="cats"></div><div id="lookopts"></div></div>
 </div></div>
 <div id="bigmap" class="ui modal"><div class="panel frame"><h2>Map of Eldmere</h2><canvas id="bmc" width="576" height="384"></canvas><div class="legend" id="legend"></div><div class="actions"><button id="bmclose">Close</button></div></div></div>
+<div id="journal" class="ui modal"><div class="panel frame"><h2>Journal</h2><div id="jbody"></div><div class="actions"><button id="jclose" class="ghost">Close</button></div></div></div>
 <div id="party" class="ui modal"><div class="panel frame"><h2>Party</h2><div id="pbody"></div><p id="pmsg" role="alert"></p><div class="actions"><button id="pclose" class="ghost">Close</button></div></div></div>
 <div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub">Each weapon gives you a different attack, skill and special. Pick the one that calls to you. You can come back and switch anytime.</p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
 <button id="bA" class="btn">Hit</button><button id="bQs" class="btn"><canvas width="16" height="16"></canvas><small>Q</small></button><button id="bFs" class="btn"><canvas width="16" height="16"></canvas><small>F</small></button><button id="bE" class="btn">E</button><button id="bP" class="btn">Pot</button><button id="bY" class="btn">Party</button><button id="bC" class="btn">Look</button><button id="bM" class="btn">Map</button><button id="bH" class="btn">?</button>

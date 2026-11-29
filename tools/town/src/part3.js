@@ -110,6 +110,7 @@ addEventListener('keydown', (e) => {
   if (rolesOpen) { if (k === 'escape') closeRoles(); return; }
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
   if (partyOpen) { if (k === 'escape') closeParty(); return; }
+  if (journalOpen) { if (k === 'escape' || k === 'j') closeJournal(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
   else if (k === ' ' || k === 'j') attack();
@@ -120,6 +121,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm') openBigMap();
   if (k === 'n') showMap = !showMap;
   if (k === 'p') openParty();
+  if (k === 'j') openJournal();
   if (k === 'g') doWave();
   if (k === 't') fast = !fast;
   if (k === 'h' || k === '?') toggleHelp();
@@ -151,7 +153,7 @@ function updateSkillUI(force) {
     $('bQs').querySelector('small').textContent = 'Q'; $('bFs').querySelector('small').textContent = 'F';
     paintIcon($('bQs').querySelector('canvas'), R ? skillIcon(P.role, 'q') : null); paintIcon($('bFs').querySelector('canvas'), R ? skillIcon(P.role, 'f') : null);
     $('bQs').classList.toggle('lock', !R); $('bFs').classList.toggle('lock', !R); $('bA').firstChild.textContent = R ? 'Hit' : 'Punch';
-    $('role').textContent = R ? `${R.name} · ${R.wname}` : 'No weapon yet';
+    $('role').textContent = R ? (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}` : 'No weapon yet';
   }
   if (R) { $('bQs').style.setProperty('--p', P.cds.q / R.cd[1] * 100); $('bFs').style.setProperty('--p', P.cds.f / R.cd[2] * 100); $('bA').style.setProperty('--p', P.cds.a / R.cd[0] * 100); }
   $('skPn').textContent = 'x' + P.pots;

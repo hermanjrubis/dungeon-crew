@@ -245,6 +245,7 @@ kbd {
   margin: 0; font-family: var(--pixel); font-size: 76px; line-height: 1; color: var(--orange); text-align: center;
   text-shadow: 0 0 34px rgba(242,165,65,.55), 0 5px 0 #000; animation: res-title .7s cubic-bezier(.2, 1.5, .4, 1) both .1s;
 }
+.res-story { margin: 6px auto 0; padding: 6px 16px; max-width: 520px; color: #FFE6F4; background: rgba(224,80,154,.18); border: 2px solid #FF9AD0; box-shadow: 0 0 24px -6px rgba(255,140,210,.8); font-size: 1.05rem; }
 @keyframes res-title { 0% { opacity: 0; transform: scale(.4) rotate(-4deg); } 70% { transform: scale(1.08) rotate(1deg); } 100% { opacity: 1; transform: none; } }
 .res-stars { display: flex; gap: 22px; margin: 4px 0 6px; }
 .res-stargold { margin: 0 0 8px; color: #ffd873; font-weight: 700; }

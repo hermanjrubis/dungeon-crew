@@ -141,13 +141,13 @@ let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = fal
 let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
 const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
 const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
-const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen;
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen;
 
 // ---------------- progression (balancing formulas)
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
 // Max HP: 90 + 10 * L.  Weapon power: 10 + 3 * (L - 1); each attack or skill multiplies it.  Crits: 15%, double damage.
 const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
-const power = () => 10 + 3 * (P.lv - 1);
+const power = () => (10 + 3 * (P.lv - 1)) * (story.sharp ? 1.2 : 1);   // Brannoc's edge (Chapter 1) adds 20%
 function gainXp(n) {
   P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
   const was = P.lv;
@@ -219,7 +219,14 @@ const QUESTS = [
   { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
   { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town and choose Go down. Clear a floor with your crew, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
-  { text: () => 'Explore Eldmere', hint: 'Prologue done! Go deeper in the Deepwell, open chests, hunt the King Gloop, and check the map (M).', target: () => null },
+  // Chapter 1: The Gloop Mother (story, dialog and errands live in part9.js)
+  { text: () => 'Report to Guildmaster Maren', hint: 'You came back from the Deepwell. Maren is in front of the Guild Hall and wants to hear about it.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { prog: () => Math.min(1, P.gold / SHARP_COST), text: () => P.gold >= SHARP_COST ? 'Get your weapon sharpened at the Forge' : `Save ${SHARP_COST} gold for Brannoc (${P.gold}/${SHARP_COST})`, hint: 'Brannoc\'s forge is east of the plaza, with the orange glow. Monsters drop gold.', key: 'talk', target: () => (P.gold >= SHARP_COST ? npcAt('Brannoc') : nearestLoot() || nearestMob() || npcAt('Brannoc')) },
+  { prog: () => Q.n / 3, text: () => `Pick 3 glowing herbs (${Q.n}/3)`, hint: 'Green glowing herbs grow all around Eldmere. Walk over one to pick it.', target: () => nearestHerb() },
+  { text: () => 'Bring the herbs to Sister Lio', hint: 'She is at the Moon Chapel, south-west of the plaza.', key: 'talk', target: () => npcAt('Sister Lio') },
+  { text: () => 'Defeat the Gloop Mother', hint: 'Go down the Deepwell and clear the Sunken Cellar. She waits in the last room. Bring a crew (P)!', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { text: () => 'Chapter 2 is coming', hint: 'Chapter 1 done! Do Pip\'s daily errands, help Farmer Tess, and go deeper. Your Journal (J) has it all.', target: () => null },
 ];
 let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
 if (Q.i === 2 && P.role) Q.i = 3;
@@ -227,13 +234,15 @@ if (Q.i === 1 || Q.i === 2) { LOLO.x = LOLO_SPOT.x; LOLO.y = LOLO_SPOT.y; LOLO.s
 function advance() {
   Q.i = Math.min(QUESTS.length - 1, Q.i + 1); Q.n = 0; store.set('eldmere-quest2', Q);
   $('quest').classList.add('flash'); setTimeout(() => $('quest').classList.remove('flash'), 900); sfx.level();
-  questBanner(Q.i === QUESTS.length - 1 ? 'Quest complete' : 'New quest');
-  if (Q.i === QUESTS.length - 1) toast('Prologue complete', 'You went down the Deepwell and came back. The six Fallen wait deeper below.');
+  if (Q.i === CH1) return chapterCard('Prologue complete', 'Chapter 1 · The Gloop Mother', 'Something stirs at the bottom of the Deepwell.', () => questBanner('New quest'));
+  if (Q.i === CH1_END) return chapterCard('Chapter 1 complete', story.title || 'Well done', 'One Heart Shard is home. Five Fallen still hold the rest.', () => toast('New: title ' + (story.title || ''), 'Your crewmates see it over your head in town.'));
+  questBanner('New quest');
 }
 function nearestMob(type, from = P) { let b = null, bd = 1e9; for (const m of mobs) if (!m.dead && (!type || m.type === type)) { const d = Math.hypot(m.x - from.x, m.y - from.y); if (d < bd) { bd = d; b = m; } } return b; }
 function nearestLoot() { let b = null, bd = 1e9; for (const l of loot) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d < bd) { bd = d; b = l; } } return b && bd < 400 ? b : null; }
 function loloLine() {
   const w = P.role ? ROLES[P.role].wname : 'weapon';
+  const s = storyLolo(); if (s) return s;
   if (Q.i === 1) return 'Keep up, apo! The Circle of Callings is on Starfall Hill, north past the Guild Hall.';
   if (Q.i === 2) return 'Walk up to a glowing weapon and press E. Pick the one that calls to you.';
   if (Q.i === 3 || Q.i === 4) return `That ${w} suits you, apo. Slimes are in the fields south of town. Pick up what they drop.`;
@@ -306,6 +315,7 @@ function act() {
       if (night() > .5 && Q.i > 2) return openDialog('Lolo Tomas', 'Careful at night, apo. Bats come out after dark. Stay near the lamps.');
       return openDialog('Lolo Tomas', loloLine());
     }
+    if (storyTalk(it.name)) return;
     if (it.name === 'Guildmaster Maren') {
       if (Q.i === 5) { advance(); return openDialog(it.name, MAREN[2]); }
       return openDialog(it.name, MAREN[Q.i < 3 ? 0 : Q.i < 5 ? 1 : 3]);
@@ -438,6 +448,7 @@ addEventListener('keydown', (e) => {
   if (rolesOpen) { if (k === 'escape') closeRoles(); return; }
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
   if (partyOpen) { if (k === 'escape') closeParty(); return; }
+  if (journalOpen) { if (k === 'escape' || k === 'j') closeJournal(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
   else if (k === ' ' || k === 'j') attack();
@@ -448,6 +459,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm') openBigMap();
   if (k === 'n') showMap = !showMap;
   if (k === 'p') openParty();
+  if (k === 'j') openJournal();
   if (k === 'g') doWave();
   if (k === 't') fast = !fast;
   if (k === 'h' || k === '?') toggleHelp();
@@ -479,7 +491,7 @@ function updateSkillUI(force) {
     $('bQs').querySelector('small').textContent = 'Q'; $('bFs').querySelector('small').textContent = 'F';
     paintIcon($('bQs').querySelector('canvas'), R ? skillIcon(P.role, 'q') : null); paintIcon($('bFs').querySelector('canvas'), R ? skillIcon(P.role, 'f') : null);
     $('bQs').classList.toggle('lock', !R); $('bFs').classList.toggle('lock', !R); $('bA').firstChild.textContent = R ? 'Hit' : 'Punch';
-    $('role').textContent = R ? `${R.name} · ${R.wname}` : 'No weapon yet';
+    $('role').textContent = R ? (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}` : 'No weapon yet';
   }
   if (R) { $('bQs').style.setProperty('--p', P.cds.q / R.cd[1] * 100); $('bFs').style.setProperty('--p', P.cds.f / R.cd[2] * 100); $('bA').style.setProperty('--p', P.cds.a / R.cd[0] * 100); }
   $('skPn').textContent = 'x' + P.pots;
@@ -539,7 +551,7 @@ function killMob(m) {
   m.dead = 0.6; const k = KIND[m.type];
   if (m.type === 'king') { dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']); fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: [255, 214, 120], w: 20 }); shakeIt(.4, 5); toast('King Gloop defeated!', 'Grab the loot before it disappears.'); }
   burst(m.x, m.y - 10, k.blood, 22, 150, .6, false); fx.push({ k: 'ring', x: m.x, y: m.y - 4, r0: 4, r1: 28, t: 0, life: .35, c: [255, 255, 255], w: 2 });
-  gainXp(k.xp); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
+  gainXp(k.xp); errand('tkills'); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
   tip('loot', 'Walk over coins, hearts and potions to pick them up.');
   const n = 1 + (Math.random() < .5 ? 1 : 0);
   for (let i = 0; i < n; i++) loot.push({ kind: 'coin', amt: Math.round(rnd(k.gold[0], k.gold[1])), x: m.x, y: m.y, vx: rnd(-50, 50), vy: rnd(-90, -50), t: 0 });
@@ -859,7 +871,7 @@ function update(dt) {
     const fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(LOOK.gender, fc, 0), hx = P.face === 'left' ? 32 - h[0] : h[0];
     parts.push({ x: P.x - 16 + hx + rnd(-5, 5), y: P.y - 44 + h[1] - rnd(4, 14), vx: rnd(-6, 6), vy: rnd(-22, -10), life: .7, c: ROLES[P.role].hex, g: 0, glow: true });
   }
-  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
+  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateShots(dt); updateZones(dt); updateGadgets(dt);
   // monsters
   const w = want();
   for (const type of Object.keys(w)) { const alive = mobs.filter((m) => m.type === type && !m.dead).length; if (alive < w[type] && Math.random() < dt * 1.5) spawnMob(type); }
@@ -927,6 +939,7 @@ const ICONS = {
   sun: pix(16, 16, (x) => { for (const [a, b] of [[7, 0], [7, 13], [0, 7], [13, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) R_(x, '#F2C14E', a, b, 2 + (a % 7 === 0 && b % 7 === 0 ? 0 : 0), 2); DISC(x, O, 8, 8, 5); DISC(x, '#FFD45E', 8, 8, 4); DISC(x, '#FFF2A8', 7, 7, 2); }),
   moon: pix(16, 16, (x) => { DISC(x, O, 8, 8, 7); DISC(x, '#E8E4F0', 8, 8, 6); DISC(x, O, 11, 6, 5); DISC(x, 'rgba(0,0,0,0)', 11, 6, 4); x.clearRect(8, 2, 8, 8); DISC(x, O, 11, 5, 5); x.globalCompositeOperation = 'destination-out'; DISC(x, '#000', 11, 5, 4); x.globalCompositeOperation = 'source-over'; }),
   scroll: pix(16, 16, (x) => { R_(x, O, 2, 2, 12, 12); R_(x, '#F4E6C0', 3, 3, 10, 10); R_(x, '#C8A86A', 3, 3, 10, 2); R_(x, '#C8A86A', 3, 11, 10, 2); for (const y of [6, 8]) R_(x, '#8A6A3A', 5, y, 6, 1); }),
+  shard: pix(16, 16, (x) => { for (const [a, b, w] of [[7, 0, 2], [6, 1, 4], [5, 2, 6], [4, 3, 8], [3, 4, 10], [2, 5, 12], [2, 6, 12], [3, 7, 10], [3, 8, 10], [4, 9, 8], [4, 10, 8], [5, 11, 6], [6, 12, 4], [7, 13, 2]]) { R_(x, O, a - 1, b, w + 2, 1); } for (const [a, b, w] of [[7, 1, 2], [6, 2, 4], [5, 3, 6], [4, 4, 8], [3, 5, 10], [3, 6, 10], [4, 7, 8], [4, 8, 8], [5, 9, 6], [5, 10, 6], [6, 11, 4], [7, 12, 2]]) R_(x, '#E0509A', a, b, w, 1); for (const [a, b, w] of [[7, 2, 1], [6, 3, 2], [5, 4, 3], [4, 5, 3], [4, 6, 2]]) R_(x, '#FFB8E0', a, b, w, 1); R_(x, '#FFFFFF', 6, 3, 1, 1); R_(x, '#A02868', 8, 9, 2, 3); }),
   chest: pix(16, 16, (x) => { R_(x, O, 1, 4, 14, 11); R_(x, '#8A5A34', 2, 5, 12, 9); R_(x, '#B87A44', 2, 5, 12, 3); R_(x, '#F2C14E', 2, 8, 12, 1); R_(x, '#F2C14E', 7, 7, 2, 4); R_(x, '#FFF2A8', 7, 8, 1, 1); }),
 };
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
@@ -975,7 +988,7 @@ function openChest(c) {
   const n = Object.keys(chestState.open).length; toast('Treasure!', `Chest ${n} of ${CHESTS.length} found in ${c.zone}.`);
 }
 function breakPot(p) {
-  p.broken = 90; sfx.clank(); noise(.12, .05, 1800);
+  p.broken = 90; sfx.clank(); noise(.12, .05, 1800); errand('pots');
   burst(p.x, p.y - 6, p.k === 'crate' ? '#B87A44' : '#C86A4A', 14, 110, .5, false);
   if (Math.random() < .45) dropLoot(p.x, p.y - 4, 1, [1, 5]);
   if (Math.random() < .07) dropLoot(p.x, p.y - 4, 0, [0, 0], ['heart']);
@@ -1027,7 +1040,7 @@ function updateWorld(dt) {
       h.gone = 120;
       if (h.k === 'herb') { P.hp = Math.min(P.max, P.hp + 15); floats.push({ x: P.x, y: P.y - 48, text: '+15 HP', c: '#8CE05A', life: 1, s: 1.1 }); burst(h.x, h.y - 4, '#8CE05A', 14, 70, .6); sfx.drink(); }
       else { gainXp(8); burst(h.x, h.y - 6, '#9AD7F0', 16, 90, .6); sfx.chime(); }
-      tip('herbs', 'Glowing herbs heal you, and blue crystals give XP. They grow back after a while.');
+      tip('herbs', 'Glowing herbs heal you, and blue crystals give XP. They grow back after a while.'); onHerbPicked(h);
     }
     else if (Math.random() < dt * 1.5) parts.push({ x: h.x + rnd(-4, 4), y: h.y - rnd(4, 10), vx: 0, vy: -14, life: .8, c: h.k === 'herb' ? '#B8F08A' : '#BDE6FF', g: 0, glow: true });
   }
@@ -1083,7 +1096,7 @@ function claimRewards() {
     openDialog('Lolo Tomas', [
       `You came back from the Deepwell, apo! You made it through ${where}${r.runs ? ', and you cleared the whole dungeon!' : '.'}`,
       `You brought home ${r.gold} gold and earned ${r.xp} XP. That is ${r.kills} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
-    ], () => { if (Q.i === DEEPWELL_Q && r.floors > 0) advance(); });
+    ], () => afterDelve(r));
   }, 900);
 }
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') claimRewards(); });
@@ -1143,7 +1156,7 @@ function updateGuide(dt) {
   qbT -= dt; if (qbT <= 0) $('qbanner').classList.remove('show');
   document.body.classList.toggle('banner', qbT > 0);
   const q = QUESTS[Q.i], tg = q.target();
-  $('qstep').textContent = Q.i < QUESTS.length - 1 ? `Step ${Q.i + 1} of ${QUESTS.length - 1}` : 'Free roam';
+  const ch = chapterOf(Q.i); $('qstep').textContent = ch ? `${ch.name} · ${ch.step}/${ch.of}` : 'Free roam';
   $('qtext').textContent = q.text(); $('qhint').textContent = q.hint || '';
   if (!tg || !started) { trail.pts = []; $('qdist').textContent = ''; $('qarrow').style.display = 'none'; $('qkey').style.display = 'none'; return; }
   const dx = tg.x - P.x, dy = tg.y + 18 - P.y, d = Math.hypot(dx, dy);
@@ -1205,7 +1218,7 @@ window.addEventListener('message', (e) => {
   if (d.type === 'dc:peer' && d.id !== PARTY.me) {
     let p = PARTY.peers.get(d.id);
     if (!p) { p = { x: d.x, y: d.y, t: 0, wave: 0 }; PARTY.peers.set(d.id, p); if (started) floats.push({ x: d.x, y: d.y - 56, text: d.name + ' is here!', c: '#9AD7F0', life: 1.6, s: 1.1 }); }
-    Object.assign(p, { id: d.id, name: d.name, tx: d.x, ty: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, seen: performance.now() });
+    Object.assign(p, { id: d.id, name: d.name, tx: d.x, ty: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, title: d.title, seen: performance.now() });
     renderPartySoon();
   }
   if (d.type === 'dc:wave') { const p = PARTY.peers.get(d.id); if (p) { p.wave = 2.2; sfx.talk(); } }
@@ -1263,7 +1276,7 @@ function renderParty() {
 $('pclose').addEventListener('click', closeParty);
 $('pchip').addEventListener('click', openParty);
 let myWave = 0;
-function doWave() { if (!PARTY.code) return openParty(); myWave = 2.2; toParent({ type: 'dc:wave' }); sfx.talk(); }
+function doWave() { if (!PARTY.code) return openParty(); myWave = 2.2; toParent({ type: 'dc:wave' }); sfx.talk(); if (livePeers().length) errand('wave'); }
 function updateParty(dt) {
   myWave = Math.max(0, myWave - dt);
   for (const p of PARTY.peers.values()) {
@@ -1276,7 +1289,7 @@ function updateParty(dt) {
   PARTY.sendT -= dt;
   if (PARTY.sendT <= 0) {   // about 8 times a second
     PARTY.sendT = .12;
-    toParent({ type: 'dc:here', x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, role: P.role, lv: P.lv, look: curLook(), color: heroColor() });
+    toParent({ type: 'dc:here', x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, role: P.role, lv: P.lv, look: curLook(), color: heroColor(), title: story.title });
   }
 }
 function livePeers() { const now = performance.now(); return [...PARTY.peers.values()].filter((p) => now - p.seen < 4000); }
@@ -1299,9 +1312,242 @@ function drawPeerTags(now) {   // name tags (and waves) above everyone, after th
     const label = p.name + (p.lv ? ' · Lv ' + p.lv : ''), w = Math.ceil(ctx.measureText(label).width) + 8;
     ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - w / 2), y - 9, w, 12); ctx.globalAlpha = 1;
     ctx.fillStyle = R ? R.hex : '#F4F0FF'; ctx.fillText(label, Math.round(p.x), y);
-    if (p.wave > 0) drawBubble(p.x, y - 26 - Math.sin(p.wave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
+    if (p.title) { ctx.font = '9px "Jersey 15", monospace'; const tw = Math.ceil(ctx.measureText(p.title).width) + 6; ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - tw / 2), y - 20, tw, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#FF9AD0'; ctx.fillText(p.title, Math.round(p.x), y - 12); }
+    if (p.wave > 0) drawBubble(p.x, y - (p.title ? 38 : 26) - Math.sin(p.wave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
   }
   if (myWave > 0) drawBubble(P.x, P.y - 70 - Math.sin(myWave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
+}
+
+// ---------------- Chapter 1: The Gloop Mother. Plus things to come back for: Pip's daily errands, Tess's request, the Journal (J).
+const CH1 = 8, SHARD_Q = 12, CH1_END = 14;   // quest steps: prologue 0-7, Chapter 1 is 8-13, step 14 waits for Chapter 2
+const SHARP_COST = 40;
+const FALLEN = ['Gloop Mother', 'Spore Queen', 'Hollow King', 'Ember Dragon', 'Rot Wyrm', 'Prismaurus'];
+const PROLOGUE_STEPS = ['Talk to Lolo Tomas', 'Follow Lolo Tomas', 'Choose your weapon', 'Defeat 3 slimes', 'Collect 30 gold', 'Report to Guildmaster Maren', 'Find the Mossy Grotto', 'Go down the Deepwell'];
+const CH1_STEPS = ['Report to Guildmaster Maren', 'Sharpen your weapon at the Forge', 'Pick 3 glowing herbs', 'Bring the herbs to Sister Lio', 'Defeat the Gloop Mother', 'Bring the Heart Shard to Maren'];
+const story = store.get('eldmere-story', { shards: 0, title: null, sharp: false, tess: 0, pipMet: false });
+const say = (...a) => { openDialog(...a); return true; };
+function saveStory() { store.set('eldmere-story', story); }
+function chapterOf(i) { return i < CH1 ? { name: 'Prologue', step: i + 1, of: CH1 } : i < CH1_END ? { name: 'Chapter 1', step: i - CH1 + 1, of: CH1_END - CH1 } : null; }
+const WELL = { x: 48.5 * T, y: 34.6 * T };
+
+function chapterCard(label, title, sub, then) {   // a big title card, then the normal quest banner
+  $('qbl').textContent = label; $('qbt').textContent = title; $('qbh').textContent = sub;
+  if (toastT > 0) { toastQueue.unshift([$('toast').firstChild.textContent, $('toast').lastChild.textContent]); toastT = 0; $('toast').style.display = 'none'; }   // the card goes first
+  const b = $('qbanner'); b.classList.remove('show'); b.classList.add('chapter'); void b.offsetWidth; b.classList.add('show'); qbT = 4.4; sfx.level();
+  setTimeout(() => { b.classList.remove('chapter'); if (then) then(); }, 4500);
+}
+function nearestHerb() { let b = null, bd = 1e9; for (const h of HERBS) if (!h.gone && h.k === 'herb') { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < bd) { bd = d; b = h; } } return b ? { x: b.x, y: b.y - 18 } : null; }
+function gift(gold, xp, pots) {
+  if (gold) { P.gold += gold; store.set('eldmere-gold', P.gold); floats.push({ x: P.x, y: P.y - 60, text: `+${gold} gold`, c: '#F2C14E', life: 1.6, s: 1.5, vy: -30 }); sfx.coin(); }
+  if (pots) { P.pots += pots; floats.push({ x: P.x - 14, y: P.y - 78, text: `+${pots} potion${pots > 1 ? 's' : ''}`, c: '#E58FB8', life: 1.6, s: 1.2, vy: -30 }); }
+  burst(P.x, P.y - 20, '#FFE68A', 24, 140, .7); if (xp) gainXp(xp);
+}
+
+// ---------------- who has something for you (gold "!" over their head)
+function npcHasNews(name) {
+  if (name === 'Lolo Tomas') return Q.i === 0;
+  if (name === 'Guildmaster Maren') return Q.i === 5 || Q.i === CH1 || Q.i === SHARD_Q + 1;
+  if (name === 'Brannoc') return Q.i === CH1 + 1 && P.gold >= SHARP_COST;
+  if (name === 'Sister Lio') return Q.i === CH1 + 3;
+  if (name === 'Pip') return Q.i >= CH1 && (!story.pipMet || errandsReady());
+  if (name === 'Farmer Tess') return Q.i > CH1 && (story.tess === 0 || story.tess === 2);
+  return false;
+}
+
+// ---------------- talking to people during the chapter. Returns true when it handled the talk.
+function storyTalk(name) {
+  const w = P.role ? ROLES[P.role].wname : 'weapon';
+  if (name === 'Guildmaster Maren') {
+    if (Q.i === CH1) return say(name, ['You came back from the Deepwell in one piece. Good. Sit down, Delver, and listen.',
+      'Long ago the Heart of Eldmere kept this valley warm and safe. Then it shattered into six Heart Shards, and six monsters swallowed them. We call them the Fallen.',
+      'The first is the Gloop Mother. She nests at the bottom of the Sunken Cellar, and every slime in our fields is one of her children.',
+      'Do not go down unready. Brannoc will sharpen your weapon, and Sister Lio knows her herbs. Then bring me that shard.'], () => advance());
+    if (Q.i > CH1 && Q.i < SHARD_Q) return say(name, 'Get ready first: Brannoc at the Forge, then Sister Lio at the Moon Chapel. Then the Gloop Mother.');
+    if (Q.i === SHARD_Q) return say(name, 'The Gloop Mother waits in the last room of the Sunken Cellar. Take a crew, Delver. She is bigger than she sounds.');
+    if (Q.i === SHARD_Q + 1) return say(name, ['Is that... a Heart Shard? After all these years.', 'Hold it over the Deepwell. The Heart remembers where it belongs.'], placeShard);
+    if (Q.i >= CH1_END) return say(name, `${story.shards} shard home, ${6 - story.shards} to go. The Spore Queen is next, deep in the Fungal Caverns. Rest up, ${story.title || 'Delver'}.`);
+    return false;
+  }
+  if (name === 'Brannoc') {
+    if (Q.i === CH1 + 1) {
+      if (P.gold < SHARP_COST) return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it. You have ${P.gold}. Slimes drop coins, you know.`]);
+      return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it that the Gloop Mother will remember.`], null, null,
+        [{ label: `Pay ${SHARP_COST} gold`, fn: sharpen }, { label: 'Not yet', fn: null }]);
+    }
+    if (story.sharp) return say(name, `That edge still holding? Good. Bring me ore and scales from below and we will talk about real gear.`);
+    return false;
+  }
+  if (name === 'Sister Lio') {
+    if (Q.i === CH1 + 2) return say(name, `Glowing herbs, child. The green ones. Pick ${3 - Q.n} more and bring them to me.`);
+    if (Q.i === CH1 + 3) return say(name, ['Glowcaps! Fresh ones, too. Give me a moment.', '(Sister Lio grinds the herbs and pours them into three little bottles.)',
+      'Three healing potions. The Gloop Mother splits apart when she is hurt, and her little ones bite. Drink before you fall, not after.'], () => { gift(0, 40, 3); toast('Got 3 potions', 'Press R (or the Pot button) to drink one.'); advance(); });
+    return false;
+  }
+  if (name === 'Pip') { talkPip(); return true; }
+  if (name === 'Farmer Tess') {
+    if (Q.i <= CH1) return false;
+    if (story.tess === 0) return say(name, ['Spores ate half my mushroom farm. They blow up from the Fungal Caverns, the floor under the Sunken Cellar.',
+      'Clear the caverns for me? I will pay you in coin and my famous mushroom stew.'], null, null,
+      [{ label: 'I will do it', fn: () => { story.tess = 1; saveStory(); toast('Side quest: Tess\'s Farm', 'Clear the Fungal Caverns (floor 2 of the Deepwell). See it in your Journal (J).'); sfx.chime(); } }, { label: 'Maybe later', fn: null }]);
+    if (story.tess === 1) return say(name, 'The Fungal Caverns are under the Sunken Cellar: floor 2 of the Deepwell. Good luck, dear.');
+    if (story.tess === 2) return say(name, ['You did it! The air smells like soil again instead of spores.', 'Here: 200 gold, and two bowls of stew for the road.'], () => { story.tess = 3; saveStory(); gift(200, 150, 2); });
+    return say(name, 'My mushrooms are growing back! Come by any time, Delver.');
+  }
+  if (name === 'Old Fisher Ben' && story.shards > 0) return say(name, 'The lake is warmer already. I caught three fish this morning! Whatever you did down there, keep doing it.');
+  return false;
+}
+function storyLolo() {
+  if (Q.i === CH1) return 'Maren wants to see you, apo. The Guild Hall, right behind me.';
+  if (Q.i === CH1 + 1) return P.gold >= SHARP_COST ? 'Brannoc\'s forge is east of the plaza. Follow the orange glow.' : `Brannoc wants ${SHARP_COST} gold. Slimes south of town drop coins, apo.`;
+  if (Q.i === CH1 + 2) return 'Glowing green herbs grow all around Eldmere. Walk over them to pick them.';
+  if (Q.i === CH1 + 3) return 'Sister Lio is at the Moon Chapel, south-west of the plaza.';
+  if (Q.i === SHARD_Q) return 'The Gloop Mother is at the very bottom of the Sunken Cellar. Go with friends, apo. Press P to make a party.';
+  if (Q.i === SHARD_Q + 1) return 'That shard is warm in your hands, apo! Maren is waiting.';
+  if (Q.i >= CH1_END) return 'The well feels alive again, apo. Five more shards. I may live to see the Heart whole after all.';
+  return null;
+}
+function sharpen() {
+  if (P.gold < SHARP_COST) return;
+  P.gold -= SHARP_COST; store.set('eldmere-gold', P.gold); story.sharp = true; saveStory();
+  for (let i = 0; i < 26; i++) parts.push({ x: P.x + rnd(-6, 6), y: P.y - 20, vx: rnd(-120, 120), vy: rnd(-160, -40), life: .7, c: pick(['#FFD45E', '#FF9A3C', '#FFF2A8']), g: 260, glow: true });
+  sfx.clank(); shakeIt(.2, 3);
+  toast('Weapon sharpened!', 'Your attacks hit 20% harder in Eldmere.'); advance();
+}
+function placeShard() {
+  fx.push({ k: 'beam', x: WELL.x, y: WELL.y, t: 0, life: 2, c: [255, 140, 200], w: 34 });
+  fx.push({ k: 'ring', x: WELL.x, y: WELL.y, r0: 6, r1: 120, t: 0, life: .9, c: [255, 180, 220], w: 3 });
+  burst(WELL.x, WELL.y - 10, '#FF9AD0', 60, 220, 1.1); burst(WELL.x, WELL.y - 10, '#FFE68A', 30, 160, .9); shakeIt(.6, 6); sfx.gift();
+  story.shards = Math.max(story.shards, 1); story.title = 'Gloopbane'; saveStory();
+  setTimeout(() => openDialog('Guildmaster Maren', ['Feel that? The water in the well is warm again. One shard home, five to go.',
+    'For this, the Guild names you Gloopbane. Wear it proudly. Your crewmates will see it over your head.'], () => { refreshTitle(); advance(); gift(150, 200, 0); }), 1300);
+}
+function refreshTitle() { const R = P.role ? ROLES[P.role] : null; if (R) $('role').textContent = (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}`; }
+
+// ---------------- after a run: the town hears what happened below
+function afterDelve(r) {
+  const names = r.names || [];
+  if (Q.i === DEEPWELL_Q && r.floors > 0) advance();
+  errand('dkills', r.kills); errand('dfloors', r.floors); errand('dgold', r.gold);
+  if (story.tess === 1 && names.includes('Fungal Caverns')) { story.tess = 2; saveStory(); toast('Tess will be glad', 'You cleared the Fungal Caverns. Go tell Farmer Tess!'); }
+  if (Q.i === SHARD_Q && names.includes('Sunken Cellar'))
+    openDialog('Lolo Tomas', ['Apo... is that what I think it is? You beat the Gloop Mother!', 'That glow in your hands is a Heart Shard. Hurry, take it to Maren at the Guild Hall!'], () => advance());
+}
+function onHerbPicked(h) {
+  errand('herbs');
+  if (Q.i === CH1 + 2 && h.k === 'herb') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
+}
+
+// ---------------- Pip's errands: three a day, the same three for everyone on the same day
+const ERRANDS = {
+  dkills: { need: 25, text: 'Defeat 25 monsters in the Deepwell' },
+  dfloors: { need: 2, text: 'Clear 2 floors in the Deepwell' },
+  dgold: { need: 150, text: 'Bring home 150 gold from the Deepwell' },
+  tkills: { need: 12, text: 'Defeat 12 monsters around Eldmere' },
+  herbs: { need: 5, text: 'Pick 5 herbs or crystals' },
+  pots: { need: 6, text: 'Break 6 pots or crates' },
+  wave: { need: 1, text: 'Wave at a crewmate in Eldmere' },
+};
+const ERRAND_PAY = { gold: 40, xp: 50 }, ERRAND_BONUS = { gold: 100, pots: 1 };
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function dayPick(day) {   // always one Deepwell errand, plus two others
+  let h = 7; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const deep = ['dkills', 'dfloors', 'dgold'], first = deep[h % 3], rest = Object.keys(ERRANDS).filter((k) => k !== first), out = [first];
+  while (out.length < 3) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; const k = rest[(h >>> 8) % rest.length]; if (!out.includes(k)) out.push(k); }
+  return out;
+}
+let errands = store.get('eldmere-errands', null);
+function errandsToday() {
+  const day = today();
+  if (!errands || errands.day !== day) { errands = { day, list: dayPick(day).map((id) => ({ id, n: 0, paid: false })), bonus: false }; store.set('eldmere-errands', errands); }
+  return errands;
+}
+const errandsOpen = () => Q.i >= CH1;
+const errandDone = (e) => e.n >= ERRANDS[e.id].need;
+const errandsReady = () => errandsOpen() && errandsToday().list.some((e) => !e.paid && errandDone(e));
+function errand(id, n = 1) {
+  if (!errandsOpen() || !n) return;
+  const E = errandsToday(), e = E.list.find((x) => x.id === id); if (!e || errandDone(e)) return;
+  e.n = Math.min(ERRANDS[id].need, e.n + n); store.set('eldmere-errands', E);
+  if (errandDone(e)) { toast('Errand done!', ERRANDS[id].text + '. Talk to Pip to get paid.'); sfx.chime(); }
+}
+function talkPip() {
+  if (!errandsOpen()) return openDialog('Pip', 'Errands are for real Delvers. Go down the Deepwell first, then come and see me!');
+  const E = errandsToday(), list = (es) => es.map((e) => `${ERRANDS[e.id].text} (${e.n}/${ERRANDS[e.id].need})`).join(', ');
+  if (!story.pipMet) {
+    story.pipMet = true; saveStory();
+    return openDialog('Pip', ['Psst! You, the new Delver. I hand out errands: three new ones every day.', 'Do them in town or down the Deepwell, then come back and I pay you. Your Journal (J) keeps track.', `Today: ${list(E.list)}.`]);
+  }
+  const ready = E.list.filter((e) => !e.paid && errandDone(e));
+  if (ready.length) {
+    for (const e of ready) e.paid = true;
+    const all = E.list.every((e) => e.paid) && !E.bonus; if (all) E.bonus = true;
+    store.set('eldmere-errands', E);
+    const gold = ready.length * ERRAND_PAY.gold + (all ? ERRAND_BONUS.gold : 0);
+    gift(gold, ready.length * ERRAND_PAY.xp, all ? ERRAND_BONUS.pots : 0);
+    const open = E.list.filter((e) => !e.paid);
+    return openDialog('Pip', [`${ready.length === 1 ? 'An errand' : ready.length + ' errands'} done? Nice! Here is ${gold} gold.` + (all ? ' Plus a potion for doing all three today.' : ''),
+      open.length ? `Still open: ${list(open)}.` : 'That is everything for today. New errands tomorrow!']);
+  }
+  const open = E.list.filter((e) => !e.paid);
+  return openDialog('Pip', open.length ? `Today's errands: ${list(open)}.` : 'All done for today! New errands tomorrow.');
+}
+
+// ---------------- the Journal (J, or tap the quest box)
+let journalOpen = false;
+function openJournal() { journalOpen = true; renderJournal(); $('journal').style.display = 'flex'; sfx.talk(); }
+function closeJournal() { journalOpen = false; $('journal').style.display = 'none'; }
+$('jclose').addEventListener('click', closeJournal);
+$('quest').addEventListener('click', () => { if (!busy()) openJournal(); });
+function renderJournal() {
+  const box = $('jbody'); box.innerHTML = '';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const sec = (title) => { const s = el('section'); s.append(el('h3', '', title)); box.append(s); return s; };
+  // the story so far
+  const inCh1 = Q.i >= CH1, steps = inCh1 ? CH1_STEPS : PROLOGUE_STEPS, base = inCh1 ? CH1 : 0;
+  const s1 = sec(inCh1 ? 'Chapter 1 · The Gloop Mother' : 'Prologue · A New Delver'), ol = el('ol', 'jsteps');
+  steps.forEach((t, k) => { const i = base + k, li = el('li', i < Q.i ? 'done' : i === Q.i ? 'now' : 'later', i === Q.i ? QUESTS[Q.i].text() : t); ol.append(li); });
+  s1.append(ol);
+  if (Q.i >= CH1_END) s1.append(el('p', 'jnote', 'Chapter 1 complete! Chapter 2, The Spore Queen, is coming.'));
+  // heart shards
+  const s2 = sec(`Heart Shards · ${story.shards} / 6`), row = el('div', 'jshards');
+  FALLEN.forEach((f, k) => { const d = el('div', k < story.shards ? 'got' : ''); d.append(el('i', 'ico shard'), el('span', '', k < story.shards ? f : '???')); row.append(d); });
+  s2.append(row);
+  // side quests
+  if (Q.i > CH1) {
+    const s3 = sec('Side quests'), t = ['Talk to Farmer Tess on her farm, east of town.', 'Clear the Fungal Caverns (floor 2 of the Deepwell).', 'Done! Go back to Farmer Tess for your reward.', 'Done. Tess is growing mushrooms again.'][story.tess];
+    const li = el('div', 'jside ' + (story.tess === 3 ? 'done' : '')); li.append(el('b', '', 'Spores on the Farm'), el('span', '', t)); s3.append(li);
+  }
+  // Pip's errands
+  const s4 = sec("Pip's errands · today");
+  if (!errandsOpen()) s4.append(el('p', 'jnote', 'Finish the prologue to get daily errands from Pip.'));
+  else for (const e of errandsToday().list) {
+    const need = ERRANDS[e.id].need, d = el('div', 'jerr ' + (e.paid ? 'paid' : errandDone(e) ? 'ready' : ''));
+    const bar = el('i'); bar.style.width = Math.round(e.n / need * 100) + '%'; const b = el('u'); b.append(bar);
+    d.append(el('b', '', ERRANDS[e.id].text), el('span', '', e.paid ? 'Paid' : errandDone(e) ? 'Done! Talk to Pip' : `${e.n} / ${need}`), b); s4.append(d);
+  }
+  // delve record
+  const s5 = sec('Deepwell record'), g = el('div', 'jstats');
+  for (const [k, v] of [['Runs finished', delves.runs], ['Floors cleared', delves.floors], ['Deepest floor', delves.best || '-'], ['Monsters defeated', delves.kills]]) { const c = el('div'); c.append(el('b', '', String(v)), el('span', '', k)); g.append(c); }
+  s5.append(g);
+}
+
+// ---------------- in the world: the shard you carry, and the well once a shard is home
+function drawStoryFx(now) {
+  if (Q.i === SHARD_Q + 1) {
+    const y = P.y - 64 + Math.sin(now / 300) * 3;
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,200,.25)'; ctx.beginPath(); ctx.arc(P.x, y, 10 + Math.sin(now / 200) * 2, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(ICONS.shard, Math.round(P.x - 8), Math.round(y - 8));
+  }
+  if (story.shards > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    const a = .18 + Math.sin(now / 700) * .06, g = ctx.createRadialGradient(WELL.x, WELL.y - 6, 4, WELL.x, WELL.y - 6, 54);
+    g.addColorStop(0, `rgba(255,140,210,${a * 2})`); g.addColorStop(1, 'rgba(255,140,210,0)'); ctx.fillStyle = g; ctx.fillRect(WELL.x - 60, WELL.y - 66, 120, 120);
+    ctx.globalCompositeOperation = 'source-over';
+    if (Math.random() < .25) parts.push({ x: WELL.x + rnd(-14, 14), y: WELL.y - rnd(0, 10), vx: rnd(-6, 6), vy: -rnd(20, 40), life: 1.2, c: pick(['#FF9AD0', '#FFE68A']), g: 0, glow: true });
+  }
+}
+function updateStoryHud() {
+  const show = Q.i >= CH1; $('shardchip').style.display = show ? '' : 'none'; if (show) $('shards').textContent = story.shards + '/6';
 }
 
 // ---------------- draw
@@ -1466,10 +1712,10 @@ function draw(now) {
   // sprites sorted by feet
   const list = [];
   WORLD.npcs.forEach((n, i) => {
-    if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: Q.i === 0 }); return; }
+    if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: npcHasNews('Lolo Tomas') }); return; }
     const x = n.x * T + 12, y = n.y * T + 22, d = Math.hypot(P.x - x, P.y - y);
     const face = d < 70 ? (Math.abs(P.x - x) > Math.abs(P.y - y) ? (P.x < x ? 'left' : 'right') : (P.y < y ? 'up' : 'down')) : 'down';
-    list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: n.name === 'Guildmaster Maren' && Q.i === 5 });
+    list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: npcHasNews(n.name) });
   });
   for (const m of mobs) list.push({ mob: m, x: m.x, y: m.y });
   for (const p of PEDS) list.push({ ped: p, x: p.x, y: p.y });
@@ -1566,7 +1812,7 @@ function draw(now) {
   }
   // glowing things sit on top of the night so they really shine
   additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
-  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawPeerTags(now);
+  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
   // floating numbers: they pop, then drift
   ctx.textAlign = 'center';
   for (const f of floats) {
@@ -1648,7 +1894,7 @@ function frame(now) {
   for (let i = 0; i < 8; i++) spawnMob('sporecap');
   updateSkillUI(true);
   claimRewards();
-  window.__eld = { PARTY, openParty, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
+  window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);
     rows.forEach((r, j) => r.forEach(([lk, fc, f], i) => { const g = lk.gender || 'boy'; const img = composeAvatar({ gender: g, ...PRESETS[g][0][1], ...lk }, fc, f || 0); x.drawImage(img, i * 36 * sc, j * 50 * sc, 34 * sc, 48 * sc); }));

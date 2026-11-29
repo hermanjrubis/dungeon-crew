@@ -65,6 +65,12 @@ test('bad positions and looks are cleaned up or dropped', () => {
   assert.strictEqual(c.look.fit, 'armor');
 });
 
+test('only titles the game hands out show on your name tag', () => {
+  assert.strictEqual(cleanHere(here({ title: 'Gloopbane' })).title, 'Gloopbane');
+  assert.strictEqual(cleanHere(here({ title: 'Admin <b>' })).title, null);
+  assert.strictEqual(cleanHere(here({})).title, null);
+});
+
 test('taking the Deepwell sends the whole party to the lobby', async () => {
   const hub = createHub();
   const { cs: [a, b, c] } = await party(hub);

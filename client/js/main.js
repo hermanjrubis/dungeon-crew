@@ -92,7 +92,7 @@
     const d = e.data;
     if (d.type === 'dc:menu') App.show('menu');
     if (d.type === 'dc:hello') toTown(partyMsg());
-    if (d.type === 'dc:here') { myTown = d; if (party && party.phase === 'lobby') Net.townHere({ x: d.x, y: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look }); }
+    if (d.type === 'dc:here') { myTown = d; if (party && party.phase === 'lobby') Net.townHere({ x: d.x, y: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, title: d.title }); }
     if (d.type === 'dc:wave' && party) Net.townWave();
     if (d.type === 'dc:party-create' || d.type === 'dc:party-join') {
       const name = String(d.name || '').trim().slice(0, 16);

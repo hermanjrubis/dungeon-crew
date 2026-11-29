@@ -22,7 +22,7 @@ window.addEventListener('message', (e) => {
   if (d.type === 'dc:peer' && d.id !== PARTY.me) {
     let p = PARTY.peers.get(d.id);
     if (!p) { p = { x: d.x, y: d.y, t: 0, wave: 0 }; PARTY.peers.set(d.id, p); if (started) floats.push({ x: d.x, y: d.y - 56, text: d.name + ' is here!', c: '#9AD7F0', life: 1.6, s: 1.1 }); }
-    Object.assign(p, { id: d.id, name: d.name, tx: d.x, ty: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, seen: performance.now() });
+    Object.assign(p, { id: d.id, name: d.name, tx: d.x, ty: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, title: d.title, seen: performance.now() });
     renderPartySoon();
   }
   if (d.type === 'dc:wave') { const p = PARTY.peers.get(d.id); if (p) { p.wave = 2.2; sfx.talk(); } }
@@ -80,7 +80,7 @@ function renderParty() {
 $('pclose').addEventListener('click', closeParty);
 $('pchip').addEventListener('click', openParty);
 let myWave = 0;
-function doWave() { if (!PARTY.code) return openParty(); myWave = 2.2; toParent({ type: 'dc:wave' }); sfx.talk(); }
+function doWave() { if (!PARTY.code) return openParty(); myWave = 2.2; toParent({ type: 'dc:wave' }); sfx.talk(); if (livePeers().length) errand('wave'); }
 function updateParty(dt) {
   myWave = Math.max(0, myWave - dt);
   for (const p of PARTY.peers.values()) {
@@ -93,7 +93,7 @@ function updateParty(dt) {
   PARTY.sendT -= dt;
   if (PARTY.sendT <= 0) {   // about 8 times a second
     PARTY.sendT = .12;
-    toParent({ type: 'dc:here', x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, role: P.role, lv: P.lv, look: curLook(), color: heroColor() });
+    toParent({ type: 'dc:here', x: Math.round(P.x), y: Math.round(P.y), face: P.face, moving: P.moving, role: P.role, lv: P.lv, look: curLook(), color: heroColor(), title: story.title });
   }
 }
 function livePeers() { const now = performance.now(); return [...PARTY.peers.values()].filter((p) => now - p.seen < 4000); }
@@ -116,7 +116,8 @@ function drawPeerTags(now) {   // name tags (and waves) above everyone, after th
     const label = p.name + (p.lv ? ' · Lv ' + p.lv : ''), w = Math.ceil(ctx.measureText(label).width) + 8;
     ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - w / 2), y - 9, w, 12); ctx.globalAlpha = 1;
     ctx.fillStyle = R ? R.hex : '#F4F0FF'; ctx.fillText(label, Math.round(p.x), y);
-    if (p.wave > 0) drawBubble(p.x, y - 26 - Math.sin(p.wave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
+    if (p.title) { ctx.font = '9px "Jersey 15", monospace'; const tw = Math.ceil(ctx.measureText(p.title).width) + 6; ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - tw / 2), y - 20, tw, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#FF9AD0'; ctx.fillText(p.title, Math.round(p.x), y - 12); }
+    if (p.wave > 0) drawBubble(p.x, y - (p.title ? 38 : 26) - Math.sin(p.wave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
   }
   if (myWave > 0) drawBubble(P.x, P.y - 70 - Math.sin(myWave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
 }

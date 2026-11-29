@@ -32,13 +32,13 @@ let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = fal
 let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
 const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
 const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
-const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen;
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen;
 
 // ---------------- progression (balancing formulas)
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
 // Max HP: 90 + 10 * L.  Weapon power: 10 + 3 * (L - 1); each attack or skill multiplies it.  Crits: 15%, double damage.
 const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
-const power = () => 10 + 3 * (P.lv - 1);
+const power = () => (10 + 3 * (P.lv - 1)) * (story.sharp ? 1.2 : 1);   // Brannoc's edge (Chapter 1) adds 20%
 function gainXp(n) {
   P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
   const was = P.lv;
@@ -110,7 +110,14 @@ const QUESTS = [
   { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
   { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town and choose Go down. Clear a floor with your crew, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
-  { text: () => 'Explore Eldmere', hint: 'Prologue done! Go deeper in the Deepwell, open chests, hunt the King Gloop, and check the map (M).', target: () => null },
+  // Chapter 1: The Gloop Mother (story, dialog and errands live in part9.js)
+  { text: () => 'Report to Guildmaster Maren', hint: 'You came back from the Deepwell. Maren is in front of the Guild Hall and wants to hear about it.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { prog: () => Math.min(1, P.gold / SHARP_COST), text: () => P.gold >= SHARP_COST ? 'Get your weapon sharpened at the Forge' : `Save ${SHARP_COST} gold for Brannoc (${P.gold}/${SHARP_COST})`, hint: 'Brannoc\'s forge is east of the plaza, with the orange glow. Monsters drop gold.', key: 'talk', target: () => (P.gold >= SHARP_COST ? npcAt('Brannoc') : nearestLoot() || nearestMob() || npcAt('Brannoc')) },
+  { prog: () => Q.n / 3, text: () => `Pick 3 glowing herbs (${Q.n}/3)`, hint: 'Green glowing herbs grow all around Eldmere. Walk over one to pick it.', target: () => nearestHerb() },
+  { text: () => 'Bring the herbs to Sister Lio', hint: 'She is at the Moon Chapel, south-west of the plaza.', key: 'talk', target: () => npcAt('Sister Lio') },
+  { text: () => 'Defeat the Gloop Mother', hint: 'Go down the Deepwell and clear the Sunken Cellar. She waits in the last room. Bring a crew (P)!', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { text: () => 'Chapter 2 is coming', hint: 'Chapter 1 done! Do Pip\'s daily errands, help Farmer Tess, and go deeper. Your Journal (J) has it all.', target: () => null },
 ];
 let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
 if (Q.i === 2 && P.role) Q.i = 3;
@@ -118,13 +125,15 @@ if (Q.i === 1 || Q.i === 2) { LOLO.x = LOLO_SPOT.x; LOLO.y = LOLO_SPOT.y; LOLO.s
 function advance() {
   Q.i = Math.min(QUESTS.length - 1, Q.i + 1); Q.n = 0; store.set('eldmere-quest2', Q);
   $('quest').classList.add('flash'); setTimeout(() => $('quest').classList.remove('flash'), 900); sfx.level();
-  questBanner(Q.i === QUESTS.length - 1 ? 'Quest complete' : 'New quest');
-  if (Q.i === QUESTS.length - 1) toast('Prologue complete', 'You went down the Deepwell and came back. The six Fallen wait deeper below.');
+  if (Q.i === CH1) return chapterCard('Prologue complete', 'Chapter 1 · The Gloop Mother', 'Something stirs at the bottom of the Deepwell.', () => questBanner('New quest'));
+  if (Q.i === CH1_END) return chapterCard('Chapter 1 complete', story.title || 'Well done', 'One Heart Shard is home. Five Fallen still hold the rest.', () => toast('New: title ' + (story.title || ''), 'Your crewmates see it over your head in town.'));
+  questBanner('New quest');
 }
 function nearestMob(type, from = P) { let b = null, bd = 1e9; for (const m of mobs) if (!m.dead && (!type || m.type === type)) { const d = Math.hypot(m.x - from.x, m.y - from.y); if (d < bd) { bd = d; b = m; } } return b; }
 function nearestLoot() { let b = null, bd = 1e9; for (const l of loot) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d < bd) { bd = d; b = l; } } return b && bd < 400 ? b : null; }
 function loloLine() {
   const w = P.role ? ROLES[P.role].wname : 'weapon';
+  const s = storyLolo(); if (s) return s;
   if (Q.i === 1) return 'Keep up, apo! The Circle of Callings is on Starfall Hill, north past the Guild Hall.';
   if (Q.i === 2) return 'Walk up to a glowing weapon and press E. Pick the one that calls to you.';
   if (Q.i === 3 || Q.i === 4) return `That ${w} suits you, apo. Slimes are in the fields south of town. Pick up what they drop.`;
@@ -197,6 +206,7 @@ function act() {
       if (night() > .5 && Q.i > 2) return openDialog('Lolo Tomas', 'Careful at night, apo. Bats come out after dark. Stay near the lamps.');
       return openDialog('Lolo Tomas', loloLine());
     }
+    if (storyTalk(it.name)) return;
     if (it.name === 'Guildmaster Maren') {
       if (Q.i === 5) { advance(); return openDialog(it.name, MAREN[2]); }
       return openDialog(it.name, MAREN[Q.i < 3 ? 0 : Q.i < 5 ? 1 : 3]);

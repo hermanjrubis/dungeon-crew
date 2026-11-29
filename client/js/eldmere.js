@@ -38,7 +38,17 @@
     };
   }
 
-  const api = { KEY, XP_PER_FLOOR, XP_PER_KILL, XP_PER_STAR, RUN_BONUS_XP, floorReward, merge };
+  // A line for the results screen when this floor finishes a story step in Eldmere.
+  // `questJson` is the town's saved quest ('eldmere-quest2'); step 12 is "Defeat the Gloop Mother".
+  const SHARD_STEP = 12;
+  function storyNote(floorName, questJson) {
+    let q = null;
+    try { q = JSON.parse(questJson); } catch (e) { return null; }
+    if (!q || q.i !== SHARD_STEP || floorName !== 'Sunken Cellar') return null;
+    return 'You found a Heart Shard! Take it to Guildmaster Maren in Eldmere.';
+  }
+
+  const api = { KEY, storyNote, XP_PER_FLOOR, XP_PER_KILL, XP_PER_STAR, RUN_BONUS_XP, floorReward, merge };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EldmereRewards = api;
 })(this);

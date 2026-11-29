@@ -161,10 +161,10 @@ function draw(now) {
   // sprites sorted by feet
   const list = [];
   WORLD.npcs.forEach((n, i) => {
-    if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: Q.i === 0 }); return; }
+    if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: npcHasNews('Lolo Tomas') }); return; }
     const x = n.x * T + 12, y = n.y * T + 22, d = Math.hypot(P.x - x, P.y - y);
     const face = d < 70 ? (Math.abs(P.x - x) > Math.abs(P.y - y) ? (P.x < x ? 'left' : 'right') : (P.y < y ? 'up' : 'down')) : 'down';
-    list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: n.name === 'Guildmaster Maren' && Q.i === 5 });
+    list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: npcHasNews(n.name) });
   });
   for (const m of mobs) list.push({ mob: m, x: m.x, y: m.y });
   for (const p of PEDS) list.push({ ped: p, x: p.x, y: p.y });
@@ -261,7 +261,7 @@ function draw(now) {
   }
   // glowing things sit on top of the night so they really shine
   additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
-  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawPeerTags(now);
+  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
   // floating numbers: they pop, then drift
   ctx.textAlign = 'center';
   for (const f of floats) {
@@ -343,7 +343,7 @@ function frame(now) {
   for (let i = 0; i < 8; i++) spawnMob('sporecap');
   updateSkillUI(true);
   claimRewards();
-  window.__eld = { PARTY, openParty, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
+  window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);
     rows.forEach((r, j) => r.forEach(([lk, fc, f], i) => { const g = lk.gender || 'boy'; const img = composeAvatar({ gender: g, ...PRESETS[g][0][1], ...lk }, fc, f || 0); x.drawImage(img, i * 36 * sc, j * 50 * sc, 34 * sc, 48 * sc); }));
