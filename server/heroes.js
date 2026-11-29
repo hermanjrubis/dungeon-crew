@@ -302,7 +302,7 @@ function updateZones(game, dt) {
     if (z.kind === 'arrowRain') {
       while (z.nextTick <= game.time + EPS && z.nextTick <= z.until + EPS) {
         for (const e of game.enemies.slice()) {
-          if (Math.hypot(e.x - z.x, e.y - z.y) <= z.r + e.r) game.damageEnemy(e, z.dmg, z.ownerId);
+          if (Math.hypot(e.x - z.x, e.y - z.y) <= z.r + e.r) game.damageEnemy(e, z.dmg, z.ownerId, { dot: true });
         }
         z.nextTick += z.every;
       }
@@ -352,6 +352,15 @@ function updateZones(game, dt) {
         const a = game.rng() * Math.PI * 2;
         const d = Math.sqrt(game.rng()) * z.r;
         game.addZone({ kind: 'meteorFall', ownerId: z.ownerId, x: z.x + Math.cos(a) * d, y: z.y + Math.sin(a) * d, r: z.blast, until: game.time + z.warn, dmg: z.dmg });
+      }
+    } else if (z.kind === 'eliteBlast') {
+      // a volatile elite's last gift: everyone still in the ring when it goes off gets hurt
+      if (!z.done && game.time >= z.until - EPS) {
+        z.done = true;
+        for (const p of game.players.values()) {
+          if (Math.hypot(p.x - z.x, p.y - z.y) <= z.r + p.r * 0.5) game.damagePlayer(p, z.dmg, 'blast');
+        }
+        game.event({ type: 'explode', x: Math.round(z.x), y: Math.round(z.y), r: z.r });
       }
     } else if (z.kind === 'meteorFall') {
       if (!z.done && game.time >= z.until - EPS) {

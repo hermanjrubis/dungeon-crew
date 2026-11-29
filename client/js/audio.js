@@ -192,6 +192,7 @@
     roll: (t) => noise(t, { filter: 'bandpass', f: 700, f2: 2200, q: 1.5, dur: 0.22, vol: 0.16 }),
     fireball: (t) => { noise(t, { f: 400, f2: 1800, dur: 0.35, vol: 0.3 }); tone(t, { type: 'sawtooth', f: 120, f2: 60, dur: 0.35, vol: 0.12 }); },
     heal: (t) => notes(t, [N.C5, N.E5, N.G5, N.C6], { type: 'sine', len: 0.2, gap: 0.07, vol: 0.14 }),
+    crit: (t) => { tone(t, { type: 'square', f: 1500, f2: 700, dur: 0.09, vol: 0.09 }); noise(t, { filter: 'highpass', f: 2500, dur: 0.08, vol: 0.16 }); tone(t, { f: 260, f2: 90, dur: 0.12, vol: 0.16 }); },
     hit: (t) => { tone(t, { f: 320, f2: 150, dur: 0.06, vol: 0.1 }); noise(t, { f: 2000, dur: 0.04, vol: 0.08 }); },
     hurt: (t) => { tone(t, { type: 'sawtooth', f: 240, f2: 110, dur: 0.16, vol: 0.22 }); noise(t, { f: 900, dur: 0.08, vol: 0.12 }); },
     kill: (t) => { noise(t, { f: 900, f2: 300, dur: 0.14, vol: 0.2 }); tone(t, { f: 420, f2: 90, dur: 0.15, vol: 0.12 }); },

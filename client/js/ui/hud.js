@@ -23,6 +23,13 @@
       <button type="button" class="hud-pause-btn" data-r="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
       </button>
+      <button type="button" class="hud-pause-btn hud-chat-btn" data-r="chatBtn" aria-label="Quick chat (T)" title="Quick chat (T)" aria-expanded="false">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="chat-menu hidden" data-r="chatMenu" role="menu" aria-label="Quick chat">
+        <span class="chat-head">Quick chat <span class="muted">· T</span></span>
+        ${DC.data.QUICK_CHAT.map((t, i) => `<button type="button" role="menuitem" data-chat="${i}"><kbd>${i + 1}</kbd>${t}</button>`).join('')}
+      </div>
       <div class="hud-box hud-room">
         <span class="room-title" data-r="roomTitle"></span>
         <div class="room-dots" data-r="roomDots"></div>
@@ -36,7 +43,11 @@
         <div class="slot"><span class="key">2</span><img class="px-icon" src="${DC.icons.iconUrl('feather')}" width="32" height="32" alt="Feather"><span class="count" data-r="feathers"></span></div>
       </div>
       <div class="hud-box hud-help">Hold <b>E</b> by a fallen friend to revive</div>
-      <div class="hud-down hidden" data-r="down">You're down!<br><span class="muted">Hang on, a friend can hold E next to you.</span></div>
+      <div class="hud-down hidden" data-r="down" role="status">
+        <b>You're down!</b> <span class="muted" data-r="downWho"></span>
+        <div class="down-bar"><i data-r="downFill"></i></div>
+        <button type="button" class="btn btn-small btn-primary" data-r="helpBtn">Call for help</button>
+      </div>
       <div class="hud-banner hidden" data-r="banner"></div>
       <div class="hud-hurt" data-r="hurt"></div>
       <div class="stage-card" data-r="card" aria-live="polite">
@@ -70,6 +81,25 @@
     refs.leaveBtn.addEventListener('click', () => {
       if (confirm('Leave this game? Your team keeps playing without you.')) { Net.forgetRun(); location.href = location.pathname; }
     });
+    // Quick chat: T (or the bubble button) opens the list, 1-8 says one. While it's open,
+    // the number keys belong to the chat, not to potions and feathers.
+    const chatOpen = () => !refs.chatMenu.classList.contains('hidden');
+    const setChat = (on) => { refs.chatMenu.classList.toggle('hidden', !on); refs.chatBtn.setAttribute('aria-expanded', String(on)); };
+    const say = (i) => { Net.chat(i); setChat(false); };
+    refs.chatBtn.addEventListener('click', () => setChat(!chatOpen()));
+    refs.helpBtn.addEventListener('click', () => { Net.chat(0); refs.helpBtn.textContent = 'Sent!'; setTimeout(() => { refs.helpBtn.textContent = 'Call for help'; }, 1500); });
+    refs.chatMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-chat]'); if (b) say(Number(b.dataset.chat)); });
+    window.addEventListener('keydown', (e) => {
+      if (App.screen !== 'game' || e.repeat || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
+      const k = e.key.toLowerCase();
+      if (k === 't') { setChat(!chatOpen()); e.preventDefault(); return; }
+      if (!chatOpen()) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= DC.data.QUICK_CHAT.length) say(n - 1);
+      else if (e.key === 'Escape') setChat(false);
+      else return;
+      e.preventDefault(); e.stopImmediatePropagation();   // don't drink a potion or pause
+    }, true);
     // Esc pauses, and Esc again resumes.
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || App.screen !== 'game' || !lastSnap) return;
@@ -97,6 +127,17 @@
     }
     const leaving = t.until - snap.t < 0.45;
     refs.card.className = `stage-card show kind-${t.kind}${leaving ? ' leaving' : ''}`;
+  }
+
+  // While I'm down: who is closest to come and help, and how far along the revive is.
+  function downInfo(snap, me) {
+    const up = snap.players.filter((p) => p.id !== me.id && !p.downed && p.hp > 0)
+      .map((p) => ({ p, d: Math.hypot(p.x - me.x, p.y - me.y) })).sort((a, b) => a.d - b.d);
+    const tiles = up.length ? Math.max(1, Math.round(up[0].d / 48)) : 0;
+    refs.downWho.textContent = me.revive > 0 ? `${up[0] ? up[0].p.name : 'A friend'} is reviving you…`
+      : up.length ? `${up[0].p.name} is ${tiles} step${tiles === 1 ? '' : 's'} away. A friend holds E next to you to revive.` : 'Everyone is down…';
+    refs.downFill.style.width = Math.round((me.revive || 0) * 100) + '%';
+    refs.helpBtn.hidden = !up.length;
   }
 
   function bar(fill, text, value, max) {
@@ -157,6 +198,7 @@
       refs.potions.textContent = me.potions;
       refs.feathers.textContent = me.feathers;
       refs.down.classList.toggle('hidden', !me.downed);
+      if (me.downed) downInfo(snap, me);
     },
 
     // A quick red glow around the screen when you get hit.

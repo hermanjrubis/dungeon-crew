@@ -71,6 +71,9 @@
   // Extra drops from kills (see server/loot.js). One roll per normal kill; bosses always burst.
   const LOOT = { chance: { feather: 0.02, potion: 0.06, heart: 0.12, coins: 0.35 }, life: 12, blink: 3, heartHeal: 0.2, bossCoins: [5, 8] };
 
+  // Quick chat: a fixed list so nobody can type anything mean. Keys 1-8 after T, or the chat button on a phone.
+  const QUICK_CHAT = ['Help!', 'Follow me', 'Wait for me', 'Heal me!', 'On my way', 'Nice!', 'Thanks!', 'GG'];
+
   const ECONOMY = {
     goldMul: 2,
     roomBonus: [15, 25, 35, 50, 60, 70],
@@ -194,6 +197,6 @@
 
   return {
     TICK_RATE, CLASSES, COLORS, HEROES, MONSTERS, LEVELS, LEVEL_HP, LEVEL_DMG,
-    POTION_HEAL, BURN, SHOP_ITEMS, SHOP_WEAPONS, SET_NAME, SET_BONUS, SHOPS, ECONOMY, LOOT
+    POTION_HEAL, BURN, SHOP_ITEMS, SHOP_WEAPONS, SET_NAME, SET_BONUS, SHOPS, ECONOMY, LOOT, QUICK_CHAT
   };
 });

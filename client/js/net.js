@@ -71,6 +71,7 @@
     buy: (itemId) => ask('shop:buy', { itemId }),
     ready: (ready) => emit('shop:ready', { ready }),
     pause: (paused) => emit('game:pause', { paused }),
+    chat: (i) => emit('game:chat', { i }),
     // Eldmere parties (server/town.js)
     townHere: (here) => emit('town:here', here),
     townWave: () => emit('town:wave', {}),

@@ -52,6 +52,7 @@ function createHub({ debug = {} } = {}) {
       game.roomIndex = Math.max(0, Math.min(game.layouts.length - 1, Number(debug.room)));
       game.loadRoom();
     }
+    if (debug.elite) { game.forceElites = true; game.rollElites(); }   // every room monster is elite, to see them all
     if (debug.skipToShop) {
       game.enterShop();
       game.drainEvents();
@@ -108,6 +109,10 @@ function createHub({ debug = {} } = {}) {
     input: (id, p) => {
       const room = lobby.roomOf(id);
       if (room && room.game) room.game.setInput(id, p);
+    },
+    'game:chat': (id, p) => {
+      const room = lobby.roomOf(id);
+      if (room && room.game && p) room.game.chat(id, p.i);
     },
     'game:pause': (id, p) => {
       const room = lobby.roomOf(id);

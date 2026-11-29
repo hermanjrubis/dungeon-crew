@@ -10,12 +10,13 @@ const { TICK_RATE } = require('../shared/data');
 
 const ROOT = path.join(__dirname, '..');
 
-// Testing switches from the environment: DEBUG_FLOOR=3, DEBUG_ROOM=1, DEBUG_SKIP_TO_SHOP=1.
+// Testing switches from the environment: DEBUG_FLOOR=3, DEBUG_ROOM=1, DEBUG_SKIP_TO_SHOP=1, DEBUG_ELITE=1.
 function debugFromEnv(env = process.env) {
   return {
     floor: env.DEBUG_FLOOR ? Number(env.DEBUG_FLOOR) : null,
     room: env.DEBUG_ROOM !== undefined ? env.DEBUG_ROOM : null,
-    skipToShop: !!env.DEBUG_SKIP_TO_SHOP
+    skipToShop: !!env.DEBUG_SKIP_TO_SHOP,
+    elite: !!env.DEBUG_ELITE
   };
 }
 

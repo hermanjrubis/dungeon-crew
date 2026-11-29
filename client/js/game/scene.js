@@ -24,6 +24,12 @@
     footCache.set(key, v);
     return v;
   }
+  // Elite monsters (server/game.js): their name, text color and glow.
+  const ELITE_LOOK = {
+    swift: { name: 'Swift', text: '#9AF0FF', color: 0x5ec8f0 },
+    tough: { name: 'Tough', text: '#C9D2FF', color: 0x8a9cff },
+    volatile: { name: 'Volatile', text: '#FFB27A', color: 0xff7a3c }
+  };
   const BIG = { mother: [52, 80], halfmother: [52, 80], queen: [52, 80], king: [56, 90], dragon: [74, 120], wyrm: [60, 150], prism: [80, 170] }; // ms: draw others slightly in the past so movement is smooth
 
   let game = null;
@@ -131,6 +137,7 @@
       this.roomKey = '';
       this.slashes = [];
       this.floaters = [];
+      this.bubbles = new Map(); // player id -> quick-chat bubble { text, until }
       this.fx = new Effects(this);
       this.statusLayer = this.add.graphics().setDepth(6);
       this.darkLayer = this.add.graphics().setDepth(6.5);  // darkness covers monsters and shots
@@ -714,6 +721,12 @@
           }
         } else if (z.kind === 'meteorShower') {
           g.lineStyle(2, 0xf2a541, 0.35 + 0.25 * pulse).strokeCircle(z.x, z.y, z.r);
+        } else if (z.kind === 'eliteBlast') {
+          // a volatile elite is about to go off: a red ring that flashes faster and faster
+          const left = Math.max(0, Math.min(1, (z.until - snap.t) / 0.8));
+          const blink = Math.floor(time / (60 + 140 * left)) % 2;
+          g.fillStyle(0xff5a3c, 0.1 + 0.25 * (1 - left) + (blink ? 0.08 : 0)).fillCircle(z.x, z.y, z.r);
+          g.lineStyle(3, blink ? 0xffffff : 0xff8a3c, 0.95).strokeCircle(z.x, z.y, z.r);
         } else if (z.kind === 'meteorFall') {
           // a shadow that grows, then a fireball dropping onto it
           const left = Math.max(0, Math.min(1, (z.until - snap.t) / 0.5));
@@ -824,6 +837,11 @@
           this.zoneLayer.lineStyle(2, color, 0.45).strokeEllipse(pos.x, feetY, 44, 15);
         }
         s.label.setPosition(pos.x, pos.y - 34);
+        const bub = this.bubbles.get(p.id);
+        if (bub) {
+          if (time > bub.until) { bub.text.destroy(); this.bubbles.delete(p.id); }
+          else bub.text.setPosition(pos.x, pos.y - (isMe ? 74 : 56)).setAlpha(Math.min(1, (bub.until - time) / 300));
+        }
         s.bar.clear();
         drawBar(s.bar, pos.x, pos.y - 32, p.hp / p.maxHp, 0xe5534b);
         if (p.downed) {
@@ -842,7 +860,9 @@
         const id = 'e:' + e.id;
         seen.add(id);
         const pos = past.get(id) || e;
-        const s = this.spriteFor(id, DC.sprites.enemyTexture(e.type));
+        const elite = e.elite && ELITE_LOOK[e.elite];
+        const s = this.spriteFor(id, DC.sprites.enemyTexture(e.type), elite ? elite.name : undefined, elite ? elite.text : undefined);
+        if (elite && s.label) s.label.setFontSize(15);
         const buried = e.type === 'wyrm' && (e.state === 'under' || e.state === 'surfacing');
         s.body.setVisible(e.state !== 'airborne' && e.state !== 'fly' && !buried);
         if (e.type === 'wyrm' && e.state === 'under') {
@@ -897,9 +917,17 @@
         }
         this.drawStatus(e, pos, time);
         s.bar.clear();
+        const [off, width] = BIG[e.type] || [e.type === 'golem' ? 40 : 30, 36];
         if (e.state !== 'airborne' && e.state !== 'fly' && e.type !== 'bones' && e.type !== 'seed') {
-          const [off, width] = BIG[e.type] || [e.type === 'golem' ? 40 : 30, 36];
-          drawBar(s.bar, pos.x, pos.y - off, e.hp / e.maxHp, 0xc76bd9, width);
+          drawBar(s.bar, pos.x, pos.y - off, e.hp / e.maxHp, elite ? elite.color : 0xc76bd9, width);
+        }
+        if (elite) {
+          // elites glow: a pulsing ring at their feet in their color, sparks now and then, and their kind over the bar
+          const k = 0.5 + 0.5 * Math.sin(time / 160 + e.id);
+          this.zoneLayer.fillStyle(elite.color, 0.14 + 0.12 * k).fillEllipse(pos.x, pos.y + 16, 58 + 8 * k, 20 + 3 * k);
+          this.zoneLayer.lineStyle(2, elite.color, 0.75).strokeEllipse(pos.x, pos.y + 16, 58 + 8 * k, 20 + 3 * k);
+          if (Math.random() < 0.12) this.fx.burst(pos.x + (Math.random() - 0.5) * 30, pos.y - 4, elite.color, 1, 'rise');
+          if (s.label) s.label.setPosition(pos.x, pos.y - off - 6).setVisible(s.body.visible);
         }
         if (e.type === 'bones' && e.rebuildAt) {
           // ring that fills up until the archer rebuilds itself
@@ -1098,15 +1126,18 @@
       }
       this.floaters = this.floaters.filter((f) => {
         f.life -= dt;
-        f.text.setY(f.text.y - 30 * dt).setAlpha(Math.max(0, f.life / 0.8));
+        f.age += dt;
+        f.text.setY(f.text.y - 30 * dt).setAlpha(Math.max(0, Math.min(1, f.life / 0.35)));
+        if (f.pop > 1) f.text.setScale(f.age < 0.12 ? f.pop - (f.pop - 1) * (f.age / 0.12) : 1);   // pops big, then settles
         if (f.life <= 0) { f.text.destroy(); return false; }
         return true;
       });
     }
 
-    floatText(x, y, text, color) {
-      const t = this.add.text(x, y, text, { fontFamily: "'Jersey 15', monospace", fontSize: '24px', color, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(8);
-      this.floaters.push({ text: t, life: 0.8 });
+    floatText(x, y, text, color, { size = 24, pop = 1, life = 0.8 } = {}) {
+      const t = this.add.text(x, y, text, { fontFamily: "'Jersey 15', monospace", fontSize: size + 'px', color, stroke: '#000', strokeThickness: size > 30 ? 5 : 4 }).setOrigin(0.5).setDepth(8);
+      if (pop > 1) t.setScale(pop);
+      this.floaters.push({ text: t, life, age: 0, pop });
     }
 
     // How each hero skill looks when it's used.
@@ -1186,10 +1217,20 @@
       const playerAt = (id) => snap.players.find((q) => q.id === id);
       if (ev.type === 'damage') {
         if (ev.enemyId) {
-          this.floatText(ev.x, ev.y - 20, String(ev.amount), ev.armored ? '#9A93AD' : '#FFFFFF');
+          // a crit is a big gold number that pops; your own hits are a touch bigger than a crewmate's
+          const mine = ev.by === App.me, jit = (Math.random() - 0.5) * 22;
+          if (ev.crit) {
+            this.floatText(ev.x + jit, ev.y - 26, ev.amount + '!', '#FFD24A', { size: 36, pop: 1.9, life: 1 });
+            fx.burst(ev.x, ev.y, 0xffd24a, 12, 'spark', 'fx-square');
+            fx.ring(ev.x, ev.y, { from: 6, to: 46, life: 0.18, color: 0xffe68a, width: 4 });
+            if (mine) fx.shake(70, 0.004);
+          } else {
+            this.floatText(ev.x + jit, ev.y - 20, String(ev.amount), ev.armored ? '#9A93AD' : mine ? '#FFFFFF' : '#D8D2E6', { size: mine ? 26 : 21, pop: 1.35 });
+          }
           if (ev.armored) fx.burst(ev.x, ev.y, 0x8c84a3, 4, 'rubble', 'fx-square');
-          this.flashUntil.set('e:' + ev.enemyId, now + 90);
+          this.flashUntil.set('e:' + ev.enemyId, now + (ev.crit ? 140 : 90));
           fx.burst(ev.x, ev.y, 0xfff1b8, 6, 'spark', 'fx-square');
+          if (ev.final) fx.ring(ev.x, ev.y, { from: 10, to: 64, life: 0.22, color: 0xffffff, width: 5 });
         } else {
           const p = playerAt(ev.targetId);
           if (p) {
@@ -1215,6 +1256,13 @@
         fx.burst(ev.x, ev.y, 0xe5622b, 14, 'flame');
         fx.burst(ev.x, ev.y, 0x5a5066, 10, 'smoke');
         fx.shake(160, 0.007);
+      } else if (ev.type === 'chat') {
+        const line = DC.data.QUICK_CHAT[ev.i];
+        if (line) {
+          const old = this.bubbles.get(ev.by); if (old) old.text.destroy();
+          const t = this.add.text(0, -999, line, { fontFamily: "'Jersey 15', monospace", fontSize: '19px', color: '#1A1424', backgroundColor: '#F4F0FF', padding: { x: 8, y: 2 } }).setOrigin(0.5, 1).setDepth(9);
+          this.bubbles.set(ev.by, { text: t, until: now + 2600 });
+        }
       } else if (ev.type === 'pickup') {
         this.pickedUp(ev, snap);
       } else if (ev.type === 'heal') {
@@ -1662,12 +1710,13 @@
   function playSound(ev) {
     if (!window.Sound) return;
     const me = App.me;
+    if (ev.type === 'chat') { Sound.play('pickup', { vol: 0.5 }); return; }
     let name = EVENT_SOUND[ev.type];
     // My own attacks and skills already played the instant I pressed (see localSounds).
     if ((ev.type === 'attack' || ev.type === 'cast') && ev.by === me) return;
     if (ev.type === 'attack') { Sound.play(ATTACK_SOUND[ev.kind], { vol: 0.6 }); return; }
     if (ev.type === 'cast') { Sound.play(ev.skill, { vol: 0.75 }); return; }
-    else if (ev.type === 'damage') name = ev.enemyId !== undefined ? 'hit' : ev.targetId === me ? 'hurt' : null;
+    else if (ev.type === 'damage') name = ev.enemyId !== undefined ? (ev.crit ? 'crit' : 'hit') : ev.targetId === me ? 'hurt' : null;
     else if (ev.type === 'kill') {
       const m = DC.data.MONSTERS[ev.enemyType];
       name = m && m.boss ? 'bossKill' : 'kill';

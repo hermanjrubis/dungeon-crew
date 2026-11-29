@@ -38,6 +38,12 @@ function sanitizeInput(raw) {
 }
 
 const ANGRY_RANGE = 200; // hit from farther than this, a monster goes for the shooter
+// Elite monsters: now and then a room monster spawns glowing and stronger, and pays more.
+const ELITE_KINDS = ['swift', 'tough', 'volatile'];
+const ELITE_CHANCE = [0.04, 0.07, 0.09, 0.11, 0.13, 0.15];   // by floor
+const ELITE = { hp: 2, gold: 3, xp: 2, swiftSpeed: 1.45, toughTaken: 0.6, blastR: 80, blastWarn: 0.8, blastDmg: 1.5 };
+const CHAT_GAP = 1;   // seconds between quick-chat phrases
+const CRIT_CHANCE = 0.1, CRIT_MUL = 1.5;   // 1 hit in 10 deals half again as much
 const ANGRY_TIME = 2;
 
 class Game {
@@ -130,6 +136,7 @@ class Game {
     forge.reset(this, layout);
     for (const s of this.room.spawns) this.spawnEnemy(s.type, s.x, s.y);
     this.spawnCrowd();
+    this.rollElites();
     for (const p of this.players.values()) {
       p.x = this.room.entry.x;
       p.y = this.room.entry.y;
@@ -175,6 +182,16 @@ class Game {
   }
 
   // Pause or resume for the whole team. Anyone in the game can do either.
+  // Quick chat: a phrase from data.QUICK_CHAT by its number, at most one a second per hero.
+  chat(id, i) {
+    const p = this.players.get(id);
+    if (!p || !Number.isInteger(i) || i < 0 || i >= data.QUICK_CHAT.length) return false;
+    if (p.chatAt !== undefined && this.time - p.chatAt < CHAT_GAP) return false;
+    p.chatAt = this.time;
+    this.event({ type: 'chat', by: id, i });
+    return true;
+  }
+
   setPaused(id, paused) {
     const p = this.players.get(id);
     if (!p || this.phase !== 'playing') return;
@@ -440,6 +457,26 @@ class Game {
   }
 
   // Floor 3 and up: extra copies of each room's normal monsters, placed on open floor next to them.
+  rollElites() {
+    const chance = ELITE_CHANCE[Math.min(ELITE_CHANCE.length - 1, this.floorIndex || 0)];
+    let n = 0;
+    for (const e of this.enemies) {
+      if (this.forceElites && this.makeElite(e, ELITE_KINDS[n++ % ELITE_KINDS.length])) continue;   // DEBUG_ELITE
+      if (!this.canBeElite(e) || this.rng() < 1 - chance) continue;   // the top of the roll, like crits
+      this.makeElite(e, ELITE_KINDS[Math.min(ELITE_KINDS.length - 1, Math.floor(this.rng() * ELITE_KINDS.length))]);
+    }
+  }
+
+  canBeElite(e) { return !!e && !e.boss && !e.noReward && !e.summonedBy && !e.elite && e.maxHp > 1; }
+
+  makeElite(e, kind) {
+    if (!this.canBeElite(e) || !ELITE_KINDS.includes(kind)) return false;
+    e.elite = kind;
+    e.hp = e.maxHp = Math.round(e.maxHp * ELITE.hp);
+    if (kind === 'swift') e.speed *= ELITE.swiftSpeed;
+    return true;
+  }
+
   spawnCrowd() {
     const crowd = (this.floor && this.floor.crowd) || 1;
     const normal = this.enemies.filter((e) => !e.boss && !e.summonedBy);
@@ -490,11 +527,18 @@ class Game {
       e.angryUntil = this.time + ANGRY_TIME;
     }
     const armor = e.type === 'golem' ? golem.frontFactor(this, e, byId) : wastes.armorOf(e);
-    const dealt = Math.max(1, Math.round(amount * armor));
+    // A hero's hit can land as a critical hit (not ticks from clouds or rain). The top of the roll crits,
+    // so a test rng that always returns 0 never crits.
+    const crit = !!shooter && !opts.dot && this.rng() >= 1 - CRIT_CHANCE;
+    const tough = e.elite === 'tough' ? ELITE.toughTaken : 1;
+    const dealt = Math.max(1, Math.round(amount * armor * tough * (crit ? CRIT_MUL : 1)));
     e.hp -= dealt;
     this.addStat(this.players.get(byId), 'damage', dealt);
     const ev = { type: 'damage', enemyId: e.id, amount: dealt, x: Math.round(e.x), y: Math.round(e.y) };
     if (armor < 1) ev.armored = true;
+    if (crit) ev.crit = true;
+    if (shooter) ev.by = byId;
+    if (e.hp <= 0) ev.final = true;
     this.event(ev);
     if (e.hp <= 0) {
       this.addStat(this.players.get(byId), 'kills', 1);
@@ -513,12 +557,16 @@ class Game {
       for (const p of this.players.values()) {
         const [lo, hi] = m.gold;
         const roll = (lo + Math.floor(this.rng() * (hi - lo + 1))) * data.ECONOMY.goldMul;
-        const gold = Math.round(roll * (1 + (data.HEROES[p.heroClass].goldBonus || 0))); // Engineer's Scrapper
+        const gold = Math.round(roll * (1 + (data.HEROES[p.heroClass].goldBonus || 0)) * (e.elite ? ELITE.gold : 1)); // Engineer's Scrapper
         p.gold += gold;
         this.addStat(p, 'gold', gold);
-        this.addXp(p, m.xp);
+        this.addXp(p, m.xp * (e.elite ? ELITE.xp : 1));
       }
       loot.roll(this, e);
+      if (e.elite) loot.roll(this, e);   // a second chance at a drop
+    }
+    if (e.elite === 'volatile') {
+      this.addZone({ kind: 'eliteBlast', x: e.x, y: e.y, r: ELITE.blastR, until: this.time + ELITE.blastWarn, dmg: Math.round(e.dmg * ELITE.blastDmg) });
     }
     this.event({ type: 'kill', enemyId: e.id, enemyType: e.type, x: Math.round(e.x), y: Math.round(e.y), noReward: !reward || !!e.noReward });
     enemies.onEnemyDeath(this, e, { reward });
@@ -693,7 +741,7 @@ class Game {
         id: e.id, type: e.type, x: r(e.x), y: r(e.y), hp: e.hp, maxHp: e.maxHp, state: e.state,
         rebuildAt: e.rebuildAt || 0, growAt: e.growAt || 0,
         facing: e.facing === undefined ? 0 : Math.round(e.facing * 100) / 100,
-        stunned: this.time < e.stunUntil, sky: !!e.sky, angry: e.angryUntil > this.time, rage: !!e.rage
+        stunned: this.time < e.stunUntil, sky: !!e.sky, angry: e.angryUntil > this.time, rage: !!e.rage, elite: e.elite || undefined
       })),
       // `aim` = the way it's flying, so arrows always point forward on screen
       projectiles: this.projectiles.map((pr) => ({ id: pr.id, kind: pr.kind, x: r(pr.x), y: r(pr.y), aim: Math.round(Math.atan2(pr.vy, pr.vx) * 100) / 100 })),
@@ -711,4 +759,4 @@ class Game {
   }
 }
 
-module.exports = { Game, sanitizeInput, REVIVE_TIME };
+module.exports = { Game, sanitizeInput, REVIVE_TIME, CRIT_CHANCE, CRIT_MUL, ELITE_KINDS, ELITE };

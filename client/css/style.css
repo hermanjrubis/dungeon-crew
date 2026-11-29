@@ -151,7 +151,9 @@ kbd {
 .slot .cd { position: absolute; inset: 0; border-radius: 6px; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; font-family: var(--pixel); font-size: 18px; color: #fff; }
 .hud-banner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-family: var(--pixel); font-size: 44px; color: var(--orange); text-shadow: 0 3px 0 #000; white-space: nowrap; }
 .hud-help { right: 16px; bottom: 14px; color: var(--muted); max-width: 260px; }
-.hud-down { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); text-align: center; background: rgba(18,16,26,.9); border: 2px solid var(--red); border-radius: 12px; padding: 16px 24px; font-size: 16px; }
+.hud-down { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); text-align: center; background: rgba(18,16,26,.9); border: 2px solid var(--red); border-radius: 12px; padding: 8px 16px 10px; font-size: 15px; max-width: min(420px, 80vw); pointer-events: auto; }
+.hud-down b { color: #FF8A80; font-family: var(--pixel); font-size: 22px; font-weight: normal; }
+.down-bar { height: 8px; margin: 6px 0 8px; background: #2A2438; border-radius: 4px; overflow: hidden; } .down-bar i { display: block; height: 100%; width: 0; background: #5EC8B8; transition: width .15s; }
 
 /* ---------- shop + end ---------- */
 #shop, #end { display: flex; flex-direction: column; gap: 20px; padding: 32px 44px; overflow: auto; background: #14111B; }
@@ -574,7 +576,7 @@ body.touch #game-canvas canvas { cursor: default; }
   .hud-room { right: 8px; top: 6px; gap: 3px; } .hud-room .room-title, .hud-gold { font-size: 15px; } .room-dots span { width: 18px; height: 9px; }
   .hud-pause-btn { top: 6px; right: 196px; width: 38px; height: 38px; border-radius: 8px; }
   .stage-title { font-size: 54px; } .stage-sub { font-size: 16px; }
-  .hud-down { top: 30%; font-size: 14px; padding: 10px 16px; }
+  .hud-down { top: 52px; font-size: 13px; padding: 5px 12px 7px; } .hud-down b { font-size: 18px; } .down-bar { margin: 4px 0 6px; }
   .tp-attack { width: 80px; height: 80px; right: 16px; bottom: 14px; }
   .tp-q { right: 106px; bottom: 10px; width: 58px; height: 58px; } .tp-space { right: 86px; bottom: 82px; width: 58px; height: 58px; }
   .tp-use { right: 18px; bottom: 106px; width: 52px; height: 52px; }
@@ -605,3 +607,21 @@ body.touch #game-canvas canvas { cursor: default; }
   .tp-base { left: 70px; top: calc(100% - 70px); width: 100px; height: 100px; margin: -50px 0 0 -50px; }
   .tp-knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
 }
+
+/* quick chat */
+.hud-chat-btn { right: 356px; }
+.chat-menu { position: absolute; top: 68px; right: 300px; width: 190px; pointer-events: auto; display: flex; flex-direction: column; gap: 3px;
+  padding: 8px; background: rgba(18,16,26,.95); border: 2px solid var(--line); border-radius: 12px; z-index: 6; }
+.chat-menu .chat-head { font-family: var(--pixel); font-size: 18px; color: var(--orange); padding: 0 4px 2px; }
+.chat-menu button { display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; font-size: 15px; color: var(--text); cursor: pointer;
+  background: #221d30; border: 1px solid #332b46; border-radius: 8px; padding: 5px 8px; min-height: 34px; }
+.chat-menu button:hover, .chat-menu button:focus-visible { border-color: var(--orange); }
+.chat-menu kbd { font-family: var(--pixel); font-size: 14px; min-width: 18px; text-align: center; color: var(--orange); }
+@media (max-height: 520px) {
+  .hud-chat-btn { top: 6px; right: 240px; }
+  .chat-menu { top: 50px; right: 196px; width: auto; display: grid; grid-template-columns: repeat(2, 130px); padding: 6px; }
+  .chat-menu .chat-head { grid-column: 1 / -1; font-size: 15px; }
+  .chat-menu button { font-size: 14px; min-height: 36px; }
+  body.touch .chat-menu kbd { display: none; }
+}
+body.touch .chat-head .muted { display: none; }
