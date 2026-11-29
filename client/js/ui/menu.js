@@ -50,6 +50,10 @@
     },
     showError(text) {
       $('menu-error').textContent = text;
+    },
+    showNote(text) {
+      $('menu-note').textContent = text;
+      $('menu-note').classList.toggle('hidden', !text);
     }
   };
 })();

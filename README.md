@@ -103,7 +103,7 @@ server/          runs on the computer that hosts the game
   golem.js, king.js, dragon.js         Floor 3-4 monsters
   shop.js        the camp shop
 cloud/worker.js  the online server on Cloudflare (uses server/hub.js)
-tools/           build-web.js (the Vercel page), make-sprites.js
+tools/           build-web.js (the Vercel page), make-sprites.js, town/ (Eldmere source and art generators)
 shared/          used by BOTH the server and the browser
   data.js        every number: HP, damage, speeds, cooldowns, prices
   rooms.js       the room layouts, drawn with letters
@@ -114,6 +114,7 @@ client/          what the players' browsers load
   css/style.css  the look
   js/            menu, lobby, HUD, shop, results screen, sound (audio.js), and the Phaser dungeon scene
   assets/        sprite PNGs
+  town/          Eldmere, the walk-around town (built by tools/town/build.py; open it from the menu)
 test/            automated tests (npm test)
 ```
 
@@ -132,6 +133,21 @@ players' screens the same and makes cheating hard.
 - **Art:** replace any PNG in `client/assets/` with your own drawing of the same file name and size
   (heroes 48×48, Gloop and bat 48×48, Mini Gloop 32×32, Gloop Mother 96×96, Half Mother 64×64).
   `npm run sprites` rebuilds the placeholder art from `shared/sprites.js` (it overwrites the PNGs).
+
+## Eldmere (the town)
+
+**Explore Eldmere** on the main menu opens the walk-around town in its own page (`client/town/`, shown in an
+iframe so its HUD and styles never clash with the dungeon's). Lolo Tomas walks you to the Circle of Callings to pick
+a role (Knight, Archer, Mage, Warden, Engineer, Cleric). With a weapon, press E at the **Deepwell** and choose
+*Go down*: you land back on the menu, and once you create or join a room the lobby picks that hero for you, in the
+hero color closest to your outfit. The town sends `{ type: 'dc:dungeon', heroClass, color }` with `postMessage`;
+`client/js/main.js` listens for it.
+
+- **Edit the town:** change `tools/town/src/` (page markup in `head.html`, code in `part1-7.js`), then run
+  `python3 tools/town/build.py`. Don't edit `client/town/town.js` by hand: the build overwrites it.
+- **Redraw the map or the characters:** `python3 tools/town/build.py --art` (needs Python with Pillow and numpy).
+  `gen/world2.py` draws the map, houses and props, `gen/map_objects.py` places chests, pots and herbs, and
+  `gen/avatar2_export.py` packs the hair, faces, outfits and weapons into `client/town/data/avatar.json`.
 
 ## Tests
 

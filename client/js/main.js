@@ -1,6 +1,6 @@
 // Switches between screens and listens to the server.
 (function () {
-  const SCREENS = ['menu', 'lobby', 'game', 'shop', 'end'];
+  const SCREENS = ['menu', 'lobby', 'game', 'shop', 'end', 'town'];
 
   const App = {
     me: null,      // my connection id once the game starts
@@ -25,6 +25,29 @@
   Menu.init();
   Lobby.init();
 
+  // ---------- Eldmere: the town is its own page in an iframe; it talks to us with postMessage ----------
+  const HERO_NAMES = { knight: 'Knight', archer: 'Archer', mage: 'Mage', warden: 'Warden', engineer: 'Engineer', cleric: 'Cleric' };
+  window.Town = {
+    open() {
+      const frame = document.getElementById('town-frame');
+      if (!frame.getAttribute('src')) frame.setAttribute('src', 'town/');
+      App.show('town');
+      setTimeout(() => { frame.focus(); if (frame.contentWindow) frame.contentWindow.focus(); }, 50);
+    }
+  };
+  document.getElementById('town-btn').addEventListener('click', () => Town.open());
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;
+    const d = e.data;
+    if (d.type === 'dc:menu') App.show('menu');
+    if (d.type === 'dc:dungeon' && HERO_NAMES[d.heroClass]) {
+      // The Deepwell: remember the role so the lobby picks it, then make or join a room.
+      Lobby.setPending({ heroClass: d.heroClass, color: d.color });
+      App.show('menu');
+      Menu.showNote(`Your ${HERO_NAMES[d.heroClass]} is ready to go down the Deepwell. Create a room, or join a friend's with their code.`);
+    }
+  });
+
   Net.on('lobby:state', (state) => {
     Lobby.render(state);
     // also after Play again: the whole crew goes back to the room's lobby
@@ -42,7 +65,7 @@
   let lastWanted = null;
   Net.on('game:snapshot', (s) => { lastSnap = s; });
   function wantedSong() {
-    if (App.screen === 'menu' || App.screen === 'lobby') return 'menu';
+    if (App.screen === 'menu' || App.screen === 'lobby' || App.screen === 'town') return 'menu';
     if (App.screen === 'shop') return 'shop';
     if (App.screen === 'end') return 'victory';
     const results = document.getElementById('results');

@@ -70,6 +70,9 @@
   };
 
   let state = null;
+  // A hero chosen in Eldmere (at the Deepwell) is picked for you once you are in a room.
+  let pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem('dc-pending-pick') || 'null'); } catch (e) { pending = null; }
 
   const me = () => state && state.players.find((p) => p.id === Net.id);
   const img = (cls, color) => `assets/${cls}-${color}.png`;
@@ -95,6 +98,12 @@
     state = s;
     const mine = me();
     if (!mine) return;
+    if (pending && s.phase === 'lobby' && !mine.locked) {
+      const want = pending; pending = null;
+      try { sessionStorage.removeItem('dc-pending-pick'); } catch (e) { /* ignore */ }
+      // if a friend already wears that color, keep the hero and let the server keep my color
+      if (mine.heroClass !== want.heroClass || mine.color !== want.color) Net.pick(want).then((res) => { if (!res.ok) pick({ heroClass: want.heroClass }); });
+    }
     const hero = mine.heroClass;
     const locked = mine.locked;
     const isHost = s.hostId === mine.id;
@@ -180,6 +189,10 @@
   }
 
   window.Lobby = {
+    setPending(choice) {
+      pending = choice;
+      try { sessionStorage.setItem('dc-pending-pick', JSON.stringify(choice)); } catch (e) { /* ignore */ }
+    },
     init() {
       $('lock-btn').addEventListener('click', () => {
         const mine = me();

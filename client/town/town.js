@@ -1,0 +1,1495 @@
+// Eldmere: the walk-around town and fields. Built by tools/town/build.py from tools/town/src; edit those, not this file.
+(async () => {
+const [WORLD, AV] = await Promise.all(['data/world.json', 'data/avatar.json'].map((u) => fetch(u).then((r) => r.json())));
+const SRC = { ground: 'data/ground.webp', overlay: 'data/overlay.webp', mini: 'data/minimap.png', gloop: '../assets/gloop-sheet.png', sporecap: '../assets/sporecap-sheet.png', bat: '../assets/bat-sheet.png' };
+const T = WORLD.tile, MW = WORLD.w, MH = WORLD.h, WPX = MW * T, WPY = MH * T;
+const $ = (id) => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
+const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+const isBlocked = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || WORLD.blocked[ty][tx] === '1';
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+// ---------------- screen
+let zoom = 2, dpr = 1;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  dark.width = Math.ceil(cv.width / 2); dark.height = Math.ceil(cv.height / 2);
+  const base = Math.max(2, Math.round(Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
+  zoom = Math.max(2 * dpr, Math.round(base * dpr * 1.25));   // a closer camera so the heroes read bigger
+}
+addEventListener('resize', resize); resize();
+const touch = matchMedia('(pointer: coarse)').matches;
+if (touch) { for (const b of document.querySelectorAll('.btn')) b.style.display = 'block'; $('introKeys').textContent = 'Drag on the screen to walk · tap E to talk · Look changes your hero.'; }
+
+// ---------------- the avatar: layers cut from one atlas, recolored and outlined in the browser
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toHex = (c) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+const mixc = (a, b, k) => { const A = hexRgb(a), B = hexRgb(b); return A.map((v, i) => clamp(Math.round(v + (B[i] - v) * k), 0, 255)); };
+const deriveChain = (base, chain) => { let c = hexRgb(base); for (const [op, k] of chain) c = mixc(toHex(c), op === 'dark' ? '#0A0610' : '#FFFFFF', k); return c; };
+const PAL = {
+  skin: ['#FBE3CF', '#F5D3B5', '#F2C9A0', '#E3AE82', '#D29A6C', '#C98E62', '#A86F4A', '#8A5638', '#6A3F28', '#4E2D1E'],
+  hair_c: ['#1E1A22', '#3A2A22', '#4A2E1E', '#7A4A2A', '#B87A3A', '#E8C26A', '#F4EBD2', '#C8C4D0', '#C8452E', '#E58FB8', '#B85AC8', '#7A5AC8', '#3E7AC8', '#3EA88E'],
+  eye: ['#3A2A1E', '#6A4A2A', '#3E7AC8', '#3EA88E', '#7A5AC8', '#C8452E', '#E8A02E', '#8A8A9A'],
+  main: ['#3E6AB8', '#2E4A8A', '#B8402E', '#7A2A3A', '#3E8A4E', '#2E5A3A', '#7A4EA8', '#C88A2E', '#2E8A8A', '#5A5A6A', '#3A3446', '#E8E4DA', '#8A94AE', '#E58FB8'],
+  trim: ['#E8C26A', '#F4F0E8', '#C8452E', '#3E7AC8', '#1E1A22', '#3EA88E', '#8A5A34', '#B85AC8'],
+  pants: ['#3A3452', '#2A2A34', '#5A3A24', '#4A5A7A', '#6A6A52', '#E8E4DA'],
+  boots: ['#5A3A24', '#2A2230', '#8A5A34', '#4A4A5A', '#7A2A2A'],
+  acc_c: ['#B8402E', '#2E4A8A', '#3A3446', '#E8C26A', '#3E8A4E', '#7A4EA8', '#E8E4F0', '#E58FB8'],
+  hat_c: ['#3A3446', '#C8302A', '#3E6AB8', '#F4F0E8', '#E8C26A', '#2E6A6A', '#7A4EA8', '#E58FB8'],
+};
+const NAMES = {
+  spiky: 'Spiky', short: 'Short', messy: 'Messy', swept: 'Swept', fluffy: 'Fluffy', wolf: 'Wolf cut',
+  curly: 'Curly', mohawk: 'Mohawk', parted: 'Parted', topknot: 'Top knot', wavy: 'Wavy', hime: 'Princess cut', spacebuns: 'Space buns', curls: 'Big curls',
+  ninja: 'Ninja', jacket: 'Jacket', overalls: 'Overalls', kimono: 'Kimono', sailor: 'Sailor',
+  long: 'Long', bob: 'Bob', twintails: 'Twin tails', ponytail: 'Ponytail', sidetail: 'Side tail', bun: 'Bun', braid: 'Braid', pixie: 'Pixie',
+  round: 'Round', sparkle: 'Sparkle', sharp: 'Sharp', happy: 'Happy', sleepy: 'Sleepy',
+  tunic: 'Tunic', armor: 'Armor', robe: 'Robe', coat: 'Long coat', hoodie: 'Hoodie', ranger: 'Ranger', vest: 'Vest', noble: 'Noble', dress: 'Dress', battle: 'Battle skirt',
+  none: 'None', cape: 'Cape', scarf: 'Scarf', beanie: 'Beanie', bandana: 'Bandana', hood: 'Hood', cap: 'Cap', cat: 'Cat ears',
+};
+// ready-made looks, eight per category
+const PRESETS = {
+  boy: [
+    ['Squire', { hair: 'spiky', hair_c: '#C8452E', eyes: 'sharp', fit: 'armor', main: '#8A94AE', trim: '#E8C26A', acc: 'cape', acc_c: '#2E4A8A', hat: 'none', hat_c: '#3A3446', skin: '#F2C9A0', eye: '#3E7AC8', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Ranger', { hair: 'messy', hair_c: '#7A4A2A', eyes: 'sharp', fit: 'ranger', main: '#3E8A4E', trim: '#8A5A34', acc: 'none', acc_c: '#2E5A3A', hat: 'hood', hat_c: '#2E6A6A', skin: '#D29A6C', eye: '#3EA88E', pants: '#5A3A24', boots: '#2A2230' }],
+    ['Scholar', { hair: 'swept', hair_c: '#E8C26A', eyes: 'round', fit: 'robe', main: '#2E4A8A', trim: '#E8C26A', acc: 'none', acc_c: '#B8402E', hat: 'none', hat_c: '#3A3446', skin: '#F5D3B5', eye: '#7A5AC8', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Drifter', { hair: 'wolf', hair_c: '#1E1A22', eyes: 'sharp', fit: 'coat', main: '#3A3446', trim: '#F4F0E8', acc: 'scarf', acc_c: '#B8402E', hat: 'none', hat_c: '#3A3446', skin: '#E3AE82', eye: '#C8452E', pants: '#2A2A34', boots: '#2A2230' }],
+    ['Street', { hair: 'spiky', hair_c: '#3EA8A8', eyes: 'round', fit: 'hoodie', main: '#7A4EA8', trim: '#F4F0E8', acc: 'none', acc_c: '#B8402E', hat: 'beanie', hat_c: '#3A3446', skin: '#F2C9A0', eye: '#3EA88E', pants: '#4A5A7A', boots: '#E8E4DA' }],
+    ['Noble', { hair: 'short', hair_c: '#F4EBD2', eyes: 'sparkle', fit: 'noble', main: '#7A2A3A', trim: '#E8C26A', acc: 'cape', acc_c: '#7A2A3A', hat: 'none', hat_c: '#3A3446', skin: '#FBE3CF', eye: '#3E7AC8', pants: '#E8E4DA', boots: '#2A2230' }],
+    ['Smith', { hair: 'fluffy', hair_c: '#E8C26A', eyes: 'happy', fit: 'vest', main: '#5A3A24', trim: '#E8E4DA', acc: 'none', acc_c: '#B8402E', hat: 'bandana', hat_c: '#C8302A', skin: '#8A5638', eye: '#6A4A2A', pants: '#6A6A52', boots: '#8A5A34' }],
+    ['Rookie', { hair: 'short', hair_c: '#C8452E', eyes: 'round', fit: 'tunic', main: '#B8402E', trim: '#E8C26A', acc: 'none', acc_c: '#B8402E', hat: 'cap', hat_c: '#3E6AB8', skin: '#F2C9A0', eye: '#3E7AC8', pants: '#3A3452', boots: '#5A3A24' }],
+  ],
+  girl: [
+    ['Sunny', { hair: 'long', hair_c: '#4A2E1E', eyes: 'sparkle', fit: 'dress', main: '#B8402E', trim: '#F4F0E8', acc: 'none', acc_c: '#B8402E', hat: 'none', hat_c: '#3A3446', skin: '#F2C9A0', eye: '#3EA88E', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Valkyrie', { hair: 'ponytail', hair_c: '#E8C26A', eyes: 'sharp', fit: 'armor', main: '#8A94AE', trim: '#3E7AC8', acc: 'cape', acc_c: '#2E4A8A', hat: 'none', hat_c: '#3A3446', skin: '#F5D3B5', eye: '#3E7AC8', pants: '#3A3452', boots: '#4A4A5A' }],
+    ['Kitty', { hair: 'twintails', hair_c: '#E58FB8', eyes: 'sparkle', fit: 'battle', main: '#3E8A4E', trim: '#E8C26A', acc: 'none', acc_c: '#B8402E', hat: 'cat', hat_c: '#F4F0E8', skin: '#FBE3CF', eye: '#C8452E', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Shadow', { hair: 'long', hair_c: '#2A2430', eyes: 'sharp', fit: 'coat', main: '#2A2430', trim: '#5A5A6A', acc: 'scarf', acc_c: '#B8402E', hat: 'none', hat_c: '#3A3446', skin: '#F2C9A0', eye: '#3A3A4A', pants: '#2A2A34', boots: '#2A2230' }],
+    ['Bandit', { hair: 'long', hair_c: '#4A3AB8', eyes: 'happy', fit: 'ranger', main: '#6A5A9A', trim: '#E8C26A', acc: 'none', acc_c: '#B8402E', hat: 'bandana', hat_c: '#C8302A', skin: '#E3AE82', eye: '#7A5AC8', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Mystic', { hair: 'bob', hair_c: '#2E4EA8', eyes: 'happy', fit: 'robe', main: '#2A2430', trim: '#E8C26A', acc: 'none', acc_c: '#B8402E', hat: 'hood', hat_c: '#3E6AB8', skin: '#F5D3B5', eye: '#3E7AC8', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Frost', { hair: 'sidetail', hair_c: '#F4EBD2', eyes: 'round', fit: 'tunic', main: '#3E6AB8', trim: '#F4F0E8', acc: 'cape', acc_c: '#E8E4F0', hat: 'none', hat_c: '#3A3446', skin: '#FBE3CF', eye: '#3EA88E', pants: '#3A3452', boots: '#5A3A24' }],
+    ['Bloom', { hair: 'bun', hair_c: '#B87A3A', eyes: 'sparkle', fit: 'hoodie', main: '#E8E4DA', trim: '#E58FB8', acc: 'none', acc_c: '#B8402E', hat: 'none', hat_c: '#3A3446', skin: '#C98E62', eye: '#3EA88E', pants: '#E58FB8', boots: '#E8E4DA' }],
+  ],
+};
+let LOOK = store.get('eldmere-look4', null) || { gender: 'boy', boy: { ...PRESETS.boy[0][1] }, girl: { ...PRESETS.girl[0][1] } };
+const curLook = () => ({ gender: LOOK.gender, ...LOOK[LOOK.gender] });
+let ATLAS = null, WEAP = null;
+// Stack the layers in order, swap the key colors for the chosen ones, then outline the whole figure.
+function composeAvatar(lk, facing, f) {
+  const c = document.createElement('canvas'); c.width = 34; c.height = 48;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  const g = lk.gender, acc = lk.acc || 'none', hat = lk.hat || 'none', fr = (p) => `${p}|${acc}|${facing}|${f}`;
+  const order = [acc !== 'none' && fr('accB'), `hairB|${lk.hair}|${facing}`, `body|${g}|${facing}|${f}`, `fit|${g}|${lk.fit}|${facing}|${f}`, `head|${facing}`,
+    facing !== 'up' && `eyes|${lk.eyes}|${facing}`, lk.beard && facing !== 'up' && `beard|${facing}`, acc !== 'none' && fr('accM'),
+    `hairF|${lk.hair}|${facing}`, hat !== 'none' && `hat|${hat}|${facing}`, acc !== 'none' && fr('accF')];
+  for (const k of order) {
+    if (!k || !(k in AV.index)) continue;
+    const i = AV.index[k]; x.drawImage(ATLAS, (i % AV.cols) * 32, Math.floor(i / AV.cols) * 46, 32, 46, 1, 1, 32, 46);
+  }
+  const d = x.getImageData(0, 0, 34, 48), px = d.data;
+  const base = { skin: lk.skin, hair: lk.hair_c, main: lk.main, trim: lk.trim, pants: lk.pants, boots: lk.boots, eye: lk.eye, acc: lk.acc_c || '#B8402E', hat: lk.hat_c || '#3A3446' }, memo = {};
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const h = toHex([px[i], px[i + 1], px[i + 2]]).toUpperCase(), k = AV.keys[h]; if (!k) continue;
+    const o = memo[h] || (memo[h] = deriveChain(base[k[0]], k[1])); px[i] = o[0]; px[i + 1] = o[1]; px[i + 2] = o[2];
+  }
+  const solid = new Uint8Array(34 * 48); for (let i = 0; i < solid.length; i++) solid[i] = px[i * 4 + 3] ? 1 : 0;
+  for (let y = 0; y < 48; y++) for (let xx = 0; xx < 34; xx++) {
+    const i = y * 34 + xx; if (solid[i]) continue;
+    if ((xx > 0 && solid[i - 1]) || (xx < 33 && solid[i + 1]) || (y > 0 && solid[i - 34]) || (y < 47 && solid[i + 34])) { px[i * 4] = 26; px[i * 4 + 1] = 20; px[i * 4 + 2] = 36; px[i * 4 + 3] = 255; }
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+function frameSet(lk) { const s = {}; for (const fc of ['down', 'side', 'up']) s[fc] = [0, 1, 2, 3].map((f) => composeAvatar(lk, fc, f)); return s; }
+let heroFrames = null;
+function buildHero() { heroFrames = frameSet(curLook()); refreshPortrait(); }
+const handAt = (g, fc, f) => AV.hands[`${g}|${fc}|${f}`];
+
+// ---------------- sound (tiny synth, starts on first input)
+let AC = null;
+function beep(f, d = 0.08, type = 'square', v = 0.05, slide = 0, delay = 0) {
+  if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + delay;
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d = .2, v = .08, f = 800) {
+  if (!AC) return; const n = AC.sampleRate * d, b = AC.createBuffer(1, n, AC.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = v;
+  s.connect(fl).connect(g).connect(AC.destination); s.start();
+}
+const sfx = {
+  level: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, .1, 'square', .035, 0, i * .07)); },
+  swing: () => { beep(520, .07, 'triangle', .04, -300); noise(.08, .04, 3000); }, hit: () => beep(180, .09, 'square', .05, -80), crit: () => { beep(880, .08, 'square', .04, 400); beep(220, .14, 'sawtooth', .05, -120); },
+  coin: () => { beep(988, .06, 'square', .035); beep(1319, .08, 'square', .035, 0, .06); }, hurt: () => beep(140, .16, 'sawtooth', .05, -60), drink: () => beep(400, .2, 'sine', .05, 300), talk: () => beep(660, .04, 'triangle', .03),
+  arrow: () => { beep(900, .06, 'triangle', .03, -500); noise(.05, .03, 4000); }, zap: () => { beep(300, .12, 'sawtooth', .035, 500); }, chime: () => { beep(1046, .1, 'sine', .04); beep(1568, .14, 'sine', .03, 0, .05); },
+  thud: () => { beep(90, .18, 'square', .06, -40); noise(.15, .06, 500); }, clank: () => { beep(700, .05, 'square', .03, -200); beep(1400, .05, 'square', .02, 0, .02); },
+  boom: () => { noise(.45, .12, 700); beep(70, .35, 'sawtooth', .06, -30); }, heal: () => { [660, 880, 1175].forEach((f, i) => beep(f, .16, 'sine', .035, 0, i * .06)); },
+  stun: () => { beep(1200, .05, 'square', .025); beep(1500, .05, 'square', .025, 0, .05); }, dash: () => { noise(.18, .06, 2500); beep(300, .12, 'triangle', .03, 300); },
+  gift: () => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => beep(f, .18, 'triangle', .04, 0, i * .09)); },
+};
+const unlock = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} };
+
+// ---------------- state
+const P = { x: WORLD.spawn.x * T, y: WORLD.spawn.y * T, face: 'down', moving: false, t: 0, hp: 100, max: 100, lv: 1, xp: 0, gold: store.get('eldmere-gold', 0), pots: 2, inv: 0, kx: 0, ky: 0,
+  role: store.get('eldmere-role', null), cds: { a: 0, q: 0, f: 0 }, anim: null, combo: 0, comboT: 0, dash: null, roll: null, taunt: 0, shield: null, regen: 0, gift: null, ghosts: [] };
+const keys = {};
+let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = false, rolesOpen = false, hitstop = 0;
+let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
+const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
+const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen;
+
+// ---------------- progression (balancing formulas)
+// XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
+// Max HP: 90 + 10 * L.  Weapon power: 10 + 3 * (L - 1); each attack or skill multiplies it.  Crits: 15%, double damage.
+const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
+const power = () => 10 + 3 * (P.lv - 1);
+function gainXp(n) {
+  P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
+  while (P.xp >= xpNext(P.lv)) {
+    P.xp -= xpNext(P.lv); P.lv++; P.max = 90 + 10 * P.lv; P.hp = P.max;
+    for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; parts.push({ x: P.x, y: P.y - 20, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, life: .8, c: pick(['#F2C14E', '#FFF2A8', '#9AD7F0']), g: 0, glow: true }); }
+    fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .9, c: [255, 220, 120], w: 16 });
+    toast('Level ' + P.lv + '!', '+10 max HP and stronger attacks. Fully healed.'); sfx.level();
+  }
+  store.set('eldmere-prog', { lv: P.lv, xp: P.xp });
+}
+{ const pg = store.get('eldmere-prog', null); if (pg) { P.lv = pg.lv; P.xp = pg.xp; P.max = 90 + 10 * P.lv; P.hp = P.max; } }
+
+// ---------------- roles: the weapon you get at the Circle of Callings decides how you fight
+const ROLES = {
+  knight: { name: 'Knight', weapon: 'sword', wname: 'Oathsteel Sword', tag: 'Close range · tough', c: [255, 214, 120], hex: '#F2C14E', cd: [.4, 5, 10], melee: 46,
+    sk: ['Slash', 'Shield Bash', 'Taunt'], atk: 'Three-hit sword combo; the third slash hits hardest', q: 'Dash forward and stun what you hit', f: 'Pull monsters in and take half damage for 5s' },
+  archer: { name: 'Archer', weapon: 'bow', wname: 'Windstring Bow', tag: 'Long range · fast', c: [170, 240, 140], hex: '#8CE05A', cd: [.36, 6, 4],
+    sk: ['Arrow', 'Arrow Rain', 'Dodge Roll'], atk: 'Fast arrows that fly far', q: 'A storm of arrows falls on a spot', f: 'Roll away untouchable, then fire 3 arrows' },
+  mage: { name: 'Mage', weapon: 'staff', wname: 'Ember Staff', tag: 'Range · big area damage', c: [255, 150, 60], hex: '#FF8A2A', cd: [.5, 5, 12],
+    sk: ['Fire Bolt', 'Fireball', 'Meteors'], atk: 'Fire bolts', q: 'A fireball that explodes on a group', f: 'Meteors crash down around you' },
+  warden: { name: 'Warden', weapon: 'hammer', wname: 'Stonewake Hammer', tag: 'Close range · stuns', c: [120, 235, 160], hex: '#5EC88A', cd: [.58, 6, 10], melee: 42,
+    sk: ['Smash', 'Boulder Toss', 'Quake Stomp'], atk: 'Hammer smash that sends a rock rolling', q: 'Throw a huge boulder that crushes a group', f: 'A shockwave that stuns everything around you' },
+  engineer: { name: 'Engineer', weapon: 'wrench', wname: 'Gearbreaker Wrench', tag: 'Gadgets · traps', c: [255, 205, 100], hex: '#E8C878', cd: [.4, 7, 5], melee: 40,
+    sk: ['Wrench', 'Turret', 'Mine'], atk: 'Quick wrench swings', q: 'Build a turret that shoots for you (up to 2)', f: 'Drop a mine that blows up on contact (up to 3)' },
+  cleric: { name: 'Cleric', weapon: 'holy', wname: 'Moonlit Staff', tag: 'Healing · support', c: [150, 215, 255], hex: '#7AC8F0', cd: [.46, 7, 14],
+    sk: ['Light Orb', 'Mending Light', 'Moon Blessing'], atk: 'Light orbs that seek monsters', q: 'Heal yourself and burn monsters near you', f: 'A moon shield that blocks damage and heals you' },
+};
+const ROLE_ORDER = ['knight', 'archer', 'mage', 'warden', 'engineer', 'cleric'];
+// the Circle of Callings on Starfall Hill: six pedestals around the sealed Rift Gate (tile coordinates)
+const PEDS = [[44.5, 10.6], [43.5, 8.1], [45, 5.8], [52, 5.8], [53.5, 8.1], [52.5, 10.6]].map(([x, y], i) => ({ role: ROLE_ORDER[i], x: x * T, y: y * T }));
+const CIRCLE = { x: 48.5 * T, y: 10.2 * T };
+function weaponIcon(name, size = 24) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  const [i] = AV.wpiv[name]; x.drawImage(WEAP, i * 24, 0, 24, 24, 0, 0, size, size); return c;
+}
+
+// ---------------- Lolo Tomas walks you to the Circle
+const LOLO_I = WORLD.npcs.findIndex((n) => n.name === 'Lolo Tomas');
+const LOLO = { hx: WORLD.npcs[LOLO_I].x * T + 12, hy: WORLD.npcs[LOLO_I].y * T + 22, x: 0, y: 0, face: 'down', state: 'home', path: [], t: 0, moving: false, say: '', sayT: 0, frames: null };
+LOLO.x = LOLO.hx; LOLO.y = LOLO.hy;
+const LOLO_SPOT = { x: 48.5 * T, y: 11.7 * T };
+function findPath(sx, sy, tx, ty) {
+  const key = (x, y) => y * MW + x, prev = new Map([[key(sx, sy), -1]]), q = [[sx, sy]];
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  while (q.length) {
+    const [x, y] = q.shift(); if (x === tx && y === ty) break;
+    for (const [dx, dy] of dirs) {
+      const nx = x + dx, ny = y + dy; if (isBlocked(nx, ny) || prev.has(key(nx, ny))) continue;
+      if (dx && dy && (isBlocked(x + dx, y) || isBlocked(x, y + dy))) continue;
+      prev.set(key(nx, ny), key(x, y)); q.push([nx, ny]);
+    }
+  }
+  const out = []; let k = key(tx, ty); if (!prev.has(k)) return out;
+  while (k !== -1) { out.unshift({ x: (k % MW) * T + 12, y: Math.floor(k / MW) * T + 14 }); k = prev.get(k); }
+  return out;
+}
+function loloGo(x, y, state) { LOLO.path = findPath(Math.floor(LOLO.x / T), Math.floor((LOLO.y - 4) / T), Math.floor(x / T), Math.floor(y / T)); LOLO.path.push({ x, y }); LOLO.state = state; }
+function loloSay(t, d = 2.4) { LOLO.say = t; LOLO.sayT = d; }
+
+// ---------------- the guided first quest
+const npcAt = (name) => { if (name === 'Lolo Tomas') return { x: LOLO.x, y: LOLO.y - 18 }; const n = WORLD.npcs.find((q) => q.name === name); return { x: n.x * T + 12, y: n.y * T + 4 }; };
+const QUESTS = [
+  { text: () => 'Talk to Lolo Tomas', hint: 'He is the old man by the big well in the middle of town.', key: 'talk', target: () => npcAt('Lolo Tomas') },
+  { text: () => 'Follow Lolo Tomas', hint: 'He is walking to Starfall Hill, north of town. Stay close to him.', target: () => npcAt('Lolo Tomas') },
+  { text: () => 'Choose your weapon', hint: 'Walk up to one of the six glowing weapons on the hill and press E.', key: 'pick', target: () => (P.role ? null : CIRCLE) },
+  { prog: () => Q.n / 3, hint: 'Purple slimes hop around in the grass south of town. Attack them!', text: () => `Defeat 3 slimes (${Q.n}/3)`, target: () => nearestMob('gloop') || { x: 30 * T, y: 46 * T } },
+  { prog: () => Math.min(1, Q.n / 30), hint: 'Defeat monsters, then walk over the coins they drop.', text: () => `Collect 30 gold (${Math.min(30, Q.n)}/30)`, target: () => nearestLoot() || nearestMob() || { x: 30 * T, y: 46 * T } },
+  { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
+  { text: () => 'Explore Eldmere', hint: 'Prologue done! Open chests, hunt the King Gloop, and check the map (M).', target: () => null },
+];
+let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
+if (Q.i === 2 && P.role) Q.i = 3;
+if (Q.i === 1 || Q.i === 2) { LOLO.x = LOLO_SPOT.x; LOLO.y = LOLO_SPOT.y; LOLO.state = 'circle'; }
+function advance() {
+  Q.i = Math.min(QUESTS.length - 1, Q.i + 1); Q.n = 0; store.set('eldmere-quest2', Q);
+  $('quest').classList.add('flash'); setTimeout(() => $('quest').classList.remove('flash'), 900); sfx.level();
+  questBanner(Q.i === QUESTS.length - 1 ? 'Quest complete' : 'New quest');
+  if (Q.i === QUESTS.length - 1) toast('Prologue complete', 'You found the Grotto. The Deepwell and the six Fallen are next.');
+}
+function nearestMob(type, from = P) { let b = null, bd = 1e9; for (const m of mobs) if (!m.dead && (!type || m.type === type)) { const d = Math.hypot(m.x - from.x, m.y - from.y); if (d < bd) { bd = d; b = m; } } return b; }
+function nearestLoot() { let b = null, bd = 1e9; for (const l of loot) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d < bd) { bd = d; b = l; } } return b && bd < 400 ? b : null; }
+function loloLine() {
+  const w = P.role ? ROLES[P.role].wname : 'weapon';
+  if (Q.i === 1) return 'Keep up, apo! The Circle of Callings is on Starfall Hill, north past the Guild Hall.';
+  if (Q.i === 2) return 'Walk up to a glowing weapon and press E. Pick the one that calls to you.';
+  if (Q.i === 3 || Q.i === 4) return `That ${w} suits you, apo. Slimes are in the fields south of town. Pick up what they drop.`;
+  if (Q.i === 5) return 'Maren is waiting at the Guild Hall, the big blue roof by the plaza.';
+  if (Q.i === 6) return 'The Grotto is in Whisperwood, west along the dirt path.';
+  return 'You did well, apo. When your crew is ready, the Deepwell goes down to the Sunken Cellar.';
+}
+const MAREN = ['Lolo Tomas wants to see you first. He is by the Deepwell.', 'Bring back some gold first, Delver. A guild runs on coin.',
+  'Good work. Something glows inside the Mossy Grotto in Whisperwood, west of town. Go and look.', 'Six Heart Shards. Six Fallen guard them. Bring them back and we can save Eldmere.'];
+
+// ---------------- talking (pages: E or tap goes to the next one)
+function openDialog(title, pages, done, face, choices) {
+  dialog = { title, pages: Array.isArray(pages) ? pages : [pages], i: 0, done, t: 0, choices };
+  if (face === undefined) face = npcFace(title);
+  $('dface').style.display = face ? 'block' : 'none'; paintIcon($('dface'), face);
+  showPage(); $('dialog').classList.add('show'); sfx.talk();
+}
+function typeTick(dt) {   // the text types itself out
+  if (!dialog) return; const full = dialog.pages[dialog.i];
+  if (dialog.t < full.length) { const before = Math.floor(dialog.t); dialog.t += dt * 75; const n = Math.floor(dialog.t); $('dialog').querySelector('p').textContent = full.slice(0, n); if (n !== before && n % 3 === 0) beep(520 + Math.random() * 120, .02, 'triangle', .012); }
+}
+function showPage() {
+  const d = dialog; d.t = 0; $('dialog').querySelector('b').textContent = d.title; $('dialog').querySelector('p').textContent = '';
+  const box = $('dchoice'); box.innerHTML = '';
+  if (d.choices && d.i === d.pages.length - 1) for (const c of d.choices) { const b = document.createElement('button'); b.textContent = c.label; b.addEventListener('click', (e) => { e.stopPropagation(); closeDialogWith(c.fn); }); box.append(b); }
+  $('dialog').querySelector('i').textContent = (d.i < d.pages.length - 1 ? 'Next' : 'Close') + (touch ? ': tap here' : ': E or click');
+}
+function nextDialog() {
+  if (!dialog) return;
+  if (dialog.t < dialog.pages[dialog.i].length) { dialog.t = 1e9; $('dialog').querySelector('p').textContent = dialog.pages[dialog.i]; return; }   // first press finishes the line
+  if (dialog.i < dialog.pages.length - 1) { dialog.i++; showPage(); sfx.talk(); return; }
+  if (dialog.choices) return closeDialogWith(dialog.choices[0].fn);   // E picks the first (highlighted) choice
+  const done = dialog.done; dialog = null; $('dialog').classList.remove('show'); if (done) done();
+}
+function closeDialogWith(fn) { dialog = null; $('dialog').classList.remove('show'); $('dchoice').innerHTML = ''; if (fn) fn(); }
+// ---------------- the Deepwell: hand off to the real game (create or join a room, play the dungeon as your role)
+const HERO_COLORS = { orange: '#F2A541', blue: '#6C9BF2', teal: '#5EC8B8', pink: '#E58FB8' };
+function heroColor() {
+  const m = hexRgb(curLook().main); let best = 'orange', bd = 1e9;
+  for (const [k, v] of Object.entries(HERO_COLORS)) { const c = hexRgb(v), d = (c[0] - m[0]) ** 2 + (c[1] - m[1]) ** 2 + (c[2] - m[2]) ** 2; if (d < bd) { bd = d; best = k; } }
+  return best;
+}
+const embedded = window.parent !== window;
+function toParent(msg) { if (embedded) window.parent.postMessage(msg, location.origin); }
+function goDungeon() {
+  if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to go down with a crew.');
+  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv });
+}
+let target = null;
+function nearest() {
+  let best = null, bd = 1e9;
+  const consider = (kind, item, x, y, reach) => { const d = Math.hypot(P.x - x, P.y - 6 - y); if (d < reach && d < bd) { bd = d; best = { kind, item, x, y }; } };
+  WORLD.npcs.forEach((n, i) => { if (i === LOLO_I) consider('npc', n, LOLO.x, LOLO.y - 10, 38); else consider('npc', n, n.x * T + 12, n.y * T + 12, 36); });
+  for (const s of WORLD.signs) consider('sign', s, s.x * T + 12, s.y * T + 12, 32);
+  for (const en of WORLD.entrances) consider('door', en, en.x * T, en.y * T, en.r * T);
+  for (const p of PEDS) consider('ped', p, p.x, p.y - 4, 30);
+  for (const c of CHESTS) if (!chestState.open[c.i]) consider('chest', c, c.x, c.y - 6, 30);
+  return best;
+}
+function act() {
+  if (dialog) return nextDialog();
+  if (!target) return;
+  const it = target.item;
+  if (target.kind === 'npc') {
+    if (it.name === 'Lolo Tomas') {
+      if (Q.i === 0) return openDialog('Lolo Tomas', ['Ah, you are awake, apo! The Deepwell glowed again last night. The realm is stirring, and so are its monsters.',
+        'Every Delver needs a calling. Up on Starfall Hill is the Circle of Callings: six old weapons, each waiting for the right hands.',
+        'Come, follow me. These old legs are slow, so do not run too far ahead!'], () => { advance(); loloGo(LOLO_SPOT.x, LOLO_SPOT.y, 'lead'); loloSay('This way, apo!'); });
+      if (night() > .5 && Q.i > 2) return openDialog('Lolo Tomas', 'Careful at night, apo. Bats come out after dark. Stay near the lamps.');
+      return openDialog('Lolo Tomas', loloLine());
+    }
+    if (it.name === 'Guildmaster Maren') {
+      if (Q.i === 5) { advance(); return openDialog(it.name, MAREN[2]); }
+      return openDialog(it.name, MAREN[Q.i < 3 ? 0 : Q.i < 5 ? 1 : 3]);
+    }
+    return openDialog(it.name, it.line);
+  }
+  if (target.kind === 'sign') return openDialog('Signpost', it.text, null, ICONS.scroll);
+  if (target.kind === 'chest') return openChest(it);
+  if (target.kind === 'ped') {
+    if (Q.i < 2 && !P.role) return openDialog(ROLES[it.role].wname, 'The weapon hums, but it does not answer you yet. Lolo Tomas should be here when you choose.', null, weaponIcon(ROLES[it.role].weapon, 24));
+    return openRoles(it.role);
+  }
+  if (it.title === 'The Deepwell') {
+    if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Gather a crew of up to 4 and go down as a ${ROLES[P.role].name}?`], null, null,
+      [{ label: 'Go down', fn: goDungeon }, { label: 'Not yet', fn: null }]);
+  }
+  openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
+}
+
+// ---------------- look editor: Boy / Girl, then pick by picture
+let lookCat = 'ready', prevT = 0;
+const CATS = [['ready', 'Ready looks'], ['hair', 'Hair'], ['face', 'Face'], ['outfit', 'Outfit'], ['extra', 'Hat & extras']];
+function crop(src, sx, sy, sw, sh, w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, sx, sy, sw, sh, 0, 0, w, h); return c; }
+function iconBtn(field, value, label, canvas, on, tall) {
+  const b = document.createElement('button'); b.className = 'ic' + (on ? ' on' : '') + (tall ? ' tall' : ''); b.dataset.f = field; b.dataset.v = value;
+  b.setAttribute('aria-label', label); b.append(canvas); const s = document.createElement('span'); s.textContent = label; b.append(s); return b;
+}
+function swatches(field, list) {
+  const wrap = document.createElement('div'); wrap.className = 'opts'; const lk = LOOK[LOOK.gender];
+  for (const v of list) { const b = document.createElement('button'); b.className = 'sw' + (lk[field] === v ? ' on' : ''); b.dataset.f = field; b.dataset.v = v; b.style.background = v; b.setAttribute('aria-label', field + ' ' + v); wrap.append(b); }
+  return wrap;
+}
+function row(title, content) { const r = document.createElement('div'); r.className = 'row'; const b = document.createElement('b'); b.textContent = title; r.append(b, content); return r; }
+function opts(nodes) { const w = document.createElement('div'); w.className = 'opts'; w.append(...nodes); return w; }
+function openLook() { lookOpen = true; $('look').style.display = 'flex'; renderLook(); }
+function closeLook() { lookOpen = false; $('look').style.display = 'none'; store.set('eldmere-look4', LOOK); buildHero(); }
+function renderLook() {
+  const g = LOOK.gender, lk = curLook(), box = $('lookopts'); box.innerHTML = '';
+  for (const b of $('gtabs').children) b.classList.toggle('on', b.dataset.g === g);
+  $('cats').innerHTML = ''; for (const [k, n] of CATS) { const b = document.createElement('button'); b.textContent = n; b.dataset.cat = k; if (k === lookCat) b.className = 'on'; $('cats').append(b); }
+  const v = (over) => ({ ...lk, ...over });
+  if (lookCat === 'ready') {
+    box.append(row(g === 'boy' ? 'Ready looks for boys' : 'Ready looks for girls', opts(PRESETS[g].map(([n, p], i) => iconBtn('preset', i, n, composeAvatar({ gender: g, ...p }, 'down', 0), JSON.stringify(p) === JSON.stringify(LOOK[g]), true)))));
+    const p = document.createElement('p'); p.style.cssText = 'color:#8E84A8;font-size:16px;margin:4px 0'; p.textContent = 'Pick one, then change any part in the other tabs.'; box.append(p);
+  }
+  if (lookCat === 'hair') {
+    const list = g === 'boy' ? AV.boyHair : AV.girlHair;
+    box.append(row('Hairstyle', opts(list.map((h) => iconBtn('hair', h, NAMES[h], crop(composeAvatar(v({ hair: h, hat: 'none' }), 'down', 0), 3, 0, 28, 28, 28, 28), lk.hair === h)))));
+    box.append(row('Hair color', swatches('hair_c', PAL.hair_c)));
+  }
+  if (lookCat === 'face') {
+    box.append(row('Eyes', opts(AV.eyes.map((e) => iconBtn('eyes', e, NAMES[e], crop(composeAvatar(v({ eyes: e }), 'down', 0), 6, 10, 22, 14, 22, 14), lk.eyes === e)))));
+    box.append(row('Eye color', swatches('eye', PAL.eye)));
+    box.append(row('Skin tone', swatches('skin', PAL.skin)));
+  }
+  if (lookCat === 'outfit') {
+    const list = g === 'boy' ? AV.boyFits : AV.girlFits;
+    box.append(row('Outfit', opts(list.map((f) => iconBtn('fit', f, NAMES[f], composeAvatar(v({ fit: f }), 'down', 0), lk.fit === f, true)))));
+    box.append(row('Main color', swatches('main', PAL.main)), row('Trim color', swatches('trim', PAL.trim)), row('Pants', swatches('pants', PAL.pants)), row('Boots', swatches('boots', PAL.boots)));
+  }
+  if (lookCat === 'extra') {
+    box.append(row('Hat', opts(AV.hats.map((h) => iconBtn('hat', h, NAMES[h], crop(composeAvatar(v({ hat: h }), 'down', 0), 1, 0, 32, 30, 32, 30), lk.hat === h)))));
+    if (lk.hat !== 'none') box.append(row('Hat color', swatches('hat_c', PAL.hat_c)));
+    box.append(row('Cape or scarf', opts(AV.accs.map((a) => iconBtn('acc', a, NAMES[a], composeAvatar(v({ acc: a }), a === 'cape' ? 'side' : 'down', 0), lk.acc === a, true)))));
+    if (lk.acc !== 'none') box.append(row('Cape or scarf color', swatches('acc_c', PAL.acc_c)));
+  }
+  buildHero();
+}
+function drawLookPreview(dt) {
+  prevT += dt; const seq = ['down', 'side', 'up', 'left'], fc = seq[Math.floor(prevT / 1.6) % 4], f = [1, 0, 2, 0][Math.floor(prevT / .16) % 4];
+  const c = $('lookc'), x = c.getContext('2d'); x.clearRect(0, 0, 34, 48); x.imageSmoothingEnabled = false;
+  const img = heroFrames[fc === 'left' ? 'side' : fc][f];
+  if (fc === 'left') { x.save(); x.translate(34, 0); x.scale(-1, 1); x.drawImage(img, 0, 0); x.restore(); } else x.drawImage(img, 0, 0);
+}
+$('gtabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; LOOK.gender = b.dataset.g; renderLook(); });
+$('cats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; lookCat = b.dataset.cat; renderLook(); });
+$('lookopts').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const g = LOOK.gender;
+  if (b.dataset.f === 'preset') LOOK[g] = { ...PRESETS[g][+b.dataset.v][1] }; else LOOK[g][b.dataset.f] = b.dataset.v;
+  renderLook(); sfx.talk();
+});
+$('ldone').addEventListener('click', closeLook);
+$('lrand').addEventListener('click', () => {
+  const g = LOOK.gender;
+  LOOK[g] = { hair: pick(g === 'boy' ? AV.boyHair : AV.girlHair), eyes: pick(AV.eyes), fit: pick(g === 'boy' ? AV.boyFits : AV.girlFits), acc: pick(AV.accs), hat: Math.random() < .5 ? 'none' : pick(AV.hats), hat_c: pick(PAL.hat_c),
+    skin: pick(PAL.skin), hair_c: pick(PAL.hair_c), eye: pick(PAL.eye), main: pick(PAL.main), trim: pick(PAL.trim), pants: pick(PAL.pants), boots: pick(PAL.boots), acc_c: pick(PAL.acc_c) };
+  renderLook();
+});
+
+// ---------------- role picker
+let roleSel = null;
+function openRoles(role) { rolesOpen = true; roleSel = role || P.role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
+function closeRoles() { rolesOpen = false; $('roles').style.display = 'none'; }
+function renderRoles() {
+  const box = $('rolecards'); box.innerHTML = '';
+  for (const r of ROLE_ORDER) {
+    const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
+    const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
+    const ul = document.createElement('ul');
+    for (const [k, n, d] of [['Space', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['F', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
+    b.append(ic, nm, sm, ul); box.append(b);
+  }
+  $('rchoose').textContent = roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name;
+}
+$('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
+$('rclose').addEventListener('click', closeRoles);
+$('rchoose').addEventListener('click', () => { const r = roleSel; closeRoles(); if (r !== P.role) chooseRole(r); });
+function chooseRole(r) {
+  const first = !P.role; P.role = r; store.set('eldmere-role', r); P.cds = { a: 0, q: 0, f: 0 }; gadgets.length = 0;
+  P.gift = { t: 0, role: r, first }; sfx.gift(); updateSkillUI(true);
+}
+
+// light sprites are drawn once and reused every frame (no per-frame gradients)
+function glowSprite(rgbA, stops) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [o, a] of stops) g.addColorStop(o, `rgba(${rgbA},${a})`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c; }
+const HOLE = glowSprite('0,0,0', [[0, 1], [.55, .55], [1, 0]]);
+const GLOWS = {}, HOT = {};
+const glowFor = (c) => GLOWS[c] || (GLOWS[c] = glowSprite(c.join(','), [[0, .28], [1, 0]]));
+const hotFor = (c) => HOT[c] || (HOT[c] = glowSprite(c.join(','), [[0, 1], [.25, .55], [1, 0]]));
+const FLY = glowSprite('190,255,120', [[0, .5], [1, 0]]);
+// ---------------- day and night
+const night = () => { const h = clock / 60 % 24; if (h >= 20 || h < 5) return 1; if (h >= 17) return (h - 17) / 3; if (h < 7) return 1 - (h - 5) / 2; return 0; };
+function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60), mm = m % 60; return `Day ${Math.floor(clock / 1440) + 1} · ${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+
+// ---------------- input
+addEventListener('keydown', (e) => {
+  unlock(); const k = e.key.toLowerCase(); keys[k] = true;
+  if (lookOpen) { if (k === 'escape' || k === 'c') closeLook(); return; }
+  if (rolesOpen) { if (k === 'escape') closeRoles(); return; }
+  if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
+  if (['e', 'enter'].includes(k)) act();
+  else if (dialog && k === ' ') nextDialog();
+  else if (k === ' ' || k === 'j') attack();
+  if (k === 'q') skill('q');
+  if (k === 'f') skill('f');
+  if (k === 'r' || k === '1') drink();
+  if (k === 'c') openLook();
+  if (k === 'm') openBigMap();
+  if (k === 'n') showMap = !showMap;
+  if (k === 't') fast = !fast;
+  if (k === 'h' || k === '?') toggleHelp();
+  if (k === 'escape' && dialog) { if (dialog.choices) closeDialogWith(null); else nextDialog(); }
+  else if (k === 'escape') toggleHelp();
+  if (k.startsWith('arrow') || k === ' ') e.preventDefault();
+});
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+const tap = (id, fn) => $(id).addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); unlock(); fn(); });
+function toggleHelp() { const h = $('helpcard'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; }
+$('hclose').addEventListener('click', toggleHelp);
+$('hmenu').addEventListener('click', () => { toggleHelp(); embedded ? toParent({ type: 'dc:menu' }) : toast('Main menu', 'Open Eldmere from the Dungeon Crew main menu.'); }); $('bH').addEventListener('click', toggleHelp);
+$('dialog').addEventListener('click', () => nextDialog());
+tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap());
+const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
+cv.addEventListener('mousedown', (e) => { unlock(); if (dialog) return nextDialog(); const w = toWorld(e.clientX, e.clientY); attack(Math.atan2(w.y - (P.y - 18), w.x - P.x)); });
+cv.addEventListener('touchstart', (e) => { unlock(); const t = e.changedTouches[0]; joy = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 }; if (dialog) nextDialog(); }, { passive: true });
+cv.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (joy && t.identifier === joy.id) { joy.dx = t.clientX - joy.x0; joy.dy = t.clientY - joy.y0; } }, { passive: true });
+cv.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (joy && t.identifier === joy.id) joy = null; }, { passive: true });
+function updateSkillUI(force) {
+  const R = P.role && ROLES[P.role];
+  const set = (id, name, cdk, dur) => {
+    const el = $(id); if (!el) return;
+    if (force) { el.querySelector('span').textContent = name; el.classList.toggle('lock', !R && cdk !== 'p'); el.style.setProperty('--rc', R ? R.hex : '#F2C14E'); paintIcon(el.querySelector('canvas'), cdk === 'p' ? ICONS.potion : R ? skillIcon(P.role, cdk) : (cdk === 'a' ? ICONS.coin && null : null)); }
+    if (cdk !== 'p') { const p = R ? P.cds[cdk] / dur : 0; el.style.setProperty('--p', p * 100); el.classList.toggle('ready', !!R && p <= 0); const em = el.querySelector('em'); if (em) em.textContent = R && P.cds[cdk] > 0 ? P.cds[cdk].toFixed(1) + 's' : ''; }
+  };
+  set('skA', R ? R.sk[0] : 'Punch', 'a', R ? R.cd[0] : 1); set('skQ', R ? R.sk[1] : 'Locked', 'q', R ? R.cd[1] : 1); set('skF', R ? R.sk[2] : 'Locked', 'f', R ? R.cd[2] : 1); set('skP', 'Potion', 'p');
+  if (force) {
+    $('bQs').querySelector('small').textContent = 'Q'; $('bFs').querySelector('small').textContent = 'F';
+    paintIcon($('bQs').querySelector('canvas'), R ? skillIcon(P.role, 'q') : null); paintIcon($('bFs').querySelector('canvas'), R ? skillIcon(P.role, 'f') : null);
+    $('bQs').classList.toggle('lock', !R); $('bFs').classList.toggle('lock', !R); $('bA').firstChild.textContent = R ? 'Hit' : 'Punch';
+    $('role').textContent = R ? `${R.name} · ${R.wname}` : 'No weapon yet';
+  }
+  if (R) { $('bQs').style.setProperty('--p', P.cds.q / R.cd[1] * 100); $('bFs').style.setProperty('--p', P.cds.f / R.cd[2] * 100); $('bA').style.setProperty('--p', P.cds.a / R.cd[0] * 100); }
+  $('skPn').textContent = 'x' + P.pots;
+}
+
+// ---------------- monsters and loot
+const KIND = {
+  gloop: { xp: 6, hp: 30, speed: 26, chase: 52, dmg: 7, gold: [3, 8], walk: [4, 4], idle: [0, 4], hurt: 16, death: [17, 3], fly: false, blood: '#C76BD9' },
+  sporecap: { xp: 9, hp: 42, speed: 18, chase: 40, dmg: 9, gold: [5, 11], walk: [2, 2], idle: [0, 2], hurt: 6, death: [7, 3], fly: false, blood: '#5EC8B8' },
+  bat: { xp: 7, hp: 24, speed: 50, chase: 70, dmg: 5, gold: [4, 9], walk: [4, 4], idle: [0, 4], hurt: 21, death: [22, 3], fly: true, blood: '#B89AF0' },
+};
+function inTown(x, y) { const z = WORLD.zones[0], tx = x / T, ty = y / T; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
+function spawnMob(type) {
+  for (let tries = 0; tries < 20; tries++) {
+    const [tx, ty] = pick(WORLD.spawns[type]); const x = tx * T + 12, y = ty * T + 18;
+    if (Math.hypot(x - P.x, y - P.y) < 260 || inTown(x, y)) continue;
+    mobs.push({ type, x, y, hp: KIND[type].hp, t: Math.random() * 9, dir: Math.random() * 6.28, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 }); return;
+  }
+}
+function want() { const n = night(); return { gloop: 9, sporecap: 8, bat: Math.round(7 * n) }; }
+function solid(x, y) { return isBlocked(Math.floor(x / T), Math.floor(y / T)); }
+function moveBody(o, dx, dy, fly) {
+  if (fly) { o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return; }
+  if (!solid(o.x + dx + Math.sign(dx) * 6, o.y) && !solid(o.x + dx + Math.sign(dx) * 6, o.y - 5)) o.x += dx; else o.dir += Math.PI / 2;
+  if (!solid(o.x, o.y + dy + Math.sign(dy) * 3) && !solid(o.x - 6, o.y + dy) && !solid(o.x + 6, o.y + dy)) o.y += dy; else o.dir += Math.PI / 2;
+}
+
+// ---------------- combat helpers
+const FACE_A = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+function faceTo(a) { const c = Math.cos(a), s = Math.sin(a); P.face = Math.abs(s) > Math.abs(c) * 1.05 ? (s < 0 ? 'up' : 'down') : (c < 0 ? 'left' : 'right'); }
+function autoAim(range) {   // the closest monster in front of you, else the closest one at all, else straight ahead
+  let best = null, bs = 1e9; const fa = FACE_A[P.face];
+  for (const m of mobs) {
+    if (m.dead) continue; const dx = m.x - P.x, dy = (m.y - 8) - (P.y - 18), d = Math.hypot(dx, dy); if (d > range) continue;
+    const score = d + Math.abs(angDiff(Math.atan2(dy, dx), fa)) * 40; if (score < bs) { bs = score; best = Math.atan2(dy, dx); }
+  }
+  return best ?? fa;
+}
+const shakeIt = (t, m) => { shake.t = Math.max(shake.t, t); shake.m = Math.max(m, shake.t > 0 ? shake.m : 0); };
+function burst(x, y, c, n, sp = 90, life = .45, glow = true) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = rnd(.3, 1) * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: life * rnd(.6, 1.1), c, g: 120, glow }); } }
+const rgbHex = (c) => toHex(c.map((v) => Math.round(v)));
+function hitMob(m, mult, o = {}) {
+  if (m.dead) return 0;
+  const crit = Math.random() < .15, dmg = Math.max(1, Math.round(power() * mult * rnd(.85, 1.15) * (crit ? 2 : 1)));
+  m.hp -= dmg; m.hurt = .2; if (o.stun) { m.stun = Math.max(m.stun, o.stun); }
+  const a = o.a ?? Math.atan2(m.y - P.y, m.x - P.x), kb = (o.kb ?? 120) * (crit ? 1.4 : 1) * (m.type === 'king' ? .25 : 1); m.kx = Math.cos(a) * kb; m.ky = Math.sin(a) * kb;
+  const R = P.role ? ROLES[P.role] : { c: [255, 255, 255] };
+  burst(m.x, m.y - 10, KIND[m.type].blood, crit ? 14 : 8, 110, .4, false); burst(m.x, m.y - 10, rgbHex(o.c || R.c), crit ? 10 : 5, 140, .3);
+  fx.push({ k: 'flash', x: m.x, y: m.y - 10, r: crit ? 30 : 18, t: 0, life: .16, c: o.c || R.c });
+  floats.push({ x: m.x + rnd(-4, 4), y: m.y - 30, text: crit ? dmg + '!' : '' + dmg, c: crit ? '#FFD45E' : '#FFFFFF', life: crit ? 1 : .75, s: crit ? 1.9 : 1.2, vy: -60, pop: 0 });
+  hitstop = Math.min(.1, hitstop + (crit ? .07 : .035)); if (crit) { shakeIt(.14, 3); sfx.crit(); } else sfx.hit();
+  if (m.hp <= 0) killMob(m);
+  return dmg;
+}
+function killMob(m) {
+  m.dead = 0.6; const k = KIND[m.type];
+  if (m.type === 'king') { dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']); fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: [255, 214, 120], w: 20 }); shakeIt(.4, 5); toast('King Gloop defeated!', 'Grab the loot before it disappears.'); }
+  burst(m.x, m.y - 10, k.blood, 22, 150, .6, false); fx.push({ k: 'ring', x: m.x, y: m.y - 4, r0: 4, r1: 28, t: 0, life: .35, c: [255, 255, 255], w: 2 });
+  gainXp(k.xp); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
+  tip('loot', 'Walk over coins, hearts and potions to pick them up.');
+  const n = 1 + (Math.random() < .5 ? 1 : 0);
+  for (let i = 0; i < n; i++) loot.push({ kind: 'coin', amt: Math.round(rnd(k.gold[0], k.gold[1])), x: m.x, y: m.y, vx: rnd(-50, 50), vy: rnd(-90, -50), t: 0 });
+  if (Math.random() < .22) loot.push({ kind: 'heart', x: m.x, y: m.y, vx: rnd(-40, 40), vy: rnd(-80, -40), t: 0 });
+  if (Math.random() < .12) loot.push({ kind: 'potion', x: m.x, y: m.y, vx: rnd(-40, 40), vy: rnd(-80, -40), t: 0 });
+}
+function melee(a, reach, mult, o = {}) {
+  let n = 0; const cx = P.x + Math.cos(a) * 6, cy = P.y - 16 + Math.sin(a) * 6;
+  for (const m of mobs) {
+    if (m.dead) continue; const dx = m.x - cx, dy = (m.y - 8) - cy, d = Math.hypot(dx, dy);
+    const rr = reach + (m.type === 'king' ? 14 : 0);
+    if (d < 22 || (d < rr && Math.abs(angDiff(Math.atan2(dy, dx), a)) < (o.arc || 1.3))) { hitMob(m, mult, { ...o, a: Math.atan2(dy, dx) }); n++; }
+  }
+  hitBreakables((x, y) => { const d = Math.hypot(x - cx, y - cy); return d < 20 || (d < reach && Math.abs(angDiff(Math.atan2(y - cy, x - cx), a)) < (o.arc || 1.3)); });
+  return n;
+}
+function explode(x, y, rad, mult, c, o = {}) {
+  fx.push({ k: 'flash', x, y, r: rad * 1.6, t: 0, life: .28, c }); fx.push({ k: 'ring', x, y, r0: 6, r1: rad * 1.15, t: 0, life: .4, c, w: 4, flat: true });
+  fx.push({ k: 'ring', x, y, r0: 2, r1: rad * .7, t: 0, life: .3, c: [255, 255, 255], w: 2, flat: true });
+  burst(x, y, rgbHex(c), 26, 170, .6); for (let i = 0; i < 10; i++) parts.push({ x: x + rnd(-8, 8), y: y + rnd(-4, 4), vx: rnd(-30, 30), vy: rnd(-40, -10), life: 1.6, c: 'rgba(90,80,100,', g: 0, smoke: true, r: 4 });
+  shakeIt(.22, 4); sfx.boom(); hitBreakables((px, py) => Math.hypot(px - x, py - y) < rad);
+  for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - x, m.y - 8 - y); if (d < rad) hitMob(m, mult * (1 - d / rad * .4), { a: Math.atan2(m.y - y, m.x - x), kb: 220, c, stun: o.stun }); }
+}
+function shoot(kind, a, o) {
+  const h = handWorld(), sp = o.sp || 400;
+  shots.push({ kind, x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
+}
+function handWorld() { const g = LOOK.gender, fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(g, fc, 3); const hx = P.face === 'left' ? 32 - h[0] : h[0]; return { x: P.x - 16 + hx, y: P.y - 44 + h[1] }; }
+function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; }
+function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; }
+function slashFx(a, r, c, big) { fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: r * .78, t: 0, life: big ? .24 : .18, c, big }); }
+
+// ---------------- attacks: what your weapon does
+function attack(aimA) {
+  if (busy() || P.cds.a > 0 || P.roll || P.dash || P.gift) return;
+  started || startGame();
+  const R = P.role ? ROLES[P.role] : null;
+  const a = aimA ?? autoAim(R && !R.melee ? 220 : 70); faceTo(a);
+  if (!R) {   // no weapon yet: a weak punch
+    P.cds.a = .45; swingAnim(a, .16, 'punch'); fx.push({ k: 'flash', x: P.x + Math.cos(a) * 16, y: P.y - 18 + Math.sin(a) * 12, r: 10, t: 0, life: .12, c: [255, 255, 255] });
+    if (!melee(a, 30, .4, { kb: 90, c: [255, 255, 255] })) sfx.swing();
+    tip('unarmed', 'Fists only for now. Lolo Tomas has a real weapon for you.'); return;
+  }
+  P.cds.a = R.cd[0];
+  if (P.role === 'knight') {
+    P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; P.comboT = .8; const fin = P.combo === 2;
+    swingAnim(a, fin ? .26 : .2); slashFx(a, R.melee + (fin ? 10 : 0), R.c, fin); sfx.swing();
+    if (fin) { P.kx += Math.cos(a) * 120; P.ky += Math.sin(a) * 120; shakeIt(.1, 2); }
+    melee(a, R.melee + (fin ? 10 : 0), fin ? 1.7 : 1, { kb: fin ? 280 : 140, arc: fin ? 1.6 : 1.3 });
+  } else if (P.role === 'engineer') {
+    swingAnim(a, .18); slashFx(a, R.melee, R.c, false); sfx.clank(); melee(a, R.melee, .9, { kb: 130 });
+    for (let i = 0; i < 4; i++) parts.push({ x: P.x + Math.cos(a) * 24, y: P.y - 16 + Math.sin(a) * 18, vx: rnd(-80, 80), vy: rnd(-120, -40), life: .35, c: '#FFE6A0', g: 300, glow: true });
+  } else if (P.role === 'warden') {
+    swingAnim(a, .28, 'smash'); sfx.thud(); shakeIt(.1, 2);
+    melee(a, R.melee, 1.1, { kb: 220 });
+    const hx = P.x + Math.cos(a) * 20, hy = P.y - 6 + Math.sin(a) * 14;
+    fx.push({ k: 'ring', x: hx, y: hy, r0: 4, r1: 24, t: 0, life: .3, c: R.c, w: 3, flat: true });
+    shots.push({ kind: 'rock', x: hx, y: hy - 4, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, a, life: .8, dmg: .7, r: 6, trail: [], hit: new Set(), pierce: true, spin: 0, delay: .08 });
+  } else if (P.role === 'archer') { castAnim(a, .18); shoot('arrow', a, { sp: 600, dmg: .9, life: .55, r: 5 }); sfx.arrow(); }
+  else if (P.role === 'mage') { castAnim(a, .22); shoot('bolt', a, { sp: 440, dmg: 1, life: .65, r: 6 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
+  else if (P.role === 'cleric') { castAnim(a, .22); shoot('orb', a, { sp: 280, dmg: .85, life: 1.2, r: 6, homing: true }); sfx.chime(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
+}
+
+// ---------------- skills (Q) and specials (F)
+function skill(slot) {
+  if (busy() || P.gift) return;
+  if (!P.role) { tip('noskill', 'Skills unlock when you get a weapon from Lolo Tomas.', true); return; }
+  if (P.cds[slot] > 0 || P.roll || P.dash) return;
+  const R = ROLES[P.role], a = autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
+  const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
+  shout(R.sk[q ? 1 : 2] + '!');
+  switch (P.role + (q ? 'Q' : 'F')) {
+    case 'knightQ': P.dash = { t: .2, a, sp: 430, hit: new Set() }; P.inv = Math.max(P.inv, .3); swingAnim(a, .2); sfx.dash(); break;
+    case 'knightF':
+      P.taunt = 5; sfx.thud(); shakeIt(.25, 3);
+      fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 140, r1: 10, t: 0, life: .45, c: [255, 120, 80], w: 4, flat: true }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 60, t: 0, life: .3, c: R.c });
+      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 150) { const aa = Math.atan2(P.y - m.y, P.x - m.x); m.kx = Math.cos(aa) * 220; m.ky = Math.sin(aa) * 220; m.angry = true; } }
+      break;
+    case 'archerQ': {
+      const m = nearestMob(null), tgt = m && Math.hypot(m.x - P.x, m.y - P.y) < 240 ? { x: m.x, y: m.y } : { x: P.x + Math.cos(a) * 110, y: P.y + Math.sin(a) * 90 };
+      zones.push({ k: 'rain', x: tgt.x, y: tgt.y, t: 0, life: 1.5, every: 0, c: R.c }); castAnim(-Math.PI / 2, .3); sfx.arrow(); break;
+    }
+    case 'archerF': {
+      const away = a + Math.PI; P.roll = { t: .34, dur: .34, a: away, sp: 300, fired: false, aim: a }; P.inv = Math.max(P.inv, .4); sfx.dash(); break;
+    }
+    case 'mageQ': castAnim(a, .3); shoot('fireball', a, { sp: 300, dmg: 2.2, life: 1, r: 9, explode: 54 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 26, t: 0, life: .2, c: R.c }); break;
+    case 'mageF': castAnim(-Math.PI / 2, .4); zones.push({ k: 'meteors', x: P.x, y: P.y, t: 0, life: 1.9, every: 0, n: 0, c: R.c }); fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .6, c: R.c, w: 18 }); sfx.boom(); break;
+    case 'wardenQ': {
+      const m = nearestMob(null), dist = m ? clamp(Math.hypot(m.x - P.x, m.y - P.y), 50, 200) : 130;
+      swingAnim(a, .3, 'smash'); shots.push({ kind: 'boulder', x: P.x, y: P.y - 4, sx: P.x, sy: P.y - 4, tx: P.x + Math.cos(a) * dist, ty: P.y - 4 + Math.sin(a) * dist, t: 0, dur: .55, a, life: 1, dmg: 2, r: 10, trail: [], hit: new Set(), explode: 52, stun: 1 }); sfx.thud(); break;
+    }
+    case 'wardenF':
+      swingAnim(Math.PI / 2, .3, 'smash'); shakeIt(.4, 5); sfx.boom();
+      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 8, r1: 70 + i * 30, t: -i * .1, life: .5, c: R.c, w: 5 - i, flat: true });
+      fx.push({ k: 'flash', x: P.x, y: P.y - 6, r: 90, t: 0, life: .3, c: R.c });
+      for (let i = 0; i < 24; i++) { const aa = i / 24 * 6.28; parts.push({ x: P.x + Math.cos(aa) * 20, y: P.y + Math.sin(aa) * 10, vx: Math.cos(aa) * 120, vy: Math.sin(aa) * 60 - 40, life: .6, c: '#8A7A68', g: 200 }); }
+      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 120) hitMob(m, 1.3, { stun: 1.8, kb: 240, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
+      break;
+    case 'engineerQ': {
+      const own = gadgets.filter((g) => g.kind === 'turret'); if (own.length >= 2) gadgets.splice(gadgets.indexOf(own[0]), 1);
+      const x = P.x + Math.cos(a) * 20, y = P.y + Math.sin(a) * 14 + 4;
+      gadgets.push({ kind: 'turret', x, y, life: 16, cd: .4, aim: a, build: .4 }); burst(x, y - 8, '#FFE6A0', 16, 120, .4); fx.push({ k: 'ring', x, y, r0: 2, r1: 22, t: 0, life: .3, c: R.c, w: 2, flat: true }); sfx.clank(); break;
+    }
+    case 'engineerF': {
+      const own = gadgets.filter((g) => g.kind === 'mine'); if (own.length >= 3) gadgets.splice(gadgets.indexOf(own[0]), 1);
+      gadgets.push({ kind: 'mine', x: P.x, y: P.y + 2, life: 40, arm: .6, t: 0 }); sfx.clank(); break;
+    }
+    case 'clericQ': {
+      const heal = 25 + 4 * P.lv; P.hp = Math.min(P.max, P.hp + heal); sfx.heal(); castAnim(-Math.PI / 2, .35);
+      floats.push({ x: P.x, y: P.y - 44, text: '+' + heal + ' HP', c: '#8CE05A', life: 1.1, s: 1.5, vy: -40 });
+      fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .8, c: R.c, w: 22 }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 10, r1: 80, t: 0, life: .5, c: R.c, w: 4, flat: true });
+      for (const m of mobs) { if (m.dead) continue; if (Math.hypot(m.x - P.x, m.y - P.y) < 80) hitMob(m, 1.2, { kb: 200, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
+      for (let i = 0; i < 20; i++) parts.push({ x: P.x + rnd(-14, 14), y: P.y + rnd(-4, 2), vx: rnd(-10, 10), vy: rnd(-90, -40), life: .9, c: pick(['#BDE6FF', '#FFFFFF', '#F6E7A6']), g: 0, glow: true });
+      break;
+    }
+    case 'clericF':
+      P.shield = { t: 6, hp: 40 + 5 * P.lv, max: 40 + 5 * P.lv }; P.regen = 6; sfx.heal(); castAnim(-Math.PI / 2, .35);
+      fx.push({ k: 'ring', x: P.x, y: P.y - 18, r0: 40, r1: 18, t: 0, life: .4, c: R.c, w: 3 }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 50, t: 0, life: .3, c: R.c });
+      break;
+  }
+  updateSkillUI();
+}
+function drink() {
+  if (P.pots <= 0 || P.hp >= P.max || busy()) return; P.pots--; P.hp = Math.min(P.max, P.hp + 40); sfx.drink();
+  floats.push({ x: P.x, y: P.y - 48, text: '+40 HP', c: '#8CE05A', life: 1, s: 1.3 }); burst(P.x, P.y - 18, '#E58FB8', 12, 60, .6);
+}
+function hurtPlayer(dmg, from) {
+  if (P.inv > 0 || P.roll || P.dash) return;
+  if (P.taunt > 0) dmg = Math.ceil(dmg / 2);
+  if (P.shield) { const ab = Math.min(P.shield.hp, dmg); P.shield.hp -= ab; dmg -= ab; fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 26, t: 0, life: .15, c: [150, 215, 255] }); if (P.shield.hp <= 0) P.shield = null; if (!dmg) { P.inv = .5; return; } }
+  P.hp -= dmg; P.inv = 0.9; sfx.hurt(); shakeIt(.18, 3);
+  const dx = P.x - from.x, dy = P.y - from.y, d = Math.hypot(dx, dy) || 1; P.kx = dx / d * 160; P.ky = dy / d * 160;
+  floats.push({ x: P.x, y: P.y - 48, text: '-' + dmg, c: '#FF7A66', life: .8, s: 1.3 });
+  if (P.hp <= 0) faint();
+}
+function faint() {
+  const lost = Math.floor(P.gold * .1); P.gold -= lost; P.hp = P.max; P.x = WORLD.spawn.x * T; P.y = WORLD.spawn.y * T; P.inv = 2; P.shield = null;
+  toast('You fainted', `Lolo Tomas dragged you back to town${lost ? ` (dropped ${lost} gold)` : ''}.`);
+}
+let toastT = 0;
+function toast(a, b) { $('toast').innerHTML = ''; const s = document.createElement('div'); s.textContent = a; const m = document.createElement('small'); m.textContent = b; $('toast').append(s, m); $('toast').style.display = 'block'; toastT = 2.8; }
+let tipT = 0; const tipsSeen = store.get('eldmere-tips2', {});
+function tip(id, text, again) { if ((tipsSeen[id] && !again) || tipT > 0) return; tipsSeen[id] = 1; store.set('eldmere-tips2', tipsSeen); $('tip').textContent = text; tipT = 4.5; }
+
+// ---------------- ambient life
+const butterflies = Array.from({ length: 14 }, () => { const [tx, ty] = pick(WORLD.spawns.gloop); return { x: tx * T, y: ty * T, a: Math.random() * 6, c: pick(['#F4E6A0', '#E58FB8', '#9AD7F0', '#F4F0FF']) }; });
+const flies = Array.from({ length: 40 }, () => ({ x: 0, y: 0, a: Math.random() * 6, live: false }));
+function ambient(dt, now, view) {
+  const n = night();
+  if (Math.random() < dt * 9) { const [tx, ty] = pick(WORLD.water); parts.push({ x: tx * T + rnd(2, 22), y: ty * T + rnd(2, 22), vx: 0, vy: 0, life: .7, c: '#E8F4FF', g: 0, spark: true }); }
+  if (n < .6 && Math.random() < dt * 5) { const [tx, ty] = pick(WORLD.forest); if (Math.abs(tx * T - P.x) < view.w && Math.abs(ty * T - P.y) < view.h) parts.push({ x: tx * T, y: ty * T - 20, vx: rnd(8, 20), vy: rnd(10, 20), life: 2.6, c: pick(['#5A9A50', '#C8A040', '#8CC85A']), g: 0, leaf: true, a: Math.random() * 6 }); }
+  for (const ch of WORLD.chimneys) if (Math.random() < dt * 3) parts.push({ x: ch.x + rnd(-2, 2), y: ch.y, vx: rnd(4, 10), vy: rnd(-16, -10), life: 2.4, c: 'rgba(170,164,180,', g: 0, smoke: true, r: 3 });
+  const fire = WORLD.lights.find((l) => l.k === 'fire');
+  if (Math.random() < dt * 8) parts.push({ x: fire.x + rnd(-4, 4), y: fire.y + 4, vx: rnd(-6, 6), vy: rnd(-40, -25), life: .8, c: pick(['#FFD45E', '#F28A2A']), g: 0 });
+  const portal = WORLD.lights.find((l) => l.k === 'portal');
+  if (Math.random() < dt * 6) { const a = Math.random() * 6.28; parts.push({ x: portal.x + Math.cos(a) * 30, y: portal.y + Math.sin(a) * 30, vx: -Math.cos(a) * 30, vy: -Math.sin(a) * 30, life: 1, c: pick(['#9AD7F0', '#C8E8FF', '#B89AF0']), g: 0 }); }
+  if (Math.abs(CIRCLE.x - P.x) < view.w && Math.abs(CIRCLE.y - P.y) < view.h) for (const p of PEDS) if (p.role !== P.role && Math.random() < dt * 4) parts.push({ x: p.x + rnd(-6, 6), y: p.y - 10, vx: 0, vy: rnd(-26, -12), life: 1.2, c: ROLES[p.role].hex, g: 0, glow: true });
+  for (const b of butterflies) { b.a += dt * 3; b.x += Math.cos(b.a * .37) * dt * 14; b.y += Math.sin(b.a * .29) * dt * 10; }
+  for (const f of flies) {
+    if (n > .4 && !f.live) { f.live = true; f.x = P.x + rnd(-view.w / 2, view.w / 2); f.y = P.y + rnd(-view.h / 2, view.h / 2); }
+    if (n <= .4) f.live = false;
+    f.a += dt; f.x += Math.cos(f.a * 1.3) * dt * 9; f.y += Math.sin(f.a * 1.7) * dt * 7;
+  }
+}
+
+// ---------------- update
+let zoneName = '', zoneTimer = 0, last = performance.now(), arrived = false;
+function startGame() { if (started) return; started = true; $('intro').style.display = 'none'; setTimeout(() => questBanner(Q.i === 0 ? 'Your first quest' : 'Current quest'), 400); }
+function zoneAt() { const tx = P.x / T, ty = P.y / T; return WORLD.zones.find((z) => tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1); }
+function collide(nx, ny) {
+  for (const [cx, cy] of [[nx - 6, ny - 6], [nx + 6, ny - 6], [nx - 6, ny], [nx + 6, ny]]) if (solid(cx, cy)) return true;
+  return false;
+}
+function tryMove(dx, dy) { if (!collide(P.x + dx, P.y)) P.x += dx; if (!collide(P.x, P.y + dy)) P.y += dy; }
+function ghost() { P.ghosts.push({ x: P.x, y: P.y, face: P.face, f: P.anim ? 3 : 0, life: .25 }); }
+function updateLolo(dt) {
+  const L = LOLO; L.sayT -= dt; L.moving = false;
+  if (L.state === 'lead' || L.state === 'back') {
+    const dP = Math.hypot(P.x - L.x, P.y - L.y);
+    if (L.state === 'lead' && dP > 130) { L.face = Math.abs(P.x - L.x) > Math.abs(P.y - L.y) ? (P.x < L.x ? 'left' : 'right') : (P.y < L.y ? 'up' : 'down'); if (L.sayT <= 0) loloSay(pick(['Over here, apo!', 'This way!', 'Follow me, apo!'])); return; }
+    const w = L.path[0];
+    if (!w) { L.state = L.state === 'lead' ? 'circle' : 'home'; L.face = 'down'; return; }
+    const dx = w.x - L.x, dy = w.y - L.y, d = Math.hypot(dx, dy), sp = (L.state === 'lead' ? 70 : 90) * dt;
+    if (d <= sp) { L.x = w.x; L.y = w.y; L.path.shift(); } else { L.x += dx / d * sp; L.y += dy / d * sp; L.moving = true; L.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down'); }
+    L.t += dt;
+  }
+  if (L.state === 'circle' && Q.i === 1 && !dialog && Math.hypot(P.x - L.x, P.y - L.y) < 90) {
+    L.face = 'down';
+    openDialog('Lolo Tomas', ['Here we are: the Circle of Callings. Long ago, six heroes left their weapons here for the ones who would come after.',
+      'Walk up to each weapon and press E to feel it. Choose the one that fits your heart, apo. A Knight, an Archer, a Mage... it is up to you.'], () => advance());
+  }
+  if (L.state === 'circle' && Q.i >= 3 && !P.gift && Math.hypot(P.x - L.x, P.y - L.y) > 340) { L.x = L.hx; L.y = L.hy; L.state = 'home'; L.face = 'down'; }
+}
+function updateGift(dt) {
+  const G = P.gift; if (!G) return; G.t += dt; const R = ROLES[G.role];
+  if (G.t - dt <= 0) { fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: 1.6, c: R.c, w: 26 }); P.face = 'down'; }
+  if (G.t > 1.1 && !G.landed) {
+    G.landed = true; shakeIt(.25, 3); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 80, t: 0, life: .4, c: R.c }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 6, r1: 90, t: 0, life: .5, c: R.c, w: 4, flat: true });
+    burst(P.x, P.y - 20, R.hex, 40, 180, .8); sfx.level(); toast('You got the ' + R.wname + '!', `You are now a ${R.name}. Space: ${R.sk[0]} · Q: ${R.sk[1]} · F: ${R.sk[2]}`);
+  }
+  if (G.t > 1.9) {
+    P.gift = null;
+    if (G.first && Q.i === 2) openDialog('Lolo Tomas', [`The Circle has answered! The ${R.wname} chose you as much as you chose it.`, 'Now go and test it. Slimes are bothering the fields south of town. Defeat three of them for me.',
+      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Space or click attacks, Q and F are your skills. You can come back here to switch weapons anytime.'], () => advance());
+    else tip('switch', `Switched to ${R.name}. Q: ${R.sk[1]}, F: ${R.sk[2]}.`, true);
+  }
+}
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    if (s.delay > 0) { s.delay -= dt; continue; }
+    s.life -= dt; s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 8) s.trail.shift();
+    if (s.land) { s.x += s.vx * dt; s.y += s.vy * dt; continue; }   // falling arrows and meteors land in updateZones
+    if (s.kind === 'boulder') {   // arcs through the air and crashes down
+      s.t += dt; const k = Math.min(1, s.t / s.dur); s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k; s.h = Math.sin(k * Math.PI) * 50;
+      if (k >= 1) { explode(s.x, s.y, s.explode, s.dmg, ROLES.warden.c, { stun: s.stun }); shots.splice(i, 1); }
+      continue;
+    }
+    if (s.homing) { const m = nearestMob(null, s); if (m && Math.hypot(m.x - s.x, m.y - 8 - s.y) < 170) { const want = Math.atan2(m.y - 8 - s.y, m.x - s.x), cur = Math.atan2(s.vy, s.vx), na = cur + clamp(angDiff(want, cur), -6 * dt, 6 * dt), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; } }
+    s.x += s.vx * dt; s.y += s.vy * dt; if (s.spin !== undefined) s.spin += dt * 14;
+    if (s.kind === 'fireball' && Math.random() < .8) parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(-3, 3), vx: rnd(-20, 20), vy: rnd(-40, -10), life: .4, c: pick(['#FFD45E', '#FF8A2A', '#E0581E']), g: 0, glow: true });
+    if (s.kind === 'rock' && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: 2 });
+    let dead = s.life <= 0 || (!s.fly && solid(s.x, s.y + 6));
+    if (!dead) for (const p of POTS) if (!p.broken && Math.hypot(p.x - s.x, p.y - 6 - s.y) < s.r + 7) { breakPot(p); if (!s.pierce && !s.explode) dead = true; }
+    for (const m of mobs) {
+      if (dead || m.dead || s.hit.has(m)) continue;
+      if (Math.hypot(m.x - s.x, m.y - 8 * (KIND[m.type].scale || 1) - s.y) < s.r + 9 * (KIND[m.type].scale || 1)) {
+        s.hit.add(m);
+        if (s.explode) { dead = true; break; }
+        hitMob(m, s.dmg, { a: Math.atan2(s.vy, s.vx), kb: s.kind === 'rock' ? 200 : 140, c: s.c });
+        if (!s.pierce) dead = true;
+      }
+    }
+    if (dead) {
+      if (s.explode) explode(s.x, s.y, s.explode, s.dmg, s.c || ROLES.mage.c);
+      else { const c = s.c || (P.role ? ROLES[P.role].c : [255, 255, 255]); fx.push({ k: 'flash', x: s.x, y: s.y, r: 14, t: 0, life: .14, c }); burst(s.x, s.y, rgbHex(c), 6, 70, .3); }
+      shots.splice(i, 1);
+    }
+  }
+}
+function updateZones(dt) {
+  for (let i = zones.length - 1; i >= 0; i--) {
+    const z = zones[i]; z.t += dt; z.every -= dt;
+    if (z.k === 'rain' && z.every <= 0 && z.t < z.life - .3) {   // arrows fall from the sky onto the spot
+      z.every = .045; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 46;
+      shots.push({ kind: 'fall', x: z.x + Math.cos(a) * r + 30, y: z.y + Math.sin(a) * r * .6 - 120, tx: z.x + Math.cos(a) * r, ty: z.y + Math.sin(a) * r * .6, vx: -30 / .25, vy: 120 / .25, life: .25, dmg: .4, r: 0, trail: [], hit: new Set(), fly: true, c: z.c, land: true });
+    }
+    if (z.k === 'meteors' && z.every <= 0 && z.n < 8) {
+      z.every = .2; z.n++; const m = mobs.filter((q) => !q.dead && Math.hypot(q.x - z.x, q.y - z.y) < 160);
+      const tg = m.length && Math.random() < .7 ? pick(m) : { x: z.x + rnd(-120, 120), y: z.y + rnd(-80, 80) };
+      shots.push({ kind: 'meteor', x: tg.x + 70, y: tg.y - 180, tx: tg.x, ty: tg.y, vx: -70 / .45, vy: 180 / .45, life: .45, dmg: 1.5, r: 0, trail: [], hit: new Set(), fly: true, c: z.c, land: true, big: true });
+    }
+    if (z.t >= z.life) zones.splice(i, 1);
+  }
+  // falling arrows and meteors land, then hit what is under them
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; if (!s.land || s.life > 0) continue;
+    if (s.big) explode(s.tx, s.ty, 40, s.dmg, s.c);
+    else { fx.push({ k: 'flash', x: s.tx, y: s.ty, r: 10, t: 0, life: .1, c: s.c }); for (const m of mobs) if (!m.dead && Math.hypot(m.x - s.tx, m.y - s.ty) < 15) hitMob(m, s.dmg, { kb: 60, c: s.c }); }
+    shots.splice(i, 1);
+  }
+}
+function updateGadgets(dt) {
+  for (let i = gadgets.length - 1; i >= 0; i--) {
+    const g = gadgets[i]; g.life -= dt;
+    if (g.kind === 'turret') {
+      g.build = Math.max(0, g.build - dt); g.cd -= dt; const m = nearestMob(null, g);
+      if (m && Math.hypot(m.x - g.x, m.y - g.y) < 170) { g.aim = Math.atan2(m.y - 8 - (g.y - 12), m.x - g.x); if (g.cd <= 0 && !g.build) { g.cd = .5; shots.push({ kind: 'tbolt', x: g.x + Math.cos(g.aim) * 8, y: g.y - 12 + Math.sin(g.aim) * 8, vx: Math.cos(g.aim) * 420, vy: Math.sin(g.aim) * 420, a: g.aim, life: .5, dmg: .45, r: 4, trail: [], hit: new Set(), c: [255, 205, 100], fly: true }); sfx.clank(); g.recoil = .1; } }
+      g.recoil = Math.max(0, (g.recoil || 0) - dt);
+    }
+    if (g.kind === 'mine') {
+      g.t += dt; g.arm -= dt;
+      if (g.arm <= 0 && mobs.some((m) => !m.dead && Math.hypot(m.x - g.x, m.y - g.y) < 20)) { explode(g.x, g.y - 4, 50, 2, [255, 170, 70]); g.life = 0; }
+    }
+    if (g.life <= 0) { if (g.kind === 'turret') burst(g.x, g.y - 8, '#C8C0B0', 10, 80, .4, false); gadgets.splice(i, 1); }
+  }
+}
+function update(dt) {
+  clock += dt * (fast ? 60 : 4);
+  let vx = 0, vy = 0;
+  if (!busy() && !P.gift) {
+    if (keys['a'] || keys['arrowleft']) vx -= 1;
+    if (keys['d'] || keys['arrowright']) vx += 1;
+    if (keys['w'] || keys['arrowup']) vy -= 1;
+    if (keys['s'] || keys['arrowdown']) vy += 1;
+    if (joy && Math.hypot(joy.dx, joy.dy) > 12) { const m = Math.hypot(joy.dx, joy.dy); vx = joy.dx / m; vy = joy.dy / m; }
+  }
+  const len = Math.hypot(vx, vy), run = keys['shift'] || (joy && Math.hypot(joy.dx, joy.dy) > 90);
+  P.moving = len > 0 && !P.dash && !P.roll;
+  if (P.dash) {   // Shield Bash: a fast dash that stuns
+    P.dash.t -= dt; tryMove(Math.cos(P.dash.a) * P.dash.sp * dt, Math.sin(P.dash.a) * P.dash.sp * dt); if (Math.random() < .7) ghost();
+    for (const m of mobs) if (!m.dead && !P.dash.hit.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 24) { P.dash.hit.add(m); hitMob(m, 1.4, { stun: 1.4, kb: 300, a: P.dash.a }); sfx.stun(); }
+    if (P.dash.t <= 0) { P.dash = null; fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 4, r1: 30, t: 0, life: .25, c: ROLES.knight.c, w: 3, flat: true }); }
+  } else if (P.roll) {   // Dodge Roll, then three arrows
+    const R = P.roll; R.t -= dt; const k = R.t / R.dur; tryMove(Math.cos(R.a) * R.sp * k * dt * 1.6, Math.sin(R.a) * R.sp * k * dt * 1.6); if (Math.random() < .5) ghost();
+    if (Math.random() < .6) parts.push({ x: P.x + rnd(-4, 4), y: P.y - 1, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .4, c: 'rgba(200,180,140,', g: 0, smoke: true, r: 2 });
+    if (R.t <= 0) { P.roll = null; const a = autoAim(260); faceTo(a); castAnim(a, .2); for (const d of [-.18, 0, .18]) shoot('arrow', a + d, { sp: 620, dmg: .8, life: .55, r: 5 }); sfx.arrow(); }
+  } else if (P.moving) {
+    if (!started) startGame();
+    const sp = (run ? 150 : 92) * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
+    tryMove(vx, vy);
+    if (!P.anim) P.face = Math.abs(vy) > Math.abs(vx) * 0.9 ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
+    const before = Math.floor(P.t / 0.28); P.t += dt * (run ? 1.6 : 1);
+    if (run && Math.floor(P.t / 0.28) !== before) parts.push({ x: P.x + rnd(-4, 4), y: P.y - 1, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .4, c: 'rgba(200,180,140,', g: 0, smoke: true, r: 2 });
+  } else P.t = 0;
+  if (P.kx || P.ky) { tryMove(P.kx * dt, P.ky * dt); P.kx *= 0.82; P.ky *= 0.82; if (Math.abs(P.kx) + Math.abs(P.ky) < 2) P.kx = P.ky = 0; }
+  for (const k of ['a', 'q', 'f']) P.cds[k] = Math.max(0, P.cds[k] - dt);
+  P.comboT = Math.max(0, P.comboT - dt); P.inv = Math.max(0, P.inv - dt); P.taunt = Math.max(0, P.taunt - dt);
+  if (P.anim) { P.anim.t -= dt; if (P.anim.t <= 0) P.anim = null; }
+  if (P.shield) { P.shield.t -= dt; if (P.shield.t <= 0) P.shield = null; }
+  if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 4); if (Math.random() < dt * 8) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -24, life: .6, c: '#BDE6FF', g: 0, glow: true }); }
+  if (P.hp < P.max && P.inv <= 0) P.hp = Math.min(P.max, P.hp + dt * 1.5);
+  for (let i = P.ghosts.length - 1; i >= 0; i--) { P.ghosts[i].life -= dt; if (P.ghosts[i].life <= 0) P.ghosts.splice(i, 1); }
+  if (P.role && !P.gift && Math.random() < dt * 5) {   // the weapon gives off a few sparks of its color
+    const fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(LOOK.gender, fc, 0), hx = P.face === 'left' ? 32 - h[0] : h[0];
+    parts.push({ x: P.x - 16 + hx + rnd(-5, 5), y: P.y - 44 + h[1] - rnd(4, 14), vx: rnd(-6, 6), vy: rnd(-22, -10), life: .7, c: ROLES[P.role].hex, g: 0, glow: true });
+  }
+  updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
+  // monsters
+  const w = want();
+  for (const type of Object.keys(w)) { const alive = mobs.filter((m) => m.type === type && !m.dead).length; if (alive < w[type] && Math.random() < dt * 1.5) spawnMob(type); }
+  for (let i = mobs.length - 1; i >= 0; i--) {
+    const m = mobs[i], k = KIND[m.type]; m.t += dt; m.hurt = Math.max(0, m.hurt - dt);
+    if (m.dead) { m.dead -= dt; if (m.dead <= 0) mobs.splice(i, 1); continue; }
+    if (m.type === 'bat' && night() < .2) { m.dead = .01; continue; }
+    if (m.stun > 0) { m.stun -= dt; moveBody(m, m.kx * dt, m.ky * dt, k.fly); m.kx *= .85; m.ky *= .85; m.moving = false; continue; }
+    const dx = P.x - m.x, dy = P.y - m.y, d = Math.hypot(dx, dy);
+    let sp = k.speed, dir = m.dir;
+    if ((d < 120 || (P.taunt > 0 && d < 200)) && !inTown(P.x, P.y)) { dir = Math.atan2(dy, dx) + (k.fly ? Math.sin(m.t * 5) * .8 : 0); sp = k.chase; m.angry = true; }
+    else { m.angry = false; m.think -= dt; if (m.think <= 0) { m.think = rnd(1, 3); m.dir = Math.random() * 6.28; m.rest = Math.random() < .4; } if (m.rest) sp = 0; }
+    if (inTown(m.x + Math.cos(dir) * 10, m.y + Math.sin(dir) * 10)) { m.dir += Math.PI; dir = m.dir; }
+    moveBody(m, Math.cos(dir) * sp * dt + m.kx * dt, Math.sin(dir) * sp * dt + m.ky * dt, k.fly);
+    m.kx *= .85; m.ky *= .85; m.moving = sp > 0;
+    if (d < 14 * (k.scale || 1)) hurtPlayer(k.dmg, m);
+  }
+  // loot
+  for (let i = loot.length - 1; i >= 0; i--) {
+    const l = loot[i]; l.t += dt;
+    if (l.t < .45) { l.x += l.vx * dt; l.y += l.vy * dt; l.vy += 260 * dt; }
+    const d = Math.hypot(P.x - l.x, P.y - 6 - l.y);
+    if (l.t > .45 && d < 46) { l.x += (P.x - l.x) * dt * 8; l.y += (P.y - 6 - l.y) * dt * 8; }
+    if (l.t > .45 && d < 10) {
+      if (l.kind === 'coin') { P.gold += l.amt; if (Q.i === 4) { Q.n += l.amt; store.set('eldmere-quest2', Q); if (Q.n >= 30) advance(); } floats.push({ x: P.x, y: P.y - 48, text: '+' + l.amt + ' gold', c: '#F2C14E', life: .9, s: 1 }); sfx.coin(); store.set('eldmere-gold', P.gold); }
+      if (l.kind === 'heart') { P.hp = Math.min(P.max, P.hp + 20); floats.push({ x: P.x, y: P.y - 48, text: '+20 HP', c: '#FF7A66', life: .9, s: 1 }); sfx.drink(); }
+      if (l.kind === 'potion') { P.pots++; floats.push({ x: P.x, y: P.y - 48, text: '+1 potion', c: '#E58FB8', life: .9, s: 1 }); sfx.coin(); }
+      loot.splice(i, 1);
+    } else if (l.t > 30) loot.splice(i, 1);
+  }
+  if (parts.length > 600) parts.splice(0, parts.length - 600);
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 0) * dt; if (p.leaf) p.a += dt * 3; if (p.life <= 0) parts.splice(i, 1); }
+  for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.life -= dt; f.y += (f.vy || -22) * dt; if (f.vy) f.vy *= .9; f.pop = (f.pop || 0) + dt; if (f.life <= 0) floats.splice(i, 1); }
+  for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1); }
+  target = busy() ? null : nearest();
+  if (started) tip('move', touch ? 'Follow the gold arrow to your quest. Tap E near people to talk.' : 'Follow the gold arrow to your quest. Press E near people to talk.');
+  { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Press Space, or click to aim.'); }
+  if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Press Q and F for your skills. The bar at the bottom shows the cooldowns.');
+  if (P.hp < P.max * .4 && P.pots > 0) tip('potion', touch ? 'Low HP: tap Pot to drink a potion.' : 'Low HP: press R to drink a potion.');
+  if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');
+  tipT -= dt; $('tip').style.display = tipT > 0 && !busy() && toastT <= 0 && qbT <= 0 ? 'block' : 'none';
+  $('lv').textContent = P.lv; $('xpbar').style.width = Math.min(100, P.xp / xpNext(P.lv) * 100) + '%';
+  const z = zoneAt();
+  if (z && z.name !== zoneName) { zoneName = z.name; zoneTimer = 2.6; $('zone').innerHTML = ''; const a = document.createTextNode(z.name), s = document.createElement('small'); s.textContent = z.name === 'Hearthhold' ? 'Safe town' : z.name === 'Starfall Hill' ? 'Circle of Callings' : 'Eldmere'; $('zone').append(a, s); }
+  zoneTimer -= dt; $('zone').classList.toggle('on', zoneTimer > 0 && !(touch && (tipT > 0 || toastT > 0)));
+  toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none';
+  $('hpn').textContent = Math.ceil(P.hp); $('hpm').textContent = P.max; $('vig').style.opacity = P.hp < P.max * .35 ? .6 + Math.sin(performance.now() / 180) * .3 : 0;
+  { const nn = night() > .5; if ($('sunico').dataset.n !== String(nn)) { $('sunico').dataset.n = nn; $('sunico').className = 'ico ' + (nn ? 'moon' : 'sun'); } }
+  { const pg = QUESTS[Q.i].prog; $('qbarw').style.display = pg ? 'block' : 'none'; if (pg) $('qbar').style.width = (pg() * 100) + '%'; }
+   $('hpbar').style.width = (P.hp / P.max * 100) + '%'; $('shbar').style.width = P.shield ? (P.shield.hp / P.max * 100) + '%' : '0%';
+  $('gold').textContent = P.gold; $('pots').textContent = P.pots; $('clock').textContent = clockText() + (fast ? ' · fast' : '');
+  updateSkillUI();
+}
+
+// ---------------- little pixel icons, drawn once
+function pix(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; fn(x); return c; }
+const R_ = (x, c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
+const DISC = (x, c, cx, cy, r) => { x.fillStyle = c; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * .6) x.fillRect(cx + i, cy + j, 1, 1); };
+const LINE = (x, c, x0, y0, x1, y1) => { x.fillStyle = c; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) x.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); };
+const O = '#14101C';
+const ICONS = {
+  coin: pix(16, 16, (x) => { DISC(x, O, 8, 8, 7); DISC(x, '#F2C14E', 8, 8, 6); DISC(x, '#FFE68A', 7, 7, 3); R_(x, '#B8862E', 7, 5, 2, 7); R_(x, '#FFF6D0', 5, 4, 2, 2); }),
+  potion: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 5); DISC(x, O, 8, 10, 6); R_(x, '#C9C2D8', 6, 1, 4, 4); R_(x, '#8A5A34', 6, 0, 4, 2); DISC(x, '#E58FB8', 8, 10, 5); DISC(x, '#F8C0D8', 6, 9, 2); R_(x, '#FFFFFF', 5, 8, 1, 2); }),
+  sun: pix(16, 16, (x) => { for (const [a, b] of [[7, 0], [7, 13], [0, 7], [13, 7], [2, 2], [12, 2], [2, 12], [12, 12]]) R_(x, '#F2C14E', a, b, 2 + (a % 7 === 0 && b % 7 === 0 ? 0 : 0), 2); DISC(x, O, 8, 8, 5); DISC(x, '#FFD45E', 8, 8, 4); DISC(x, '#FFF2A8', 7, 7, 2); }),
+  moon: pix(16, 16, (x) => { DISC(x, O, 8, 8, 7); DISC(x, '#E8E4F0', 8, 8, 6); DISC(x, O, 11, 6, 5); DISC(x, 'rgba(0,0,0,0)', 11, 6, 4); x.clearRect(8, 2, 8, 8); DISC(x, O, 11, 5, 5); x.globalCompositeOperation = 'destination-out'; DISC(x, '#000', 11, 5, 4); x.globalCompositeOperation = 'source-over'; }),
+  scroll: pix(16, 16, (x) => { R_(x, O, 2, 2, 12, 12); R_(x, '#F4E6C0', 3, 3, 10, 10); R_(x, '#C8A86A', 3, 3, 10, 2); R_(x, '#C8A86A', 3, 11, 10, 2); for (const y of [6, 8]) R_(x, '#8A6A3A', 5, y, 6, 1); }),
+  chest: pix(16, 16, (x) => { R_(x, O, 1, 4, 14, 11); R_(x, '#8A5A34', 2, 5, 12, 9); R_(x, '#B87A44', 2, 5, 12, 3); R_(x, '#F2C14E', 2, 8, 12, 1); R_(x, '#F2C14E', 7, 7, 2, 4); R_(x, '#FFF2A8', 7, 8, 1, 1); }),
+};
+{ const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
+function skillIcon(role, slot) {
+  const R = ROLES[role]; if (slot === 'a') return weaponIcon(R.weapon, 16);
+  const key = role + slot, C = R.hex;
+  return pix(16, 16, (x) => {
+    switch (key) {
+      case 'knightq': R_(x, O, 3, 1, 10, 10); R_(x, O, 4, 11, 8, 2); R_(x, O, 6, 13, 4, 2); R_(x, '#F2C14E', 4, 2, 8, 8); R_(x, '#F2C14E', 5, 10, 6, 2); R_(x, '#F2C14E', 7, 12, 2, 2); R_(x, '#B8402E', 7, 3, 2, 8); R_(x, '#B8402E', 5, 5, 6, 2); R_(x, '#FFF2A8', 4, 2, 2, 2); break;
+      case 'knightf': DISC(x, '#7A2A2A', 8, 8, 7); DISC(x, '#FF7A50', 8, 8, 4); DISC(x, '#FFE0A0', 8, 8, 2); for (const [a, b] of [[7, 0], [7, 14], [0, 7], [14, 7]]) R_(x, '#FF7A50', a, b, 2, 2); break;
+      case 'archerq': for (let i = 0; i < 3; i++) { LINE(x, '#E8D8B0', 2 + i * 4, 1, 5 + i * 4, 9); R_(x, C, 5 + i * 4, 9, 2, 3); R_(x, '#FFFFFF', 5 + i * 4, 11, 1, 2); } R_(x, '#3E6A2E', 0, 14, 16, 2); break;
+      case 'archerf': for (let a = 0; a < 5.2; a += .25) R_(x, C, Math.round(8 + Math.cos(a) * 5), Math.round(8 + Math.sin(a) * 5), 2, 2); R_(x, '#FFFFFF', 11, 2, 3, 2); R_(x, '#FFFFFF', 12, 4, 2, 2); break;
+      case 'mageq': for (let i = 0; i < 5; i++) DISC(x, ['#8A2A10', '#E0581E', '#FF8A2A', '#FFB84A', '#FFE6A0'][i], 6 - i, 10 - i, 1); DISC(x, '#8A2A10', 10, 6, 5); DISC(x, '#FF8A2A', 10, 6, 4); DISC(x, '#FFE6A0', 9, 5, 2); break;
+      case 'magef': for (const [cx, cy, r] of [[5, 5, 3], [11, 10, 4]]) { LINE(x, '#FF8A2A', cx + 2, cy - 2, cx + 6, cy - 6); DISC(x, '#5A3A2A', cx, cy, r); DISC(x, '#E0581E', cx - 1, cy - 1, r - 2); } break;
+      case 'wardenq': DISC(x, O, 9, 8, 6); DISC(x, '#8A8498', 9, 8, 5); DISC(x, '#B8B2C8', 8, 6, 2); R_(x, '#5EC88A', 9, 9, 2, 2); for (const y of [5, 8, 11]) R_(x, '#C8C0B0', 0, y, 3, 1); break;
+      case 'wardenf': R_(x, '#5A4A3A', 0, 12, 16, 4); LINE(x, O, 3, 12, 6, 15); LINE(x, O, 6, 12, 9, 14); LINE(x, O, 11, 12, 13, 15); for (const r of [3, 5, 7]) for (let a = 3.3; a < 6.1; a += .3) R_(x, C, Math.round(8 + Math.cos(a) * r), Math.round(11 + Math.sin(a) * r * .8), 1, 1); break;
+      case 'engineerq': R_(x, O, 2, 11, 12, 5); R_(x, '#5A5868', 3, 12, 10, 3); R_(x, O, 4, 4, 8, 8); R_(x, '#C8A04A', 5, 5, 6, 6); R_(x, '#E8C878', 5, 5, 2, 6); R_(x, O, 10, 6, 6, 3); R_(x, '#8A8498', 11, 7, 5, 1); R_(x, '#8CE05A', 7, 7, 2, 2); break;
+      case 'engineerf': DISC(x, O, 8, 10, 6); DISC(x, '#5A5868', 8, 10, 5); DISC(x, '#8A8498', 7, 9, 2); R_(x, '#FF5A3A', 7, 6, 2, 2); R_(x, '#FFD45E', 7, 2, 2, 3); R_(x, '#FFD45E', 4, 3, 1, 2); R_(x, '#FFD45E', 11, 3, 1, 2); break;
+      case 'clericq': DISC(x, '#2E6A3E', 8, 8, 7); DISC(x, '#F4F0FF', 8, 8, 6); R_(x, '#3EC86A', 6, 3, 4, 10); R_(x, '#3EC86A', 3, 6, 10, 4); break;
+      case 'clericf': DISC(x, '#F6E7A6', 7, 8, 6); x.globalCompositeOperation = 'destination-out'; DISC(x, '#000', 10, 6, 5); x.globalCompositeOperation = 'source-over'; R_(x, '#BDE6FF', 12, 10, 2, 2); R_(x, '#FFFFFF', 13, 3, 1, 3); R_(x, '#FFFFFF', 12, 4, 3, 1); break;
+    }
+  });
+}
+function paintIcon(canvas, src) { const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, canvas.width, canvas.height); if (src) x.drawImage(src, 0, 0, canvas.width, canvas.height); }
+function refreshPortrait() {
+  if (!heroFrames) return; const c = $('face'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 24, 24);
+  x.drawImage(heroFrames.down[0], 5, 2, 24, 24, 0, 0, 24, 24);
+}
+function faceOf(set) { return pix(24, 24, (x) => x.drawImage(set.down[0], 5, 2, 24, 24, 0, 0, 24, 24)); }
+function npcFace(name) { const i = WORLD.npcs.findIndex((n) => n.name === name); return i >= 0 && IM.npcFrames ? faceOf(IM.npcFrames[i]) : null; }
+
+// ---------------- things to find on the map: chests, pots and crates, herbs and crystals
+const chestState = store.get('eldmere-chests', { open: {}, seen: {} });
+const CHESTS = WORLD.chests.map((c, i) => ({ i, x: c.x * T + 12, y: c.y * T + 20, zone: c.zone, t: 0 }));
+const POTS = WORLD.pots.map((p) => ({ x: p.x * T + 12, y: p.y * T + 20, k: p.k, broken: 0 }));
+const HERBS = WORLD.herbs.map((h) => ({ x: h.x * T + 12, y: h.y * T + 18, k: h.k, gone: 0, t: Math.random() * 6 }));
+function dropLoot(x, y, coins, amt, extra) {
+  for (let i = 0; i < coins; i++) loot.push({ kind: 'coin', amt: Math.round(rnd(amt[0], amt[1])), x, y, vx: rnd(-70, 70), vy: rnd(-120, -60), t: 0 });
+  for (const k of extra || []) loot.push({ kind: k, x, y, vx: rnd(-50, 50), vy: rnd(-110, -60), t: 0 });
+}
+function openChest(c) {
+  chestState.open[c.i] = 1; store.set('eldmere-chests', chestState); c.t = 0;
+  dropLoot(c.x, c.y - 6, 4 + Math.floor(Math.random() * 3), [6, 16], ['potion', Math.random() < .5 ? 'heart' : 'potion']);
+  fx.push({ k: 'beam', x: c.x, y: c.y, t: 0, life: 1, c: [255, 214, 120], w: 14 }); fx.push({ k: 'flash', x: c.x, y: c.y - 8, r: 40, t: 0, life: .35, c: [255, 214, 120] });
+  burst(c.x, c.y - 8, '#FFE68A', 30, 150, .7); sfx.gift(); gainXp(10);
+  const n = Object.keys(chestState.open).length; toast('Treasure!', `Chest ${n} of ${CHESTS.length} found in ${c.zone}.`);
+}
+function breakPot(p) {
+  p.broken = 90; sfx.clank(); noise(.12, .05, 1800);
+  burst(p.x, p.y - 6, p.k === 'crate' ? '#B87A44' : '#C86A4A', 14, 110, .5, false);
+  if (Math.random() < .45) dropLoot(p.x, p.y - 4, 1, [1, 5]);
+  if (Math.random() < .07) dropLoot(p.x, p.y - 4, 0, [0, 0], ['heart']);
+}
+function hitBreakables(test) { for (const p of POTS) if (!p.broken && test(p.x, p.y - 6)) breakPot(p); }
+
+// ---------------- King Gloop: a rare elite that wanders the fields
+KIND.king = { ...KIND.gloop, xp: 60, hp: 260, speed: 30, chase: 58, dmg: 14, gold: [8, 18], scale: 1.8, blood: '#E58FE8' };
+let kingT = 50;
+function spawnKing() {
+  for (let tries = 0; tries < 30; tries++) {
+    const [tx, ty] = pick(WORLD.spawns.gloop); const x = tx * T + 12, y = ty * T + 18, d = Math.hypot(x - P.x, y - P.y);
+    if (d < 280 || d > 700 || inTown(x, y)) continue;
+    mobs.push({ type: 'king', x, y, hp: KIND.king.hp, t: 0, dir: 0, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 });
+    toast('A King Gloop appeared!', 'A giant slime with a crown is in the fields. It drops a lot of loot.'); sfx.boom(); return;
+  }
+}
+
+// ---------------- sky: cloud shadows and birds (daytime)
+const CLOUD = pix(160, 80, (x) => { x.filter = 'blur(10px)'; x.fillStyle = '#000'; for (const [a, b, r] of [[50, 44, 26], [80, 36, 32], [112, 46, 24], [70, 52, 22]]) { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); } });
+const clouds = Array.from({ length: 7 }, () => ({ x: Math.random() * WPX, y: Math.random() * WPY, s: rnd(1.2, 2.2), v: rnd(8, 14) }));
+let flock = null, flockT = 8;
+function updateSky(dt) {
+  for (const c of clouds) { c.x += c.v * dt; if (c.x > WPX + 200) { c.x = -360; c.y = Math.random() * WPY; } }
+  flockT -= dt;
+  if (!flock && flockT <= 0 && night() < .5) {
+    const dir = Math.random() < .5 ? 1 : -1, y = P.y - rnd(60, 160);
+    flock = { x: P.x - dir * 340, y, vx: dir * 70, vy: rnd(-8, 8), t: 0, n: 3 + Math.floor(Math.random() * 4) };
+  }
+  if (flock) { flock.t += dt; flock.x += flock.vx * dt; flock.y += flock.vy * dt; if (flock.t > 11) { flock = null; flockT = rnd(14, 28); } }
+}
+function drawSky(now) {
+  const day = 1 - night(); if (day < .05) return;
+  ctx.globalAlpha = .13 * day; for (const c of clouds) ctx.drawImage(CLOUD, c.x, c.y, 160 * c.s, 80 * c.s); ctx.globalAlpha = 1;
+  if (flock) for (let i = 0; i < flock.n; i++) {
+    const ox = -Math.abs(i - flock.n / 2) * 9 * Math.sign(flock.vx), oy = (i - flock.n / 2) * 7, x = Math.round(flock.x + ox), y = Math.round(flock.y + oy), up = Math.floor(now / 140 + i) % 2;
+    ctx.fillStyle = 'rgba(10,6,16,.18)'; ctx.fillRect(x - 2, y + 60, 4, 1);
+    ctx.fillStyle = '#2A2438'; ctx.fillRect(x, y, 1, 1); ctx.fillRect(x - 2, y - up, 2, 1); ctx.fillRect(x + 1, y - up, 2, 1); ctx.fillRect(x - 3, y - up * 2 + 1, 1, 1); ctx.fillRect(x + 3, y - up * 2 + 1, 1, 1);
+  }
+}
+
+// ---------------- world objects: update and draw
+function updateWorld(dt) {
+  for (const c of CHESTS) { c.t += dt; if (!chestState.seen[c.i] && Math.hypot(c.x - P.x, c.y - P.y) < 180) { chestState.seen[c.i] = 1; store.set('eldmere-chests', chestState); tip('chest', 'A treasure chest! Walk up and press E to open it.'); } }
+  for (const p of POTS) if (p.broken > 0) p.broken = Math.max(0, p.broken - dt);
+  for (const h of HERBS) {
+    h.t += dt; if (h.gone > 0) { h.gone = Math.max(0, h.gone - dt); continue; }
+    if (Math.hypot(h.x - P.x, h.y - P.y) < 13) {
+      h.gone = 120;
+      if (h.k === 'herb') { P.hp = Math.min(P.max, P.hp + 15); floats.push({ x: P.x, y: P.y - 48, text: '+15 HP', c: '#8CE05A', life: 1, s: 1.1 }); burst(h.x, h.y - 4, '#8CE05A', 14, 70, .6); sfx.drink(); }
+      else { gainXp(8); burst(h.x, h.y - 6, '#9AD7F0', 16, 90, .6); sfx.chime(); }
+      tip('herbs', 'Glowing herbs heal you, and blue crystals give XP. They grow back after a while.');
+    }
+    else if (Math.random() < dt * 1.5) parts.push({ x: h.x + rnd(-4, 4), y: h.y - rnd(4, 10), vx: 0, vy: -14, life: .8, c: h.k === 'herb' ? '#B8F08A' : '#BDE6FF', g: 0, glow: true });
+  }
+  if (!inTown(P.x, P.y) && !mobs.some((m) => m.type === 'king' && !m.dead)) { kingT -= dt; if (kingT <= 0) { kingT = 150; spawnKing(); } }
+  updateSky(dt);
+}
+function drawChest(c, now) {
+  const x = Math.round(c.x), y = Math.round(c.y), open = chestState.open[c.i];
+  ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3.5, 0, 0, 7); ctx.fill();
+  R_(ctx, O, x - 9, y - 11, 18, 11); R_(ctx, '#7A4A28', x - 8, y - 10, 16, 9); R_(ctx, '#9A6034', x - 8, y - 10, 16, 2); R_(ctx, '#5A3420', x - 8, y - 2, 16, 1);
+  R_(ctx, '#C8902E', x - 8, y - 7, 16, 1); R_(ctx, '#C8902E', x - 6, y - 10, 1, 9); R_(ctx, '#C8902E', x + 5, y - 10, 1, 9);
+  if (open) { R_(ctx, O, x - 9, y - 17, 18, 6); R_(ctx, '#5A3420', x - 8, y - 16, 16, 4); R_(ctx, '#2A1A14', x - 7, y - 11, 14, 2); return; }
+  const bob = Math.floor(now / 500) % 2;
+  R_(ctx, O, x - 9, y - 16 + bob * 0, 18, 6); R_(ctx, '#9A6034', x - 8, y - 15, 16, 4); R_(ctx, '#B87A44', x - 8, y - 15, 16, 1); R_(ctx, '#C8902E', x - 8, y - 12, 16, 1);
+  R_(ctx, O, x - 2, y - 12, 4, 5); R_(ctx, '#F2C14E', x - 1, y - 11, 2, 3); R_(ctx, '#FFF2A8', x - 1, y - 11, 1, 1);
+}
+function drawPot(p) {
+  const x = Math.round(p.x), y = Math.round(p.y);
+  if (p.broken) { R_(ctx, p.k === 'crate' ? '#7A4A28' : '#8A4A34', x - 5, y - 2, 3, 2); R_(ctx, p.k === 'crate' ? '#9A6034' : '#A85A40', x + 1, y - 3, 4, 2); return; }
+  ctx.fillStyle = 'rgba(10,6,16,.3)'; ctx.beginPath(); ctx.ellipse(x, y, 7, 2.5, 0, 0, 7); ctx.fill();
+  if (p.k === 'crate') { R_(ctx, O, x - 7, y - 13, 14, 13); R_(ctx, '#9A6034', x - 6, y - 12, 12, 11); R_(ctx, '#B87A44', x - 6, y - 12, 12, 2); R_(ctx, '#6A4024', x - 6, y - 7, 12, 1); LINE(ctx, '#6A4024', x - 5, y - 11, x + 4, y - 2); return; }
+  DISC(ctx, O, x, y - 6, 6); R_(ctx, O, x - 4, y - 14, 8, 4); DISC(ctx, '#B85A3A', x, y - 6, 5); R_(ctx, '#B85A3A', x - 3, y - 13, 6, 3); R_(ctx, '#D8805A', x - 3, y - 13, 6, 1); DISC(ctx, '#D8805A', x - 2, y - 8, 1); R_(ctx, '#8A3A2A', x - 5, y - 5, 10, 1);
+}
+function drawHerb(h, now) {
+  if (h.gone) return; const x = Math.round(h.x), y = Math.round(h.y), b = Math.round(Math.sin(h.t * 2) * 1);
+  if (h.k === 'herb') { R_(ctx, '#2E6A2E', x - 1, y - 6, 2, 6); R_(ctx, '#5AA04A', x - 4, y - 7 + b, 3, 2); R_(ctx, '#5AA04A', x + 1, y - 9 + b, 3, 2); R_(ctx, '#B8F08A', x - 1, y - 11 + b, 2, 3); R_(ctx, '#FFFFFF', x - 1, y - 11 + b, 1, 1); }
+  else { R_(ctx, O, x - 3, y - 12 + b, 6, 11); R_(ctx, '#7AC8F0', x - 2, y - 11 + b, 4, 9); R_(ctx, '#BDE6FF', x - 2, y - 11 + b, 2, 5); R_(ctx, '#FFFFFF', x - 1, y - 10 + b, 1, 2); R_(ctx, '#3E8AC0', x + 1, y - 6 + b, 1, 4); }
+}
+function drawWorldGlows(now) {
+  additive(() => {
+    for (const h of HERBS) if (!h.gone && Math.abs(h.x - P.x) < 500 && Math.abs(h.y - P.y) < 350) drawGlow(h.k === 'herb' ? [160, 240, 120] : [130, 200, 255], h.x, h.y - 7, 14 + Math.sin(h.t * 3) * 2, .45, false);
+    for (const c of CHESTS) if (!chestState.open[c.i] && Math.abs(c.x - P.x) < 500 && Math.abs(c.y - P.y) < 350) drawGlow([255, 214, 120], c.x, c.y - 10, 20 + Math.sin(c.t * 3) * 3, .35, false);
+  });
+}
+
+// ---------------- the big world map (M)
+let bigOpen = false;
+function openBigMap() { bigOpen = true; $('bigmap').style.display = 'flex'; }
+function closeBigMap() { bigOpen = false; $('bigmap').style.display = 'none'; }
+$('bmclose').addEventListener('click', closeBigMap);
+function drawBigMap(now) {
+  const c = $('bmc'), x = c.getContext('2d'), sx = c.width / WPX, sy = c.height / WPY;
+  x.imageSmoothingEnabled = false; x.drawImage(IM.mini, 0, 0, c.width, c.height);
+  x.font = '18px "Jersey 15", monospace'; x.textAlign = 'center';
+  for (const z of WORLD.zones) {
+    if (z.name === 'Eldmere Fields') continue; const zx = ((z.x0 + z.x1) / 2 + 1) * T * sx, zy = ((z.y0 + z.y1) / 2 + 1) * T * sy;
+    x.fillStyle = 'rgba(20,16,28,.9)'; x.fillText(z.name, zx + 1, zy + 1); x.fillText(z.name, zx - 1, zy + 1); x.fillStyle = '#F4F0FF'; x.fillText(z.name, zx, zy);
+  }
+  for (const en of WORLD.entrances) { x.fillStyle = '#14101C'; x.fillRect(en.x * T * sx - 3, en.y * T * sy - 3, 6, 6); x.fillStyle = '#9AD7F0'; x.fillRect(en.x * T * sx - 2, en.y * T * sy - 2, 4, 4); }
+  let found = 0;
+  for (const ch of CHESTS) {
+    const open = chestState.open[ch.i]; if (open) found++;
+    if (!chestState.seen[ch.i] && !open) continue;
+    x.globalAlpha = open ? .45 : 1; x.drawImage(ICONS.chest, ch.x * sx - 8, ch.y * sy - 10, 16, 16); x.globalAlpha = 1;
+  }
+  for (const m of mobs) if (m.type === 'king' && !m.dead) { x.fillStyle = '#14101C'; x.fillRect(m.x * sx - 5, m.y * sy - 5, 10, 8); x.fillStyle = '#F2C14E'; x.fillRect(m.x * sx - 4, m.y * sy - 4, 8, 6); x.fillStyle = '#E5534B'; x.fillRect(m.x * sx - 1, m.y * sy - 2, 2, 2); }
+  const qt = QUESTS[Q.i].target();
+  if (qt) { x.strokeStyle = '#F2C14E'; x.lineWidth = 3; x.beginPath(); x.arc(qt.x * sx, qt.y * sy, 9 + Math.sin(now / 200) * 2, 0, 7); x.stroke(); }
+  const a = FACE_A[P.face]; x.save(); x.translate(P.x * sx, P.y * sy); x.rotate(a); x.fillStyle = '#14101C'; x.beginPath(); x.moveTo(10, 0); x.lineTo(-7, -7); x.lineTo(-3, 0); x.lineTo(-7, 7); x.closePath(); x.fill();
+  x.fillStyle = '#F2C14E'; x.beginPath(); x.moveTo(8, 0); x.lineTo(-5, -5); x.lineTo(-2, 0); x.lineTo(-5, 5); x.closePath(); x.fill(); x.restore();
+  $('legend').innerHTML = `<span><i class="ico chest"></i> Chests found: <b>${found} / ${CHESTS.length}</b></span><span style="color:#F2C14E">◯ Quest</span><span style="color:#9AD7F0">■ Places to enter</span><span>${mobs.some((m) => m.type === 'king' && !m.dead) ? '<b style="color:#E5534B">♛ King Gloop is out!</b>' : ''}</span>`;
+}
+
+// ---------------- quest guidance: banner, tracker with distance and direction, and a trail on the ground
+ICONS.arrow = pix(16, 16, (x) => { x.fillStyle = O; x.beginPath(); x.moveTo(15, 8); x.lineTo(3, 1); x.lineTo(6, 8); x.lineTo(3, 15); x.closePath(); x.fill(); x.fillStyle = '#F2C14E'; x.beginPath(); x.moveTo(13, 8); x.lineTo(5, 3); x.lineTo(7, 8); x.lineTo(5, 13); x.closePath(); x.fill(); });
+{ const st = document.createElement('style'); st.textContent = `.ico.arrow{background-image:url(${ICONS.arrow.toDataURL()})}`; document.head.append(st); }
+let qbT = 0;
+function questBanner(label) {
+  const q = QUESTS[Q.i]; $('qbl').textContent = label; $('qbt').textContent = q.text(); $('qbh').textContent = q.hint || '';
+  const b = $('qbanner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); qbT = 3.2;
+}
+const trail = { pts: [], t: 0 };
+function trailPath(tx, ty) {   // breadth-first search on the walk grid, from you to the tile next to the target
+  const sx = Math.floor(P.x / T), sy = Math.floor((P.y - 4) / T), gx = Math.floor(tx / T), gy = Math.floor(ty / T);
+  const key = (x, y) => y * MW + x, prev = new Int32Array(MW * MH).fill(-2), q = [key(sx, sy)]; prev[q[0]] = -1; let end = -1;
+  for (let h = 0; h < q.length; h++) {
+    const k = q[h], x = k % MW, y = (k - x) / MW;
+    if (Math.abs(x - gx) <= 1 && Math.abs(y - gy) <= 1) { end = k; break; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (isBlocked(nx, ny)) continue; const nk = key(nx, ny); if (prev[nk] !== -2) continue; prev[nk] = k; q.push(nk); }
+  }
+  const out = []; if (end < 0) return out;
+  for (let k = end; k !== -1; k = prev[k]) out.unshift({ x: (k % MW) * T + 12, y: Math.floor(k / MW) * T + 14 });
+  return out;
+}
+function updateGuide(dt) {
+  qbT -= dt; if (qbT <= 0) $('qbanner').classList.remove('show');
+  document.body.classList.toggle('banner', qbT > 0);
+  const q = QUESTS[Q.i], tg = q.target();
+  $('qstep').textContent = Q.i < QUESTS.length - 1 ? `Step ${Q.i + 1} of ${QUESTS.length - 1}` : 'Free roam';
+  $('qtext').textContent = q.text(); $('qhint').textContent = q.hint || '';
+  if (!tg || !started) { trail.pts = []; $('qdist').textContent = ''; $('qarrow').style.display = 'none'; $('qkey').style.display = 'none'; return; }
+  const dx = tg.x - P.x, dy = tg.y + 18 - P.y, d = Math.hypot(dx, dy);
+  $('qarrow').style.display = 'inline-block'; $('qarrow').style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+  $('qdist').textContent = d < 40 ? 'You are here!' : `${Math.round(d / T)} m away`;
+  const near = d < 56 && q.key;
+  $('qkey').style.display = near ? 'inline-block' : 'none';
+  if (near) $('qkey').textContent = (touch ? 'Tap E' : 'Press E') + (q.key === 'talk' ? ' to talk' : q.key === 'pick' ? ' at a weapon' : ' to look');
+  trail.t -= dt;
+  if (trail.t <= 0) { trail.t = .35; trail.pts = d > 70 ? trailPath(tg.x, tg.y + 18) : []; }
+}
+function drawTrail(now) {   // bold gold chevrons along the real walking path, pulsing away from you toward the goal
+  const pts = trail.pts; if (pts.length < 3) return;
+  const n = Math.min(pts.length - 1, 40);
+  for (let i = 2; i < n; i += 2) {
+    const p = pts[i], q = pts[i + 1] || p, a = Math.atan2(q.y - p.y, q.x - p.x);
+    const wave = .5 + .5 * Math.sin(now / 150 - i * .5), fade = 1 - i / (n + 8);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a); ctx.globalAlpha = (.45 + wave * .55) * fade;
+    ctx.fillStyle = O; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-3, -6); ctx.lineTo(-1, 0); ctx.lineTo(-3, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = wave > .7 ? '#FFF2A8' : '#F2C14E'; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-2, -4); ctx.lineTo(0, 0); ctx.lineTo(-2, 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawTrailGlow(now) {
+  const pts = trail.pts; if (pts.length < 3) return; const n = Math.min(pts.length - 1, 40);
+  additive(() => { for (let i = 2; i < n; i += 2) { const p = pts[i], wave = .5 + .5 * Math.sin(now / 150 - i * .5); drawGlow([255, 214, 120], p.x, p.y, 9, (.25 + wave * .35) * (1 - i / (n + 8)), false); } });
+}
+function drawBeacon(now) {   // a soft gold light pillar over the goal, visible from far away
+  const tg = QUESTS[Q.i].target(); if (!tg || !started) return;
+  const x = tg.x, y = tg.y + 18, a = .35 + Math.sin(now / 300) * .12;
+  additive(() => {
+    ctx.globalAlpha = a; ctx.drawImage(beamFor('255,214,120'), x - 10, y - 160, 20, 162);
+    drawGlow([255, 214, 120], x, y - 4, 22, .6, false);
+    ctx.globalAlpha = .7; ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 1.5; const r = 12 + (now / 40) % 14; ctx.globalAlpha = 1 - ((now / 40) % 14) / 14; ctx.beginPath(); ctx.ellipse(x, y, r, r * .45, 0, 0, 7); ctx.stroke();
+  });
+}
+
+// ---------------- draw
+const IM = {};
+const NPC_LOOKS = {
+  'Lolo Tomas': { gender: 'boy', hair: 'swept', hair_c: '#D8D4E0', beard: true, eyes: 'happy', fit: 'robe', main: '#7A5A3A', trim: '#E8C26A', pants: '#3A3452', boots: '#5A3A24', skin: '#D29A6C', eye: '#3A2A1E', acc: 'none', hat: 'none' },
+  'Guildmaster Maren': { gender: 'girl', hair: 'bob', hair_c: '#3A2A3A', eyes: 'sharp', fit: 'armor', main: '#6A7A9A', trim: '#E8C26A', pants: '#2A2A34', boots: '#2A2230', skin: '#F2C9A0', eye: '#3E7AC8', acc: 'cape', acc_c: '#2E4A8A', hat: 'none' },
+  'Brannoc': { gender: 'boy', hair: 'short', hair_c: '#3A2A22', beard: true, eyes: 'sharp', fit: 'vest', main: '#5A3A24', trim: '#C8C0B0', pants: '#4A4A5A', boots: '#2A2230', skin: '#A86F4A', eye: '#3A2A1E', acc: 'none', hat: 'bandana', hat_c: '#B8402E' },
+  'Sister Lio': { gender: 'girl', hair: 'long', hair_c: '#E8E4DA', eyes: 'happy', fit: 'robe', main: '#F4F0E8', trim: '#7AC8F0', pants: '#3A3452', boots: '#8A5A34', skin: '#FBE3CF', eye: '#3E7AC8', acc: 'none', hat: 'hood', hat_c: '#DCD8EA' },
+  'Vessa': { gender: 'girl', hair: 'ponytail', hair_c: '#C8452E', eyes: 'sharp', fit: 'coat', main: '#3A3446', trim: '#E8C26A', pants: '#2A2A34', boots: '#2A2230', skin: '#E3AE82', eye: '#3EA88E', acc: 'scarf', acc_c: '#7A4EA8', hat: 'none' },
+  'Pip': { gender: 'boy', hair: 'messy', hair_c: '#E8C26A', eyes: 'sparkle', fit: 'hoodie', main: '#E89A3A', trim: '#F4F0E8', pants: '#4A5A7A', boots: '#E8E4DA', skin: '#F5D3B5', eye: '#3E7AC8', acc: 'none', hat: 'cap', hat_c: '#3E6AB8' },
+  'Farmer Tess': { gender: 'girl', hair: 'braid', hair_c: '#B87A3A', eyes: 'round', fit: 'tunic', main: '#3E8A4E', trim: '#E8C26A', pants: '#6A6A52', boots: '#5A3A24', skin: '#C98E62', eye: '#6A4A2A', acc: 'none', hat: 'bandana', hat_c: '#E8E4DA' },
+  'Old Fisher Ben': { gender: 'boy', hair: 'short', hair_c: '#9A9AA8', beard: true, eyes: 'sleepy', fit: 'hoodie', main: '#3E6AB8', trim: '#E8C26A', pants: '#3A3452', boots: '#2A2230', skin: '#E3AE82', eye: '#3A2A1E', acc: 'none', hat: 'beanie', hat_c: '#C8302A' },
+  'Wandering Delver': { gender: 'boy', hair: 'wolf', hair_c: '#1E1A22', eyes: 'sharp', fit: 'ranger', main: '#4A3A2A', trim: '#8A5A34', pants: '#2A2A34', boots: '#2A2230', skin: '#C98E62', eye: '#C8452E', acc: 'cape', acc_c: '#3A3446', hat: 'hood', hat_c: '#3A3446' },
+};
+const WIDLE = { sword: [.35, .5, -.35], wrench: [.35, .5, -.35], hammer: [.55, .75, -.55], staff: [.1, .15, -.1], holy: [.1, .15, -.1], bow: [0, 0, 0] };
+function weaponAngle(wn, fc, flip) {
+  const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2, an = P.anim;
+  if (!an || an.kind === 'punch') return WIDLE[wn][ix];
+  const p = 1 - an.t / an.dur;
+  if (an.kind === 'swing' || an.kind === 'smash') {
+    const e = an.kind === 'smash' ? p * p : 1 - Math.pow(1 - p, 3), r = { down: [-.5, 3.1], side: [-1.3, 2.6], up: [.5, -3.0] }[fc];
+    return r[0] + (r[1] - r[0]) * e;
+  }
+  let th = an.a; if (flip) th = Math.PI - th;
+  return wn === 'bow' ? th : th + Math.PI / 2;
+}
+function drawWeapon(name, g, fc, f, ang) {
+  const h = handAt(g, fc, f), [i, px, py] = AV.wpiv[name];
+  ctx.save(); ctx.translate(-16 + h[0], -44 + h[1]); ctx.rotate(ang); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -px, -py, 24, 24); ctx.restore();
+}
+function drawAvatar(set, g, x, y, face, f, o = {}) {
+  const fc = face === 'left' || face === 'right' ? 'side' : face, flip = face === 'left';
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
+  if (o.rot) { ctx.translate(0, -18); ctx.rotate(o.rot); ctx.translate(0, 18); }
+  if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+  const W = o.weapon, wa = W ? weaponAngle(W, fc, flip) : 0;
+  if (W && fc === 'up') drawWeapon(W, g, fc, f, wa);
+  ctx.drawImage(set[fc][f], -17, -45);
+  if (W && fc !== 'up') drawWeapon(W, g, fc, f, wa);
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+const BEAMS = {};
+function beamFor(c) {
+  if (BEAMS[c]) return BEAMS[c]; const b = document.createElement('canvas'); b.width = 32; b.height = 128; const x = b.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 32, 0); g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(.5, `rgba(${c},.9)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(0, 0, 32, 128);
+  const v = x.createLinearGradient(0, 0, 0, 128); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.4, 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = v; x.fillRect(0, 0, 32, 128);
+  return (BEAMS[c] = b);
+}
+function sheetFrame(m) {
+  const k = KIND[m.type]; let idx;
+  if (m.dead) idx = k.death[0] + Math.min(k.death[1] - 1, Math.floor((0.6 - m.dead) / 0.2));
+  else if (m.hurt > 0) idx = k.hurt;
+  else { const a = m.moving ? k.walk : k.idle; idx = a[0] + Math.floor(m.t * (m.moving ? 8 : 4)) % a[1]; }
+  return idx;
+}
+function drawPedestal(p, now) {
+  const x = Math.round(p.x), y = Math.round(p.y), R = ROLES[p.role];
+  ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1A1424'; ctx.fillRect(x - 9, y - 12, 18, 12);
+  ctx.fillStyle = '#8A8498'; ctx.fillRect(x - 8, y - 11, 16, 4); ctx.fillStyle = '#5E586C'; ctx.fillRect(x - 8, y - 7, 16, 6); ctx.fillStyle = '#B8B2C8'; ctx.fillRect(x - 8, y - 11, 16, 1);
+  ctx.fillStyle = R.hex; ctx.fillRect(x - 2, y - 6, 4, 3);
+  if (p.role === P.role) return;
+  const bob = Math.sin(now / 400 + p.x) * 2.5, [i, px, py] = AV.wpiv[R.weapon];
+  ctx.save(); ctx.translate(x, y - 26 + bob); ctx.rotate(Math.sin(now / 900 + p.y) * .12); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -12, -12, 24, 24); ctx.restore();
+}
+function drawGadget(g, now) {
+  const x = Math.round(g.x), y = Math.round(g.y);
+  if (g.kind === 'mine') {
+    ctx.fillStyle = '#1A1424'; ctx.fillRect(x - 5, y - 3, 10, 5); ctx.fillStyle = '#5A5868'; ctx.fillRect(x - 4, y - 2, 8, 3);
+    ctx.fillStyle = g.arm > 0 ? '#8A8A9A' : Math.floor(now / 200) % 2 ? '#FF5A3A' : '#FFD45E'; ctx.fillRect(x - 1, y - 3, 2, 2); return;
+  }
+  const s = g.build > 0 ? 1 - g.build / .4 : 1;
+  ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 8, 3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#1A1424'; ctx.fillRect(x - 7, y - 6, 14, 6); ctx.fillStyle = '#5A5868'; ctx.fillRect(x - 6, y - 5, 12, 4);
+  const h = Math.round(10 * s); ctx.fillStyle = '#1A1424'; ctx.fillRect(x - 5, y - 6 - h, 10, h + 1); ctx.fillStyle = '#C8A04A'; ctx.fillRect(x - 4, y - 5 - h, 8, h - 1); ctx.fillStyle = '#E8C878'; ctx.fillRect(x - 4, y - 5 - h, 2, h - 1);
+  const rc = g.recoil ? -2 : 0; ctx.strokeStyle = '#1A1424'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x + Math.cos(g.aim) * (10 + rc), y - 11 + Math.sin(g.aim) * (10 + rc)); ctx.stroke();
+  ctx.strokeStyle = '#8A8498'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = Math.floor(now / 300) % 2 ? '#8CE05A' : '#3E9A6A'; ctx.fillRect(x - 1, y - 9, 2, 2);
+}
+function additive(fn) { ctx.globalCompositeOperation = 'lighter'; fn(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+function drawGlow(c, x, y, r, a = 1, hot = true) { ctx.globalAlpha = a; ctx.drawImage((hot ? hotFor : glowFor)(c), x - r, y - r, r * 2, r * 2); }
+function drawFx(now) {
+  const RC = P.role ? ROLES[P.role].c : [255, 255, 255];
+  additive(() => {
+    for (const e of fx) {
+      const p = clamp(e.t / e.life, 0, 1); if (e.t < 0) continue; const c = e.c.join(',');
+      if (e.k === 'flash') drawGlow(e.c, e.x, e.y, e.r * (1 + p * .6), 1 - p);
+      if (e.k === 'ring') {
+        const r = e.r0 + (e.r1 - e.r0) * (1 - Math.pow(1 - p, 2)); ctx.globalAlpha = 1 - p; ctx.strokeStyle = `rgb(${c})`; ctx.lineWidth = e.w * (1 - p * .5);
+        ctx.beginPath(); ctx.ellipse(e.x, e.y, Math.max(1, r), Math.max(1, e.flat ? r * .5 : r), 0, 0, 7); ctx.stroke();
+        ctx.globalAlpha = (1 - p) * .5; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      if (e.k === 'slash') {
+        const span = e.big ? 3.4 : 2.7, grow = Math.min(1, p * 3), a0 = e.a - span / 2, a1 = a0 + span * grow, fade = 1 - p;
+        for (const [w, al, col, dr] of [[12, .25, c, 0], [7, .55, c, 1], [3, .9, '255,255,255', 2]]) {
+          ctx.globalAlpha = al * fade; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = w * (e.big ? 1.3 : 1);
+          ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r + dr, (e.r + dr) * .8, 0, Math.max(a0, a1 - span * .75), a1); ctx.stroke();
+        }
+        drawGlow(e.c, e.x + Math.cos(a1) * e.r, e.y + Math.sin(a1) * e.r * .8, e.big ? 22 : 14, fade);
+      }
+      if (e.k === 'beam') {
+        const w = e.w * (1 - p * .6) * (1 + Math.sin(now / 40) * .08); ctx.globalAlpha = p < .15 ? p / .15 : 1 - (p - .15) / .85;
+        ctx.drawImage(beamFor(c), e.x - w, e.y - 190, w * 2, 192); drawGlow(e.c, e.x, e.y - 6, 40, ctx.globalAlpha);
+      }
+    }
+    // projectiles
+    for (const s of shots) {
+      if (s.delay > 0) continue; const c = s.c || RC;
+      for (let j = 0; j < s.trail.length; j++) { const t = s.trail[j], k = (j + 1) / s.trail.length; if (s.kind === 'rock' || s.kind === 'boulder') continue; drawGlow(c, t.x, t.y, (s.kind === 'fireball' ? 14 : s.kind === 'meteor' ? 16 : 7) * k, .5 * k); }
+      if (s.kind === 'arrow' || s.kind === 'fall' || s.kind === 'tbolt') {
+        const a = Math.atan2(s.vy, s.vx), L = s.kind === 'tbolt' ? 6 : 12; drawGlow(c, s.x, s.y, 10, .7, false);
+        ctx.globalAlpha = 1; ctx.strokeStyle = s.kind === 'tbolt' ? '#FFE6A0' : '#F4F0E0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - Math.cos(a) * L, s.y - Math.sin(a) * L); ctx.lineTo(s.x, s.y); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
+      }
+      if (s.kind === 'bolt') { drawGlow(c, s.x, s.y, 16, 1); ctx.globalAlpha = 1; ctx.fillStyle = '#FFF6D0'; ctx.fillRect(s.x - 2, s.y - 2, 4, 4); }
+      if (s.kind === 'orb') { const pu = 1 + Math.sin(now / 60) * .15; drawGlow(c, s.x, s.y, 18 * pu, 1); ctx.globalAlpha = 1; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, 7); ctx.fill(); }
+      if (s.kind === 'fireball') { drawGlow(c, s.x, s.y, 30, 1); drawGlow([255, 240, 180], s.x, s.y, 12, 1); }
+      if (s.kind === 'meteor') { drawGlow(c, s.x, s.y, 26, 1); drawGlow([255, 240, 200], s.x, s.y, 10, 1); }
+    }
+    for (const z of zones) if (z.k === 'rain') { ctx.globalAlpha = .5 * (1 - z.t / z.life); ctx.strokeStyle = `rgb(${z.c.join(',')})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(z.x, z.y, 48, 26, 0, 0, 7); ctx.stroke(); }
+    // shield, taunt and the gift
+    if (P.shield) {
+      const a = Math.min(1, P.shield.t) * .8; drawGlow([150, 215, 255], P.x, P.y - 18, 30, a * .5, false);
+      ctx.globalAlpha = a; ctx.strokeStyle = 'rgba(190,230,255,.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(P.x, P.y - 20, 18, 26, 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 3; i++) { const aa = now / 300 + i * 2.09; drawGlow([200, 230, 255], P.x + Math.cos(aa) * 20, P.y - 18 + Math.sin(aa) * 8, 7, a); }
+    }
+    if (P.role && !P.gift) { const fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(LOOK.gender, fc, P.anim || P.dash ? 3 : 0), hx = P.face === 'left' ? 32 - h[0] : h[0]; drawGlow(ROLES[P.role].c, P.x - 16 + hx, P.y - 44 + h[1] - 4, 14, .35 + Math.sin(now / 300) * .1, false); }
+    if (P.taunt > 0) { ctx.globalAlpha = .4 + Math.sin(now / 90) * .2; ctx.strokeStyle = '#FF7A50'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(P.x, P.y - 1, 16, 7, 0, 0, 7); ctx.stroke(); drawGlow([255, 120, 80], P.x, P.y - 18, 26, .3, false); }
+    if (P.gift && P.gift.t < 1.1) { const R = ROLES[P.gift.role], k = P.gift.t / 1.1; drawGlow(R.c, P.x, P.y - 80 + k * 50, 26, 1); }
+    for (const p of PEDS) if (p.role !== P.role && Math.abs(p.x - P.x) < 400 && Math.abs(p.y - P.y) < 300) drawGlow(ROLES[p.role].c, p.x, p.y - 26, 18 + Math.sin(now / 300 + p.x) * 3, .55, false);
+  });
+  if (P.gift && P.gift.t < 1.1) { const R = ROLES[P.gift.role], k = P.gift.t / 1.1, [i] = AV.wpiv[R.weapon]; ctx.save(); ctx.translate(P.x, P.y - 80 + k * 50); ctx.rotate(k * 6.28 * 2); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -12, -12, 24, 24); ctx.restore(); }
+}
+function draw(now) {
+  const vw = cv.width / zoom, vh = cv.height / zoom;
+  let tx = P.x - vw / 2, ty = P.y - 20 - vh / 2;
+  tx = clamp(tx, 0, WPX - vw); ty = clamp(ty, 0, WPY - vh);
+  if (vw > WPX) tx = (WPX - vw) / 2; if (vh > WPY) ty = (WPY - vh) / 2;
+  cam.x += (tx - cam.x) * 0.15; cam.y += (ty - cam.y) * 0.15;
+  let cx = Math.round(cam.x), cy = Math.round(cam.y);
+  if (shake.t > 0) { cx += Math.round(rnd(-shake.m, shake.m)); cy += Math.round(rnd(-shake.m, shake.m)); }
+  ctx.setTransform(zoom, 0, 0, zoom, -cx * zoom, -cy * zoom); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#0e0a14'; ctx.fillRect(cx, cy, vw, vh);
+  ctx.drawImage(IM.ground, 0, 0);
+  // things on the ground: water sparkles, loot, mines, shadows of falling meteors and boulders
+  for (const p of parts) if (p.spark) { const a = Math.max(0, p.life / .7); ctx.fillStyle = `rgba(232,244,255,${a})`; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 1, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) + 2, 1, 1); }
+  for (const l of loot) {
+    const bob = l.t > .45 ? Math.sin(l.t * 5) * 1.5 : 0, x = Math.round(l.x), y = Math.round(l.y + bob);
+    ctx.fillStyle = 'rgba(10,6,16,.3)'; ctx.fillRect(x - 3, Math.round(l.y) + 3, 7, 2);
+    if (l.kind === 'coin') { ctx.fillStyle = '#14101C'; ctx.fillRect(x - 3, y - 3, 7, 7); ctx.fillStyle = '#F2C14E'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#FFF2A8'; ctx.fillRect(x - 1, y - 2, 2, 2); }
+    else if (l.kind === 'heart') { ctx.fillStyle = '#14101C'; ctx.fillRect(x - 4, y - 3, 9, 6); ctx.fillRect(x - 2, y + 3, 5, 2); ctx.fillStyle = '#E5534B'; ctx.fillRect(x - 3, y - 2, 3, 3); ctx.fillRect(x + 1, y - 2, 3, 3); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x, y + 3, 1, 1); }
+    else { ctx.fillStyle = '#14101C'; ctx.fillRect(x - 3, y - 5, 7, 10); ctx.fillStyle = '#E58FB8'; ctx.fillRect(x - 2, y - 1, 5, 5); ctx.fillStyle = '#C9C2D8'; ctx.fillRect(x - 1, y - 4, 3, 3); }
+  }
+  drawTrail(now);
+  for (const g of gadgets) if (g.kind === 'mine') drawGadget(g, now);
+  for (const h of HERBS) if (Math.abs(h.x - P.x) < 500 && Math.abs(h.y - P.y) < 350) drawHerb(h, now);
+  for (const s of shots) {
+    if (s.kind === 'meteor') { const k = 1 - s.life / .45; ctx.fillStyle = `rgba(10,6,16,${.15 + k * .35})`; ctx.beginPath(); ctx.ellipse(s.tx, s.ty, 4 + k * 12, 2 + k * 5, 0, 0, 7); ctx.fill(); }
+    if (s.kind === 'boulder') { ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 9, 3.5, 0, 0, 7); ctx.fill(); }
+  }
+  // sprites sorted by feet
+  const list = [];
+  WORLD.npcs.forEach((n, i) => {
+    if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: Q.i === 0 }); return; }
+    const x = n.x * T + 12, y = n.y * T + 22, d = Math.hypot(P.x - x, P.y - y);
+    const face = d < 70 ? (Math.abs(P.x - x) > Math.abs(P.y - y) ? (P.x < x ? 'left' : 'right') : (P.y < y ? 'up' : 'down')) : 'down';
+    list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: n.name === 'Guildmaster Maren' && Q.i === 5 });
+  });
+  for (const m of mobs) list.push({ mob: m, x: m.x, y: m.y });
+  for (const p of PEDS) list.push({ ped: p, x: p.x, y: p.y });
+  for (const c of CHESTS) if (Math.abs(c.x - P.x) < 500 && Math.abs(c.y - P.y) < 350) list.push({ chest: c, x: c.x, y: c.y });
+  for (const p of POTS) if (Math.abs(p.x - P.x) < 500 && Math.abs(p.y - P.y) < 350) list.push({ pot: p, x: p.x, y: p.y - (p.broken ? 30 : 0) });
+  for (const g of gadgets) if (g.kind === 'turret') list.push({ gad: g, x: g.x, y: g.y });
+  for (const s of shots) if (s.kind === 'rock' || s.kind === 'boulder') list.push({ shot: s, x: s.x, y: s.y + 6 });
+  list.push({ me: true, x: P.x, y: P.y });
+  list.sort((a, b) => a.y - b.y);
+  const g = LOOK.gender, W = P.role && !P.gift ? ROLES[P.role].weapon : null;
+  for (const s of list) {
+    if (s.mob) {
+      const m = s.mob, img = IM[m.type], i = sheetFrame(m), fly = KIND[m.type].fly, hy = fly ? Math.round(Math.sin(m.t * 6) * 2) - 10 : 0;
+      ctx.fillStyle = 'rgba(10,6,16,.3)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, 8, 3, 0, 0, 7); ctx.fill();
+      ctx.save(); ctx.translate(Math.round(m.x), 0); if (Math.cos(m.dir) < 0 && !m.angry || (m.angry && P.x < m.x)) ctx.scale(-1, 1);
+      ctx.globalAlpha = m.dead ? Math.max(0, m.dead / .6) : 1;
+      const sq = m.hurt > 0 ? 1 + m.hurt * 1.5 : 1, sc = KIND[m.type].scale || 1;
+      ctx.translate(0, Math.round(m.y)); ctx.scale(sc / sq, sc * sq); ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32);
+      if (m.hurt > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7; ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32); ctx.globalCompositeOperation = 'source-over'; }
+      ctx.restore(); ctx.globalAlpha = 1;
+      if (m.type === 'king' && !m.dead) { const cy = Math.round(m.y - 31 + hy * 1.8), cx = Math.round(m.x); R_(ctx, O, cx - 7, cy - 1, 14, 7); R_(ctx, O, cx - 7, cy - 4, 3, 4); R_(ctx, O, cx - 2, cy - 5, 4, 5); R_(ctx, O, cx + 4, cy - 4, 3, 4); R_(ctx, '#F2C14E', cx - 6, cy, 12, 5); R_(ctx, '#F2C14E', cx - 6, cy - 3, 1, 3); R_(ctx, '#F2C14E', cx - 1, cy - 4, 2, 4); R_(ctx, '#F2C14E', cx + 5, cy - 3, 1, 3); R_(ctx, '#E5534B', cx - 1, cy + 1, 2, 2); R_(ctx, '#FFF2A8', cx - 5, cy, 3, 1); }
+      if (m.stun > 0 && !m.dead) for (let k = 0; k < 3; k++) { const a = now / 150 + k * 2.09; ctx.fillStyle = k % 2 ? '#FFF2A8' : '#F2C14E'; ctx.fillRect(Math.round(m.x + Math.cos(a) * 7) - 1, Math.round(m.y - 30 + hy + Math.sin(a) * 2), 2, 2); }
+      if (!m.dead && (m.hp < KIND[m.type].hp || m.type === 'king')) { const sc = KIND[m.type].scale || 1, bw = Math.round(18 * sc), by = Math.round(m.y - (m.type === 'king' ? 44 : 35) + hy); ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(m.x) - bw / 2, by, bw, 4); ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(Math.round(m.x) - bw / 2 + 1, by + 1, Math.max(0, Math.round((bw - 2) * m.hp / KIND[m.type].hp)), 2); }
+      continue;
+    }
+    if (s.ped) { drawPedestal(s.ped, now); continue; }
+    if (s.chest) { drawChest(s.chest, now); continue; }
+    if (s.pot) { drawPot(s.pot); continue; }
+    if (s.gad) { drawGadget(s.gad, now); continue; }
+    if (s.shot) {
+      const r = s.shot, h = r.h || 0, sz = r.kind === 'boulder' ? 7 : 4; ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y - h)); ctx.rotate(r.spin || r.t * 10 || 0);
+      ctx.fillStyle = '#1A1424'; ctx.fillRect(-sz - 1, -sz - 1, sz * 2 + 2, sz * 2 + 2); ctx.fillStyle = '#8A8498'; ctx.fillRect(-sz, -sz, sz * 2, sz * 2); ctx.fillStyle = '#B8B2C8'; ctx.fillRect(-sz, -sz, sz, sz); ctx.fillStyle = '#5EC88A'; ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore(); continue;
+    }
+    ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y - 1, 9, 3.5, 0, 0, 7); ctx.fill();
+    if (s.npc !== undefined) {
+      const n = WORLD.npcs[s.npc], set = IM.npcFrames[s.npc];
+      drawAvatar(set, NPC_LOOKS[n.name] ? NPC_LOOKS[n.name].gender : 'boy', s.x, s.y + (s.bob || 0), s.face, s.f);
+      if (s.quest) { const y = s.y - 60 + Math.round(Math.sin(now / 250) * 1.5); ctx.fillStyle = '#14101C'; ctx.fillRect(s.x - 2, y - 1, 5, 11); ctx.fillStyle = '#F2C14E'; ctx.fillRect(s.x - 1, y, 3, 6); ctx.fillRect(s.x - 1, y + 7, 3, 2); }
+      continue;
+    }
+    // you
+    for (const gh of P.ghosts) { ctx.globalCompositeOperation = 'lighter'; drawAvatar(heroFrames, g, gh.x, gh.y, gh.face, gh.f, { alpha: gh.life / .25 * .45 }); ctx.globalCompositeOperation = 'source-over'; }
+    const blink = P.inv > 0 && !P.dash && !P.roll && !P.shield && Math.floor(P.inv * 12) % 2 === 0;
+    if (!blink) {
+      const f = P.anim || P.dash ? 3 : P.moving ? [1, 0, 2, 0][Math.floor(P.t / 0.14) % 4] : 0;
+      const rot = P.roll ? (1 - P.roll.t / P.roll.dur) * Math.PI * 2 * (Math.cos(P.roll.a) < 0 ? -1 : 1) : 0;
+      drawAvatar(heroFrames, g, P.x, P.y + (P.gift ? -Math.sin(Math.min(1, P.gift.t / 1.1) * Math.PI) * 4 : 0), P.face, f, { weapon: P.anim && P.anim.kind === 'punch' ? null : W, rot });
+    }
+  }
+  ctx.drawImage(IM.overlay, 0, 0);
+  drawSky(now);
+  // particles above
+  for (const p of parts) {
+    if (p.spark || p.glow) continue;
+    if (p.smoke) { const a = Math.max(0, p.life / 2.4) * .5; ctx.fillStyle = p.c + a + ')'; const r = (p.r || 3) + (2.4 - p.life) * 2.2; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill(); continue; }
+    ctx.fillStyle = p.c; if (p.leaf) { ctx.fillRect(Math.round(p.x + Math.sin(p.a) * 3), Math.round(p.y), 2, 1); continue; }
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+  }
+  const n = night();
+  for (const b of butterflies) { if (n > .5) break; const wing = Math.sin(b.a * 8) > 0 ? 2 : 1; ctx.fillStyle = b.c; ctx.fillRect(Math.round(b.x) - wing, Math.round(b.y), wing, 2); ctx.fillRect(Math.round(b.x) + 1, Math.round(b.y), wing, 2); }
+  // night: darkness with lights cut out, then warm glows
+  if (n > 0.01) {
+    const hz = zoom / 2;   // the darkness is drawn at half resolution and scaled up (soft anyway, half the pixels)
+    dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'source-over'; dctx.globalAlpha = 1; dctx.clearRect(0, 0, dark.width, dark.height);
+    const dusk = n < .6 ? (1 - Math.abs(n - .3) / .3) : 0;
+    dctx.fillStyle = `rgba(${Math.round(12 + 60 * dusk)},${Math.round(14 + 10 * dusk)},${Math.round(46 - 10 * dusk)},${0.68 * n})`; dctx.fillRect(0, 0, dark.width, dark.height);
+    const lights = WORLD.lights.concat([{ x: P.x, y: P.y - 12, r: 46, c: [255, 230, 190], k: 'me' }]);
+    for (const s of shots) if (['bolt', 'orb', 'fireball', 'meteor', 'tbolt'].includes(s.kind)) lights.push({ x: s.x, y: s.y, r: s.kind === 'fireball' || s.kind === 'meteor' ? 60 : 34, c: s.c || [255, 255, 255], k: 'fx' });
+    for (const e of fx) if (e.k === 'flash' && e.r > 20) lights.push({ x: e.x, y: e.y, r: e.r * 2 * (1 - e.t / e.life), c: e.c, k: 'fx' });
+    for (const h of HERBS) if (!h.gone) lights.push({ x: h.x, y: h.y - 6, r: 26, c: [150, 220, 255], k: 'fx' });
+    for (const c of CHESTS) if (!chestState.open[c.i]) lights.push({ x: c.x, y: c.y - 8, r: 30, c: [255, 214, 120], k: 'fx' });
+    for (const p of PEDS) if (p.role !== P.role) lights.push({ x: p.x, y: p.y - 22, r: 36, c: ROLES[p.role].c, k: 'fx' });
+    dctx.globalCompositeOperation = 'destination-out';
+    for (const L of lights) {
+      const flick = L.k === 'fire' ? 1 + Math.sin(now / 90) * .06 + Math.random() * .04 : L.k === 'portal' ? 1 + Math.sin(now / 400) * .08 : 1;
+      const x = (L.x - cx) * hz, y = (L.y - cy) * hz, r = L.r * hz * flick;
+      if (x < -r || y < -r || x > dark.width + r || y > dark.height + r) continue;
+      dctx.drawImage(HOLE, x - r, y - r, r * 2, r * 2);
+    }
+    dctx.globalCompositeOperation = 'lighter'; dctx.globalAlpha = n;
+    for (const L of lights) {
+      if (L.k === 'me' || L.k === 'fx') continue;
+      const x = (L.x - cx) * hz, y = (L.y - cy) * hz, r = L.r * hz * .7;
+      if (x < -r || y < -r || x > dark.width + r || y > dark.height + r) continue;
+      dctx.drawImage(glowFor(L.c), x - r, y - r, r * 2, r * 2);
+    }
+    for (const f of flies) if (f.live) { const x = (f.x - cx) * hz, y = (f.y - cy) * hz, a = (.5 + Math.sin(f.a * 4) * .5); dctx.globalAlpha = a * n; dctx.fillStyle = 'rgb(210,255,140)'; dctx.fillRect(x, y, Math.max(1, dpr), Math.max(1, dpr)); dctx.drawImage(FLY, x - 5 * dpr, y - 5 * dpr, 10 * dpr, 10 * dpr); }
+    dctx.globalAlpha = 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(dark, 0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(zoom, 0, 0, zoom, -cx * zoom, -cy * zoom);
+  }
+  // glowing things sit on top of the night so they really shine
+  additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
+  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now);
+  // floating numbers: they pop, then drift
+  ctx.textAlign = 'center';
+  for (const f of floats) {
+    const s = (f.s || 1) * (f.pop !== undefined && f.pop < .12 ? 1 + (.12 - f.pop) * 6 : 1), a = clamp(f.life * 3, 0, 1);
+    ctx.font = `${Math.round(10 * s)}px "Jersey 15", monospace`; ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(20,16,28,.95)'; ctx.fillText(f.text, Math.round(f.x) + 1, Math.round(f.y) + 1); ctx.fillText(f.text, Math.round(f.x) - 1, Math.round(f.y) + 1);
+    ctx.fillStyle = f.c; ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
+  }
+  ctx.globalAlpha = 1;
+  // Lolo's speech bubble
+  if (LOLO.sayT > 0 && !dialog) {
+    ctx.font = '10px "Jersey 15", monospace'; const w = ctx.measureText(LOLO.say).width + 10, bx = Math.round(LOLO.x - w / 2), by = Math.round(LOLO.y - 70);
+    ctx.fillStyle = '#1A1424'; ctx.fillRect(bx - 1, by - 1, w + 2, 15); ctx.fillStyle = '#F4F0FF'; ctx.fillRect(bx, by, w, 13); ctx.fillRect(Math.round(LOLO.x) - 2, by + 13, 4, 3);
+    ctx.fillStyle = '#1A1424'; ctx.fillText(LOLO.say, Math.round(LOLO.x), by + 10);
+  }
+  // the gold quest arrow: over the target when it is on screen, at the screen edge when it is not
+  const qt = QUESTS[Q.i].target();
+  if (qt && started) {
+    const bob = Math.sin(now / 220) * 2, tx2 = qt.x, ty2 = qt.y - 44;
+    const on = tx2 > cx + 10 && tx2 < cx + vw - 10 && ty2 > cy + 10 && ty2 < cy + vh - 10;
+    ctx.fillStyle = '#F2C14E'; ctx.strokeStyle = '#1A1424'; ctx.lineWidth = 1;
+    if (on) { ctx.beginPath(); ctx.moveTo(tx2 - 5, ty2 - 8 + bob); ctx.lineTo(tx2 + 5, ty2 - 8 + bob); ctx.lineTo(tx2, ty2 - 1 + bob); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else {
+      const a = Math.atan2(ty2 - (P.y - 16), tx2 - P.x), m = 18;
+      const ex = clamp(P.x + Math.cos(a) * 1e4, cx + m, cx + vw - m), ey = clamp(P.y - 16 + Math.sin(a) * 1e4, cy + m, cy + vh - m);
+      const k = Math.min((ex - P.x) / Math.cos(a) || 1e9, (ey - (P.y - 16)) / Math.sin(a) || 1e9);
+      const ax = P.x + Math.cos(a) * Math.abs(k), ay = P.y - 16 + Math.sin(a) * Math.abs(k);
+      const px2 = clamp(ax, cx + m, cx + vw - m), py2 = clamp(ay, cy + m, cy + vh - m);
+      ctx.save(); ctx.translate(px2, py2); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(9 + bob, 0); ctx.lineTo(-5, -7); ctx.lineTo(-2, 0); ctx.lineTo(-5, 7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+  // prompt
+  const pr = $('prompt');
+  if (target) {
+    const sx = (target.x - cx) * zoom / dpr, sy = (target.y - 40 - cy) * zoom / dpr;
+    const verb = target.kind === 'npc' ? 'Talk to ' + target.item.name : target.kind === 'sign' ? 'Read sign' : target.kind === 'chest' ? 'Open the chest' : target.kind === 'ped' ? (target.item.role === P.role ? 'Your calling: ' : 'Feel the ') + ROLES[target.item.role].wname : 'Look: ' + target.item.title;
+    pr.textContent = 'E: ' + verb; pr.style.left = sx + 'px'; pr.style.top = sy + 'px'; pr.style.display = 'block';
+  } else pr.style.display = 'none';
+  // minimap
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (showMap) {
+    const s = touch ? .75 : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? 66 : 14) * dpr;
+    ctx.globalAlpha = .93; ctx.drawImage(IM.mini, mx, my, mw, mh); ctx.globalAlpha = 1;
+    if (n > .05) { ctx.fillStyle = `rgba(12,14,46,${.5 * n})`; ctx.fillRect(mx, my, mw, mh); }
+    ctx.strokeStyle = '#5A4E78'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(mx, my, mw, mh);
+    ctx.strokeStyle = 'rgba(244,240,255,.8)'; ctx.lineWidth = dpr; ctx.strokeRect(mx + cx / WPX * mw, my + cy / WPY * mh, vw / WPX * mw, vh / WPY * mh);
+    ctx.fillStyle = '#E5534B'; for (const m of mobs) if (!m.dead) { const k = m.type === 'king' ? 3 : 1; ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(mx + m.x / WPX * mw - dpr * k, my + m.y / WPY * mh - dpr * k, 2 * dpr * k, 2 * dpr * k); }
+    for (const c of CHESTS) if (chestState.seen[c.i] && !chestState.open[c.i]) { ctx.fillStyle = '#FFE68A'; ctx.fillRect(mx + c.x / WPX * mw - 2 * dpr, my + c.y / WPY * mh - 2 * dpr, 4 * dpr, 3 * dpr); }
+    if (qt) { ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(mx + qt.x / WPX * mw, my + qt.y / WPY * mh, (4 + Math.sin(now / 200) * 1.5) * dpr, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.arc(mx + P.x / WPX * mw, my + P.y / WPY * mh, 3.5 * dpr, 0, 7); ctx.fill();
+  }
+  if (joy) {
+    ctx.strokeStyle = 'rgba(244,240,255,.35)'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(joy.x0 * dpr, joy.y0 * dpr, 46 * dpr, 0, 7); ctx.stroke();
+    const m = Math.min(46, Math.hypot(joy.dx, joy.dy)), a = Math.atan2(joy.dy, joy.dx);
+    ctx.fillStyle = 'rgba(242,193,78,.6)'; ctx.beginPath(); ctx.arc((joy.x0 + Math.cos(a) * m) * dpr, (joy.y0 + Math.sin(a) * m) * dpr, 18 * dpr, 0, 7); ctx.fill();
+  }
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  shake.t = Math.max(0, shake.t - dt); if (shake.t <= 0) shake.m = 2;
+  if (hitstop > 0) hitstop -= dt;   // hit-stop: freeze the world for a few frames on a hit, then carry on
+  else { update(dt); ambient(dt, now, { w: cv.width / zoom, h: cv.height / zoom }); }
+  if (lookOpen) drawLookPreview(dt);
+  if (bigOpen) drawBigMap(now);
+  if (hitstop > 0) typeTick(dt);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+(async () => {
+  [IM.ground, IM.overlay, IM.mini, IM.gloop, IM.sporecap, IM.bat, ATLAS, WEAP] = await Promise.all([SRC.ground, SRC.overlay, SRC.mini, SRC.gloop, SRC.sporecap, SRC.bat, 'data:image/png;base64,' + AV.atlas, 'data:image/png;base64,' + AV.weapons].map(load));
+  IM.king = IM.gloop;
+  buildHero();
+  IM.npcFrames = WORLD.npcs.map((n) => frameSet(NPC_LOOKS[n.name] || PRESETS.boy[0][1]));
+  for (const b of $('gtabs').children) { const c = b.querySelector('canvas'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(composeAvatar({ gender: b.dataset.g, ...PRESETS[b.dataset.g][0][1] }, 'down', 0), 4, 0, 26, 26, 0, 0, 22, 22); }
+  for (let i = 0; i < 9; i++) spawnMob('gloop');
+  for (let i = 0; i < 8; i++) spawnMob('sporecap');
+  updateSkillUI(true);
+  window.__eld = { trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
+    const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);
+    rows.forEach((r, j) => r.forEach(([lk, fc, f], i) => { const g = lk.gender || 'boy'; const img = composeAvatar({ gender: g, ...PRESETS[g][0][1], ...lk }, fc, f || 0); x.drawImage(img, i * 36 * sc, j * 50 * sc, 34 * sc, 48 * sc); }));
+    return c.toDataURL(); }), setZoom: (z) => { zoom = z * dpr; }, P, mobs, loot, Q, LOLO, setClock: (m) => { clock = m; }, attack, skill, chooseRole, openLook, openRoles, act, look: () => LOOK, fx, shots, gadgets, teleport: (x, y) => { P.x = x; P.y = y; }, setQ: (i) => { Q.i = i; } };
+  requestAnimationFrame(frame);
+})();
+})();

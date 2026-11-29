@@ -18,7 +18,9 @@
       <form id="menu-form" class="menu-form" autocomplete="off">
         <label for="name-input">Your name</label>
         <input id="name-input" type="text" maxlength="12" placeholder="Name">
-        <button id="create-btn" type="button" class="btn btn-primary btn-big">Create room</button>
+        <button id="town-btn" type="button" class="btn btn-primary btn-big">Explore Eldmere</button>
+        <p id="menu-note" class="menu-note hidden" role="status"></p>
+        <button id="create-btn" type="button" class="btn btn-outline btn-big">Create room</button>
         <div class="join-row">
           <label for="code-input" class="sr-only">Room code</label>
           <input id="code-input" type="text" maxlength="4" placeholder="Room code" class="code-input">
@@ -103,6 +105,11 @@
 
   <!-- 4. Camp shop -->
   <section id="shop" class="screen hidden"></section>
+
+  <!-- 6. Eldmere: the walk-around town (its own page, see tools/town) -->
+  <section id="town" class="screen hidden">
+    <iframe id="town-frame" title="Eldmere" allow="autoplay; fullscreen"></iframe>
+  </section>
 
   <!-- 5. End screen -->
   <section id="end" class="screen hidden"></section>

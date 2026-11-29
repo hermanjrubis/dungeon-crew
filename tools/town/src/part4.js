@@ -1,0 +1,199 @@
+
+// ---------------- monsters and loot
+const KIND = {
+  gloop: { xp: 6, hp: 30, speed: 26, chase: 52, dmg: 7, gold: [3, 8], walk: [4, 4], idle: [0, 4], hurt: 16, death: [17, 3], fly: false, blood: '#C76BD9' },
+  sporecap: { xp: 9, hp: 42, speed: 18, chase: 40, dmg: 9, gold: [5, 11], walk: [2, 2], idle: [0, 2], hurt: 6, death: [7, 3], fly: false, blood: '#5EC8B8' },
+  bat: { xp: 7, hp: 24, speed: 50, chase: 70, dmg: 5, gold: [4, 9], walk: [4, 4], idle: [0, 4], hurt: 21, death: [22, 3], fly: true, blood: '#B89AF0' },
+};
+function inTown(x, y) { const z = WORLD.zones[0], tx = x / T, ty = y / T; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
+function spawnMob(type) {
+  for (let tries = 0; tries < 20; tries++) {
+    const [tx, ty] = pick(WORLD.spawns[type]); const x = tx * T + 12, y = ty * T + 18;
+    if (Math.hypot(x - P.x, y - P.y) < 260 || inTown(x, y)) continue;
+    mobs.push({ type, x, y, hp: KIND[type].hp, t: Math.random() * 9, dir: Math.random() * 6.28, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 }); return;
+  }
+}
+function want() { const n = night(); return { gloop: 9, sporecap: 8, bat: Math.round(7 * n) }; }
+function solid(x, y) { return isBlocked(Math.floor(x / T), Math.floor(y / T)); }
+function moveBody(o, dx, dy, fly) {
+  if (fly) { o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return; }
+  if (!solid(o.x + dx + Math.sign(dx) * 6, o.y) && !solid(o.x + dx + Math.sign(dx) * 6, o.y - 5)) o.x += dx; else o.dir += Math.PI / 2;
+  if (!solid(o.x, o.y + dy + Math.sign(dy) * 3) && !solid(o.x - 6, o.y + dy) && !solid(o.x + 6, o.y + dy)) o.y += dy; else o.dir += Math.PI / 2;
+}
+
+// ---------------- combat helpers
+const FACE_A = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+function faceTo(a) { const c = Math.cos(a), s = Math.sin(a); P.face = Math.abs(s) > Math.abs(c) * 1.05 ? (s < 0 ? 'up' : 'down') : (c < 0 ? 'left' : 'right'); }
+function autoAim(range) {   // the closest monster in front of you, else the closest one at all, else straight ahead
+  let best = null, bs = 1e9; const fa = FACE_A[P.face];
+  for (const m of mobs) {
+    if (m.dead) continue; const dx = m.x - P.x, dy = (m.y - 8) - (P.y - 18), d = Math.hypot(dx, dy); if (d > range) continue;
+    const score = d + Math.abs(angDiff(Math.atan2(dy, dx), fa)) * 40; if (score < bs) { bs = score; best = Math.atan2(dy, dx); }
+  }
+  return best ?? fa;
+}
+const shakeIt = (t, m) => { shake.t = Math.max(shake.t, t); shake.m = Math.max(m, shake.t > 0 ? shake.m : 0); };
+function burst(x, y, c, n, sp = 90, life = .45, glow = true) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = rnd(.3, 1) * sp; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: life * rnd(.6, 1.1), c, g: 120, glow }); } }
+const rgbHex = (c) => toHex(c.map((v) => Math.round(v)));
+function hitMob(m, mult, o = {}) {
+  if (m.dead) return 0;
+  const crit = Math.random() < .15, dmg = Math.max(1, Math.round(power() * mult * rnd(.85, 1.15) * (crit ? 2 : 1)));
+  m.hp -= dmg; m.hurt = .2; if (o.stun) { m.stun = Math.max(m.stun, o.stun); }
+  const a = o.a ?? Math.atan2(m.y - P.y, m.x - P.x), kb = (o.kb ?? 120) * (crit ? 1.4 : 1) * (m.type === 'king' ? .25 : 1); m.kx = Math.cos(a) * kb; m.ky = Math.sin(a) * kb;
+  const R = P.role ? ROLES[P.role] : { c: [255, 255, 255] };
+  burst(m.x, m.y - 10, KIND[m.type].blood, crit ? 14 : 8, 110, .4, false); burst(m.x, m.y - 10, rgbHex(o.c || R.c), crit ? 10 : 5, 140, .3);
+  fx.push({ k: 'flash', x: m.x, y: m.y - 10, r: crit ? 30 : 18, t: 0, life: .16, c: o.c || R.c });
+  floats.push({ x: m.x + rnd(-4, 4), y: m.y - 30, text: crit ? dmg + '!' : '' + dmg, c: crit ? '#FFD45E' : '#FFFFFF', life: crit ? 1 : .75, s: crit ? 1.9 : 1.2, vy: -60, pop: 0 });
+  hitstop = Math.min(.1, hitstop + (crit ? .07 : .035)); if (crit) { shakeIt(.14, 3); sfx.crit(); } else sfx.hit();
+  if (m.hp <= 0) killMob(m);
+  return dmg;
+}
+function killMob(m) {
+  m.dead = 0.6; const k = KIND[m.type];
+  if (m.type === 'king') { dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']); fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: [255, 214, 120], w: 20 }); shakeIt(.4, 5); toast('King Gloop defeated!', 'Grab the loot before it disappears.'); }
+  burst(m.x, m.y - 10, k.blood, 22, 150, .6, false); fx.push({ k: 'ring', x: m.x, y: m.y - 4, r0: 4, r1: 28, t: 0, life: .35, c: [255, 255, 255], w: 2 });
+  gainXp(k.xp); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
+  tip('loot', 'Walk over coins, hearts and potions to pick them up.');
+  const n = 1 + (Math.random() < .5 ? 1 : 0);
+  for (let i = 0; i < n; i++) loot.push({ kind: 'coin', amt: Math.round(rnd(k.gold[0], k.gold[1])), x: m.x, y: m.y, vx: rnd(-50, 50), vy: rnd(-90, -50), t: 0 });
+  if (Math.random() < .22) loot.push({ kind: 'heart', x: m.x, y: m.y, vx: rnd(-40, 40), vy: rnd(-80, -40), t: 0 });
+  if (Math.random() < .12) loot.push({ kind: 'potion', x: m.x, y: m.y, vx: rnd(-40, 40), vy: rnd(-80, -40), t: 0 });
+}
+function melee(a, reach, mult, o = {}) {
+  let n = 0; const cx = P.x + Math.cos(a) * 6, cy = P.y - 16 + Math.sin(a) * 6;
+  for (const m of mobs) {
+    if (m.dead) continue; const dx = m.x - cx, dy = (m.y - 8) - cy, d = Math.hypot(dx, dy);
+    const rr = reach + (m.type === 'king' ? 14 : 0);
+    if (d < 22 || (d < rr && Math.abs(angDiff(Math.atan2(dy, dx), a)) < (o.arc || 1.3))) { hitMob(m, mult, { ...o, a: Math.atan2(dy, dx) }); n++; }
+  }
+  hitBreakables((x, y) => { const d = Math.hypot(x - cx, y - cy); return d < 20 || (d < reach && Math.abs(angDiff(Math.atan2(y - cy, x - cx), a)) < (o.arc || 1.3)); });
+  return n;
+}
+function explode(x, y, rad, mult, c, o = {}) {
+  fx.push({ k: 'flash', x, y, r: rad * 1.6, t: 0, life: .28, c }); fx.push({ k: 'ring', x, y, r0: 6, r1: rad * 1.15, t: 0, life: .4, c, w: 4, flat: true });
+  fx.push({ k: 'ring', x, y, r0: 2, r1: rad * .7, t: 0, life: .3, c: [255, 255, 255], w: 2, flat: true });
+  burst(x, y, rgbHex(c), 26, 170, .6); for (let i = 0; i < 10; i++) parts.push({ x: x + rnd(-8, 8), y: y + rnd(-4, 4), vx: rnd(-30, 30), vy: rnd(-40, -10), life: 1.6, c: 'rgba(90,80,100,', g: 0, smoke: true, r: 4 });
+  shakeIt(.22, 4); sfx.boom(); hitBreakables((px, py) => Math.hypot(px - x, py - y) < rad);
+  for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - x, m.y - 8 - y); if (d < rad) hitMob(m, mult * (1 - d / rad * .4), { a: Math.atan2(m.y - y, m.x - x), kb: 220, c, stun: o.stun }); }
+}
+function shoot(kind, a, o) {
+  const h = handWorld(), sp = o.sp || 400;
+  shots.push({ kind, x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
+}
+function handWorld() { const g = LOOK.gender, fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(g, fc, 3); const hx = P.face === 'left' ? 32 - h[0] : h[0]; return { x: P.x - 16 + hx, y: P.y - 44 + h[1] }; }
+function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; }
+function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; }
+function slashFx(a, r, c, big) { fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: r * .78, t: 0, life: big ? .24 : .18, c, big }); }
+
+// ---------------- attacks: what your weapon does
+function attack(aimA) {
+  if (busy() || P.cds.a > 0 || P.roll || P.dash || P.gift) return;
+  started || startGame();
+  const R = P.role ? ROLES[P.role] : null;
+  const a = aimA ?? autoAim(R && !R.melee ? 220 : 70); faceTo(a);
+  if (!R) {   // no weapon yet: a weak punch
+    P.cds.a = .45; swingAnim(a, .16, 'punch'); fx.push({ k: 'flash', x: P.x + Math.cos(a) * 16, y: P.y - 18 + Math.sin(a) * 12, r: 10, t: 0, life: .12, c: [255, 255, 255] });
+    if (!melee(a, 30, .4, { kb: 90, c: [255, 255, 255] })) sfx.swing();
+    tip('unarmed', 'Fists only for now. Lolo Tomas has a real weapon for you.'); return;
+  }
+  P.cds.a = R.cd[0];
+  if (P.role === 'knight') {
+    P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; P.comboT = .8; const fin = P.combo === 2;
+    swingAnim(a, fin ? .26 : .2); slashFx(a, R.melee + (fin ? 10 : 0), R.c, fin); sfx.swing();
+    if (fin) { P.kx += Math.cos(a) * 120; P.ky += Math.sin(a) * 120; shakeIt(.1, 2); }
+    melee(a, R.melee + (fin ? 10 : 0), fin ? 1.7 : 1, { kb: fin ? 280 : 140, arc: fin ? 1.6 : 1.3 });
+  } else if (P.role === 'engineer') {
+    swingAnim(a, .18); slashFx(a, R.melee, R.c, false); sfx.clank(); melee(a, R.melee, .9, { kb: 130 });
+    for (let i = 0; i < 4; i++) parts.push({ x: P.x + Math.cos(a) * 24, y: P.y - 16 + Math.sin(a) * 18, vx: rnd(-80, 80), vy: rnd(-120, -40), life: .35, c: '#FFE6A0', g: 300, glow: true });
+  } else if (P.role === 'warden') {
+    swingAnim(a, .28, 'smash'); sfx.thud(); shakeIt(.1, 2);
+    melee(a, R.melee, 1.1, { kb: 220 });
+    const hx = P.x + Math.cos(a) * 20, hy = P.y - 6 + Math.sin(a) * 14;
+    fx.push({ k: 'ring', x: hx, y: hy, r0: 4, r1: 24, t: 0, life: .3, c: R.c, w: 3, flat: true });
+    shots.push({ kind: 'rock', x: hx, y: hy - 4, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, a, life: .8, dmg: .7, r: 6, trail: [], hit: new Set(), pierce: true, spin: 0, delay: .08 });
+  } else if (P.role === 'archer') { castAnim(a, .18); shoot('arrow', a, { sp: 600, dmg: .9, life: .55, r: 5 }); sfx.arrow(); }
+  else if (P.role === 'mage') { castAnim(a, .22); shoot('bolt', a, { sp: 440, dmg: 1, life: .65, r: 6 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
+  else if (P.role === 'cleric') { castAnim(a, .22); shoot('orb', a, { sp: 280, dmg: .85, life: 1.2, r: 6, homing: true }); sfx.chime(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
+}
+
+// ---------------- skills (Q) and specials (F)
+function skill(slot) {
+  if (busy() || P.gift) return;
+  if (!P.role) { tip('noskill', 'Skills unlock when you get a weapon from Lolo Tomas.', true); return; }
+  if (P.cds[slot] > 0 || P.roll || P.dash) return;
+  const R = ROLES[P.role], a = autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
+  const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
+  shout(R.sk[q ? 1 : 2] + '!');
+  switch (P.role + (q ? 'Q' : 'F')) {
+    case 'knightQ': P.dash = { t: .2, a, sp: 430, hit: new Set() }; P.inv = Math.max(P.inv, .3); swingAnim(a, .2); sfx.dash(); break;
+    case 'knightF':
+      P.taunt = 5; sfx.thud(); shakeIt(.25, 3);
+      fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 140, r1: 10, t: 0, life: .45, c: [255, 120, 80], w: 4, flat: true }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 60, t: 0, life: .3, c: R.c });
+      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 150) { const aa = Math.atan2(P.y - m.y, P.x - m.x); m.kx = Math.cos(aa) * 220; m.ky = Math.sin(aa) * 220; m.angry = true; } }
+      break;
+    case 'archerQ': {
+      const m = nearestMob(null), tgt = m && Math.hypot(m.x - P.x, m.y - P.y) < 240 ? { x: m.x, y: m.y } : { x: P.x + Math.cos(a) * 110, y: P.y + Math.sin(a) * 90 };
+      zones.push({ k: 'rain', x: tgt.x, y: tgt.y, t: 0, life: 1.5, every: 0, c: R.c }); castAnim(-Math.PI / 2, .3); sfx.arrow(); break;
+    }
+    case 'archerF': {
+      const away = a + Math.PI; P.roll = { t: .34, dur: .34, a: away, sp: 300, fired: false, aim: a }; P.inv = Math.max(P.inv, .4); sfx.dash(); break;
+    }
+    case 'mageQ': castAnim(a, .3); shoot('fireball', a, { sp: 300, dmg: 2.2, life: 1, r: 9, explode: 54 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 26, t: 0, life: .2, c: R.c }); break;
+    case 'mageF': castAnim(-Math.PI / 2, .4); zones.push({ k: 'meteors', x: P.x, y: P.y, t: 0, life: 1.9, every: 0, n: 0, c: R.c }); fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .6, c: R.c, w: 18 }); sfx.boom(); break;
+    case 'wardenQ': {
+      const m = nearestMob(null), dist = m ? clamp(Math.hypot(m.x - P.x, m.y - P.y), 50, 200) : 130;
+      swingAnim(a, .3, 'smash'); shots.push({ kind: 'boulder', x: P.x, y: P.y - 4, sx: P.x, sy: P.y - 4, tx: P.x + Math.cos(a) * dist, ty: P.y - 4 + Math.sin(a) * dist, t: 0, dur: .55, a, life: 1, dmg: 2, r: 10, trail: [], hit: new Set(), explode: 52, stun: 1 }); sfx.thud(); break;
+    }
+    case 'wardenF':
+      swingAnim(Math.PI / 2, .3, 'smash'); shakeIt(.4, 5); sfx.boom();
+      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 8, r1: 70 + i * 30, t: -i * .1, life: .5, c: R.c, w: 5 - i, flat: true });
+      fx.push({ k: 'flash', x: P.x, y: P.y - 6, r: 90, t: 0, life: .3, c: R.c });
+      for (let i = 0; i < 24; i++) { const aa = i / 24 * 6.28; parts.push({ x: P.x + Math.cos(aa) * 20, y: P.y + Math.sin(aa) * 10, vx: Math.cos(aa) * 120, vy: Math.sin(aa) * 60 - 40, life: .6, c: '#8A7A68', g: 200 }); }
+      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 120) hitMob(m, 1.3, { stun: 1.8, kb: 240, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
+      break;
+    case 'engineerQ': {
+      const own = gadgets.filter((g) => g.kind === 'turret'); if (own.length >= 2) gadgets.splice(gadgets.indexOf(own[0]), 1);
+      const x = P.x + Math.cos(a) * 20, y = P.y + Math.sin(a) * 14 + 4;
+      gadgets.push({ kind: 'turret', x, y, life: 16, cd: .4, aim: a, build: .4 }); burst(x, y - 8, '#FFE6A0', 16, 120, .4); fx.push({ k: 'ring', x, y, r0: 2, r1: 22, t: 0, life: .3, c: R.c, w: 2, flat: true }); sfx.clank(); break;
+    }
+    case 'engineerF': {
+      const own = gadgets.filter((g) => g.kind === 'mine'); if (own.length >= 3) gadgets.splice(gadgets.indexOf(own[0]), 1);
+      gadgets.push({ kind: 'mine', x: P.x, y: P.y + 2, life: 40, arm: .6, t: 0 }); sfx.clank(); break;
+    }
+    case 'clericQ': {
+      const heal = 25 + 4 * P.lv; P.hp = Math.min(P.max, P.hp + heal); sfx.heal(); castAnim(-Math.PI / 2, .35);
+      floats.push({ x: P.x, y: P.y - 44, text: '+' + heal + ' HP', c: '#8CE05A', life: 1.1, s: 1.5, vy: -40 });
+      fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .8, c: R.c, w: 22 }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 10, r1: 80, t: 0, life: .5, c: R.c, w: 4, flat: true });
+      for (const m of mobs) { if (m.dead) continue; if (Math.hypot(m.x - P.x, m.y - P.y) < 80) hitMob(m, 1.2, { kb: 200, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
+      for (let i = 0; i < 20; i++) parts.push({ x: P.x + rnd(-14, 14), y: P.y + rnd(-4, 2), vx: rnd(-10, 10), vy: rnd(-90, -40), life: .9, c: pick(['#BDE6FF', '#FFFFFF', '#F6E7A6']), g: 0, glow: true });
+      break;
+    }
+    case 'clericF':
+      P.shield = { t: 6, hp: 40 + 5 * P.lv, max: 40 + 5 * P.lv }; P.regen = 6; sfx.heal(); castAnim(-Math.PI / 2, .35);
+      fx.push({ k: 'ring', x: P.x, y: P.y - 18, r0: 40, r1: 18, t: 0, life: .4, c: R.c, w: 3 }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 50, t: 0, life: .3, c: R.c });
+      break;
+  }
+  updateSkillUI();
+}
+function drink() {
+  if (P.pots <= 0 || P.hp >= P.max || busy()) return; P.pots--; P.hp = Math.min(P.max, P.hp + 40); sfx.drink();
+  floats.push({ x: P.x, y: P.y - 48, text: '+40 HP', c: '#8CE05A', life: 1, s: 1.3 }); burst(P.x, P.y - 18, '#E58FB8', 12, 60, .6);
+}
+function hurtPlayer(dmg, from) {
+  if (P.inv > 0 || P.roll || P.dash) return;
+  if (P.taunt > 0) dmg = Math.ceil(dmg / 2);
+  if (P.shield) { const ab = Math.min(P.shield.hp, dmg); P.shield.hp -= ab; dmg -= ab; fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 26, t: 0, life: .15, c: [150, 215, 255] }); if (P.shield.hp <= 0) P.shield = null; if (!dmg) { P.inv = .5; return; } }
+  P.hp -= dmg; P.inv = 0.9; sfx.hurt(); shakeIt(.18, 3);
+  const dx = P.x - from.x, dy = P.y - from.y, d = Math.hypot(dx, dy) || 1; P.kx = dx / d * 160; P.ky = dy / d * 160;
+  floats.push({ x: P.x, y: P.y - 48, text: '-' + dmg, c: '#FF7A66', life: .8, s: 1.3 });
+  if (P.hp <= 0) faint();
+}
+function faint() {
+  const lost = Math.floor(P.gold * .1); P.gold -= lost; P.hp = P.max; P.x = WORLD.spawn.x * T; P.y = WORLD.spawn.y * T; P.inv = 2; P.shield = null;
+  toast('You fainted', `Lolo Tomas dragged you back to town${lost ? ` (dropped ${lost} gold)` : ''}.`);
+}
+let toastT = 0;
+function toast(a, b) { $('toast').innerHTML = ''; const s = document.createElement('div'); s.textContent = a; const m = document.createElement('small'); m.textContent = b; $('toast').append(s, m); $('toast').style.display = 'block'; toastT = 2.8; }
+let tipT = 0; const tipsSeen = store.get('eldmere-tips2', {});
+function tip(id, text, again) { if ((tipsSeen[id] && !again) || tipT > 0) return; tipsSeen[id] = 1; store.set('eldmere-tips2', tipsSeen); $('tip').textContent = text; tipT = 4.5; }
