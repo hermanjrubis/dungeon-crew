@@ -75,7 +75,8 @@
       ctx.fillRect(Math.round(e.x), Math.round(e.y), e.s, e.s);
     }
     ctx.globalAlpha = 1;
-    // the floor and the march
+    // the floor and the march (not on short, sideways phone screens: it would run through the menu)
+    if (H < 520) return;
     const floorY = H - 18 * scale;
     ctx.fillStyle = 'rgba(8,5,12,.65)'; ctx.fillRect(0, floorY - 2 * scale, W, H - floorY + 2 * scale);
     ctx.fillStyle = 'rgba(242,165,65,.18)'; ctx.fillRect(0, floorY - 2 * scale, W, scale);

@@ -525,3 +525,67 @@ img { -webkit-user-drag: none; user-drag: none; }
 }
 /* the end screen's buttons stay on screen too */
 #end .end-buttons { position: sticky; bottom: -32px; z-index: 5; margin-bottom: -32px; padding: 14px 0 18px; background: linear-gradient(rgba(20,17,27,0), #14111B 35%); }
+
+/* ---------- phone controls in the dungeon (js/ui/touch.js) ---------- */
+body:not(.touch) #touch-pad { display: none; }
+#touch-pad { position: absolute; inset: 0; z-index: 4; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#touch-pad .tp-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 70%; pointer-events: auto; touch-action: none; }
+.tp-base { position: absolute; left: 96px; top: calc(100% - 96px); width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.22); background: radial-gradient(circle, rgba(255,255,255,.08), rgba(255,255,255,.02)); opacity: .55; transition: opacity .15s; }
+.tp-base.on { opacity: 1; transition: none; }
+.tp-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+  background: rgba(242,165,65,.85); border: 3px solid #FFE1A8; box-shadow: 0 3px 0 rgba(0,0,0,.4); }
+.tp-btn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 3px solid rgba(255,255,255,.35);
+  background: rgba(18,16,26,.78); color: #F4F0FF; font-family: var(--pixel); display: flex; align-items: center; justify-content: center;
+  flex-direction: column; padding: 0; line-height: 1; box-shadow: 0 4px 0 rgba(0,0,0,.45); -webkit-tap-highlight-color: transparent; }
+.tp-btn.down { transform: translateY(2px) scale(.95); box-shadow: 0 2px 0 rgba(0,0,0,.45); filter: brightness(1.3); }
+.tp-name { font-size: 15px; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-attack { right: 22px; bottom: 22px; width: 92px; height: 92px; background: rgba(229,83,75,.82); border-color: #FFB3A8; }
+.tp-attack .tp-name { font-size: 19px; }
+.tp-q { right: 126px; bottom: 16px; width: 66px; height: 66px; border-color: #9AD7F0; }
+.tp-space { right: 100px; bottom: 100px; width: 66px; height: 66px; border-color: #C9A8FF; }
+.tp-use { right: 26px; bottom: 128px; width: 58px; height: 58px; border-color: #F2C14E; color: #F2C14E; }
+.tp-small { width: 48px; height: 48px; border-radius: 12px; }
+.tp-small img { width: 28px; height: 28px; image-rendering: pixelated; }
+.tp-count { position: absolute; right: 3px; bottom: 1px; font-size: 14px; font-weight: normal; }
+.tp-small.empty { opacity: .45; }
+.tp-pot { right: 206px; bottom: 22px; } .tp-fea { right: 206px; bottom: 78px; }
+.tp-cd { position: absolute; inset: 0; border-radius: inherit; display: none; align-items: center; justify-content: center; font-style: normal;
+  font-size: 22px; background: rgba(0,0,0,.62); color: #fff; }
+.tp-btn.cooling .tp-cd { display: flex; }
+#touch-pad.downed .tp-btn:not(.tp-use) { opacity: .35; }
+/* phones show these buttons instead of the keyboard hints */
+body.touch .hud-hotbar, body.touch .hud-help { display: none; }
+body.touch #game-canvas canvas { cursor: default; }
+/* turn sideways */
+#touch-pad .rotate-note { display: none; position: fixed; inset: 0; z-index: 60; pointer-events: auto; background: rgba(8,6,12,.94);
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 24px; font-family: var(--pixel); font-size: 24px; color: #F4F0FF; }
+#touch-pad .rotate-note small { font-size: 16px; color: var(--text-2); }
+.rotate-phone { width: 46px; height: 80px; border: 4px solid #F2A541; border-radius: 10px; animation: rotate-phone 2.2s ease-in-out infinite; }
+@keyframes rotate-phone { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) { body.touch:not(.rotate-ok) #touch-pad .rotate-note { display: flex; } }
+/* short (sideways phone) screens: a smaller HUD so nothing overlaps */
+@media (max-height: 520px) {
+  #hud { font-size: 13px; }
+  .hud-box { padding: 5px 8px; border-radius: 8px; }
+  .hud-me { left: 8px; top: 6px; width: 210px; gap: 8px; } .hud-me img { width: 32px; height: 32px; }
+  .hud-bar { height: 8px; } .hud-bar > b { font-size: 11px; top: -3px; }
+  .hud-team { left: 8px; top: 62px; width: 150px; gap: 4px; }
+  .hud-room { right: 8px; top: 6px; gap: 3px; } .hud-room .room-title, .hud-gold { font-size: 15px; } .room-dots span { width: 18px; height: 9px; }
+  .hud-pause-btn { top: 6px; right: 196px; width: 38px; height: 38px; border-radius: 8px; }
+  .stage-title { font-size: 54px; } .stage-sub { font-size: 16px; }
+  .hud-down { top: 30%; font-size: 14px; padding: 10px 16px; }
+  .tp-attack { width: 80px; height: 80px; right: 16px; bottom: 14px; }
+  .tp-q { right: 106px; bottom: 10px; width: 58px; height: 58px; } .tp-space { right: 86px; bottom: 82px; width: 58px; height: 58px; }
+  .tp-use { right: 18px; bottom: 106px; width: 52px; height: 52px; }
+  .tp-pot { right: 176px; bottom: 14px; } .tp-fea { right: 176px; bottom: 68px; }
+  .tp-base { left: 84px; top: calc(100% - 84px); }
+}
+
+/* short screens (a phone held sideways): a smaller title so the name box and buttons fit */
+@media (max-height: 520px) {
+  #menu { padding: 18px 24px 24px; gap: 24px; align-content: flex-start; }
+  #menu .title { font-size: clamp(48px, 13vh, 72px); text-shadow: 3px 3px 0 #9A5A1C, 5px 5px 0 #0B0810; }
+  #menu .menu-main { gap: 10px; }
+  #menu .lead { font-size: 16px; margin: 0; }
+}

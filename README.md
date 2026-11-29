@@ -84,6 +84,12 @@ and open `dist/` with any static file server.
 
 If everyone goes down, the room starts over.
 
+**On a phone or tablet** (`client/js/ui/touch.js`): hold the phone sideways (portrait shows a "turn sideways" screen
+with a Fullscreen button). Drag anywhere on the left to move; the right side has Attack, both skills, Use (hold:
+revive or light a torch), Potion and Feather, with cooldowns and counts. Attacks and skills aim at the nearest monster
+(or the way you're walking). The buttons make the same input as the keyboard, so the server doesn't know the
+difference. On a touchscreen laptop, moving the mouse hides the buttons and the mouse aims again.
+
 ## How the code is organized
 
 ```

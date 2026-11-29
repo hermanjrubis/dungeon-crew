@@ -148,21 +148,32 @@
     currentInput() {
       const k = this.keys;
       const p = this.input.activePointer;
-      const from = this.me || { x: W / 2, y: H / 2 };
+      const t = window.TouchPad && TouchPad.active ? TouchPad : null;   // phone controls (ui/touch.js)
+      const stick = t ? t.keys() : {};
+      const held = t ? t.held : {};
+      const aim = this.aimNow();
       return {
-        up: k.W.isDown || k.UP.isDown,
-        down: k.S.isDown || k.DOWN.isDown,
-        left: k.A.isDown || k.LEFT.isDown,
-        right: k.D.isDown || k.RIGHT.isDown,
-        attack: p.isDown,
-        q: this.skillKey('q', k.Q.isDown),
-        space: this.skillKey('space', k.SPACE.isDown),
-        dist: Math.round(Math.hypot(p.worldX - from.x, p.worldY - from.y)),
-        interact: k.E.isDown,
-        use1: k.ONE.isDown,
-        use2: k.TWO.isDown,
-        aim: Math.atan2(p.worldY - from.y, p.worldX - from.x)
+        up: k.W.isDown || k.UP.isDown || !!stick.up,
+        down: k.S.isDown || k.DOWN.isDown || !!stick.down,
+        left: k.A.isDown || k.LEFT.isDown || !!stick.left,
+        right: k.D.isDown || k.RIGHT.isDown || !!stick.right,
+        attack: p.isDown || !!held.attack,
+        q: this.skillKey('q', k.Q.isDown || !!held.q),
+        space: this.skillKey('space', k.SPACE.isDown || !!held.space),
+        dist: Math.round(aim.dist),
+        interact: k.E.isDown || !!held.interact,
+        use1: k.ONE.isDown || !!held.use1,
+        use2: k.TWO.isDown || !!held.use2,
+        aim: aim.angle
       };
+    }
+
+    // Where I'm aiming: the mouse, or on a phone the nearest monster (else the way I walk).
+    aimNow() {
+      const from = this.me || { x: W / 2, y: H / 2 };
+      if (window.TouchPad && TouchPad.active && !TouchPad.mouse) return TouchPad.touchAim(this.me, latest ? latest.enemies : [], TouchPad.lastAngle);
+      const p = this.input.activePointer;
+      return { angle: Math.atan2(p.worldY - from.y, p.worldX - from.x), dist: Math.hypot(p.worldX - from.x, p.worldY - from.y) };
     }
 
     // Area skills (Arrow Rain, Meteor Shower) are aimed while the key is held and
@@ -187,8 +198,7 @@
       if (!me || me.downed || !this.me || snap.transition) return;
       const hero = DC.data.HEROES[me.heroClass];
       const g = this.statusLayer;
-      const p = this.input.activePointer;
-      const aim = Math.atan2(p.worldY - this.me.y, p.worldX - this.me.x);
+      const { angle: aim, dist: aimDist } = this.aimNow();
       const ready = performance.now() >= localNext.attack;
       const alpha = ready ? 0.55 : 0.18;
       const color = parseInt((DC.data.COLORS[me.color] || '#FFFFFF').slice(1), 16);
@@ -210,7 +220,7 @@
       for (const key of ['q', 'space']) {
         const s = hero[key];
         if (!this.aiming || !this.aiming[key] || s.reach === undefined) continue;
-        const d = Math.min(s.reach, Math.hypot(p.worldX - this.me.x, p.worldY - this.me.y));
+        const d = Math.min(s.reach, aimDist);
         const x = this.me.x + cx * d, y = this.me.y + cy * d;
         const ok = performance.now() >= localNext[key];
         const c = ok ? 0xffe48a : 0x8c84a3;
