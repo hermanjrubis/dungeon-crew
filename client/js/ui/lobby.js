@@ -189,9 +189,12 @@
   }
 
   window.Lobby = {
+    // a short notice above the buttons (e.g. a crewmate took the Deepwell)
+    flash(text) { $('lobby-error').textContent = text; },
     setPending(choice) {
       pending = choice;
       try { sessionStorage.setItem('dc-pending-pick', JSON.stringify(choice)); } catch (e) { /* ignore */ }
+      if (state) render(state);   // already in a room (a party from Eldmere): pick right away
     },
     init() {
       $('lock-btn').addEventListener('click', () => {

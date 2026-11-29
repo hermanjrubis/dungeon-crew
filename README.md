@@ -148,7 +148,15 @@ plus XP for the floor, your kills and the stars) in `localStorage`; finishing th
 next time Eldmere is open it collects it: Lolo welcomes you back, your town gold and level go up, and the quest
 "Go down the Deepwell" is done. **Back to Eldmere** on the end screen takes you straight there.
 
-- **Edit the town:** change `tools/town/src/` (page markup in `head.html`, code in `part1-7.js`), then run
+**Walk around with your crew.** Press **P** (or the *Party* button) in Eldmere to create a party and share its
+4-letter code, or type a friend's code to join. A party is a normal room still in the lobby, so everyone in it sees
+each other walking around town with name tags, levels and weapons, and on both maps. **G** waves. When anyone goes
+down the Deepwell, the whole party moves to the lobby together, each with their own hero already picked. The town
+only talks to the game page (`dc:here`, `dc:wave`, `dc:party-create` / `-join` / `-leave`); `client/js/main.js`
+relays to the server, and `server/town.js` checks and forwards `town:here`, `town:wave` and `town:descend` to the
+party only.
+
+- **Edit the town:** change `tools/town/src/` (page markup in `head.html`, code in `part1-8.js`), then run
   `python3 tools/town/build.py`. Don't edit `client/town/town.js` by hand: the build overwrites it.
 - **Redraw the map or the characters:** `python3 tools/town/build.py --art` (needs Python with Pillow and numpy).
   `gen/world2.py` draws the map, houses and props, `gen/map_objects.py` places chests, pots and herbs, and

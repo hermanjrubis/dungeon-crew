@@ -32,7 +32,7 @@ let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = fal
 let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
 const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
 const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
-const busy = () => dialog || lookOpen || rolesOpen || bigOpen;
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen;
 
 // ---------------- progression (balancing formulas)
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
@@ -211,7 +211,8 @@ function act() {
   }
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
-    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Gather a crew of up to 4 and go down as a ${ROLES[P.role].name}?`], null, null,
+    const crew = PARTY.code ? PARTY.members.length : 0;
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Gather a crew of up to 4 and go down as a ${ROLES[P.role].name}?`], null, null,
       [{ label: 'Go down', fn: goDungeon }, { label: 'Not yet', fn: null }]);
   }
   openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();

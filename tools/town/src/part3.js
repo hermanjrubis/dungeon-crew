@@ -109,6 +109,7 @@ addEventListener('keydown', (e) => {
   if (lookOpen) { if (k === 'escape' || k === 'c') closeLook(); return; }
   if (rolesOpen) { if (k === 'escape') closeRoles(); return; }
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
+  if (partyOpen) { if (k === 'escape') closeParty(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
   else if (k === ' ' || k === 'j') attack();
@@ -118,6 +119,8 @@ addEventListener('keydown', (e) => {
   if (k === 'c') openLook();
   if (k === 'm') openBigMap();
   if (k === 'n') showMap = !showMap;
+  if (k === 'p') openParty();
+  if (k === 'g') doWave();
   if (k === 't') fast = !fast;
   if (k === 'h' || k === '?') toggleHelp();
   if (k === 'escape' && dialog) { if (dialog.choices) closeDialogWith(null); else nextDialog(); }
@@ -130,7 +133,7 @@ function toggleHelp() { const h = $('helpcard'); h.style.display = h.style.displ
 $('hclose').addEventListener('click', toggleHelp);
 $('hmenu').addEventListener('click', () => { toggleHelp(); embedded ? toParent({ type: 'dc:menu' }) : toast('Main menu', 'Open Eldmere from the Dungeon Crew main menu.'); }); $('bH').addEventListener('click', toggleHelp);
 $('dialog').addEventListener('click', () => nextDialog());
-tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap());
+tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap()); tap('bY', () => openParty());
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
 cv.addEventListener('mousedown', (e) => { unlock(); if (dialog) return nextDialog(); const w = toWorld(e.clientX, e.clientY); attack(Math.atan2(w.y - (P.y - 18), w.x - P.x)); });
 cv.addEventListener('touchstart', (e) => { unlock(); const t = e.changedTouches[0]; joy = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 }; if (dialog) nextDialog(); }, { passive: true });

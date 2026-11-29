@@ -8,6 +8,7 @@
 //   server  -> browser  { e: 'game:snapshot', d: { ... } }       (an event)
 const { Lobby } = require('./lobby');
 const { Game } = require('./game');
+const { townHandlers } = require('./town');
 
 const DEBUG_GOLD = { 2: 300, 3: 500, 4: 900 };
 
@@ -51,8 +52,14 @@ function createHub({ debug = {} } = {}) {
     if (game.phase === 'shop') sendShop(room);
   }
 
+  // Eldmere parties: positions, waves and taking the Deepwell together (server/town.js)
+  const town = townHandlers({ lobby, sendTo });
+
   // What each message does. `reply` answers the sender.
   const handlers = {
+    'town:here': town['town:here'],
+    'town:wave': town['town:wave'],
+    'town:descend': town['town:descend'],
     'room:create': (id, p, reply) => joined(id, lobby.createRoom(id, p.name), reply),
     'room:join': (id, p, reply) => joined(id, lobby.joinRoom(id, p.name, p.code), reply),
     'lobby:pick': (id, p, reply) => {
@@ -139,6 +146,7 @@ function createHub({ debug = {} } = {}) {
 
     disconnect(id) {
       clients.delete(id);
+      town.forget(id);
       const room = lobby.leave(id);
       if (!room) return;
       if (room.game) {

@@ -14,7 +14,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 GEN, SRC, OUT = os.path.join(HERE, 'gen'), os.path.join(HERE, 'src'), os.path.join(ROOT, 'client', 'town')
-ORDER = (1, 2, 3, 4, 5, 7, 6)   # part7 defines things that part6 draws
+ORDER = (1, 2, 3, 4, 5, 7, 8, 6)   # part7 and part8 define things that part6 draws
 
 if '--art' in sys.argv:
     for script in ('world2.py', 'map_objects.py', 'avatar2_export.py'):

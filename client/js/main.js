@@ -63,12 +63,49 @@
   // "Back to Eldmere" on the end screen reloads the page with ?to=eldmere (leaving the room), then opens the town
   if (new URLSearchParams(location.search).get('to') === 'eldmere') { history.replaceState(null, '', location.pathname); Town.open(); }
   document.getElementById('town-btn').addEventListener('click', () => Town.open());
-  window.addEventListener('message', (e) => {
+
+  // A party in Eldmere is a room that has not started yet: the town tells us where you are,
+  // we pass it to the server, and pass your crewmates back to the town.
+  let party = null;     // the last lobby state while in a room
+  let myTown = null;    // my last town position, role and look
+  const toTown = (msg) => {
+    const f = document.getElementById('town-frame');
+    if (f && f.getAttribute('src') && f.contentWindow) f.contentWindow.postMessage(msg, location.origin);
+  };
+  const partyMsg = () => (party && party.phase === 'lobby'
+    ? { type: 'dc:party', code: party.code, me: Net.id, hostId: party.hostId, members: party.players.map((p) => ({ id: p.id, name: p.name, heroClass: p.heroClass, color: p.color })) }
+    : { type: 'dc:party', code: null, me: Net.id, members: [] });
+  const saveName = (name) => { try { localStorage.setItem('dc-name', name); } catch (e) { /* ignore */ } document.getElementById('name-input').value = name; };
+  Net.on('lobby:state', (s) => { party = s; toTown(partyMsg()); });
+  Net.on('disconnect', () => { party = null; toTown(partyMsg()); });
+  Net.on('town:peer', (d) => toTown({ type: 'dc:peer', ...d }));
+  Net.on('town:wave', (d) => toTown({ type: 'dc:wave', id: d.id }));
+  Net.on('town:descend', (d) => {
+    // someone in the party took the Deepwell: everyone goes to the lobby together, with their own role
+    if (myTown && HERO_NAMES[myTown.role]) Lobby.setPending({ heroClass: myTown.role, color: myTown.color });
+    if (App.screen === 'town' || App.screen === 'menu') App.show('lobby');
+    if (d.by !== Net.id) Lobby.flash && Lobby.flash(`${d.name} took the Deepwell. Pick your hero and lock in!`);
+  });
+
+  window.addEventListener('message', async (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;
     const d = e.data;
     if (d.type === 'dc:menu') App.show('menu');
+    if (d.type === 'dc:hello') toTown(partyMsg());
+    if (d.type === 'dc:here') { myTown = d; if (party && party.phase === 'lobby') Net.townHere({ x: d.x, y: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look }); }
+    if (d.type === 'dc:wave' && party) Net.townWave();
+    if (d.type === 'dc:party-create' || d.type === 'dc:party-join') {
+      const name = String(d.name || '').trim().slice(0, 16);
+      if (!name) return toTown({ type: 'dc:party-result', ok: false, error: 'Type your name first.' });
+      saveName(name);
+      const res = d.type === 'dc:party-create' ? await Net.create(name) : await Net.join(name, String(d.code || '').trim());
+      toTown({ type: 'dc:party-result', ok: !!res.ok, error: res.error || '' });
+    }
+    if (d.type === 'dc:party-leave') location.href = location.pathname + '?to=eldmere';   // leaving a room = a fresh connection
     if (d.type === 'dc:dungeon' && HERO_NAMES[d.heroClass]) {
-      // The Deepwell: remember the role so the lobby picks it, then make or join a room.
+      myTown = { ...(myTown || {}), role: d.heroClass, color: d.color };
+      if (party && party.phase === 'lobby') { Net.townDescend(); return; }   // the whole party goes
+      // Solo: remember the role so the lobby picks it, then make or join a room.
       Lobby.setPending({ heroClass: d.heroClass, color: d.color });
       App.show('menu');
       Menu.showNote(`Your ${HERO_NAMES[d.heroClass]} is ready to go down the Deepwell. Create a room, or join a friend's with their code.`);

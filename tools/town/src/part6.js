@@ -13,8 +13,8 @@ const NPC_LOOKS = {
   'Wandering Delver': { gender: 'boy', hair: 'wolf', hair_c: '#1E1A22', eyes: 'sharp', fit: 'ranger', main: '#4A3A2A', trim: '#8A5A34', pants: '#2A2A34', boots: '#2A2230', skin: '#C98E62', eye: '#C8452E', acc: 'cape', acc_c: '#3A3446', hat: 'hood', hat_c: '#3A3446' },
 };
 const WIDLE = { sword: [.35, .5, -.35], wrench: [.35, .5, -.35], hammer: [.55, .75, -.55], staff: [.1, .15, -.1], holy: [.1, .15, -.1], bow: [0, 0, 0] };
-function weaponAngle(wn, fc, flip) {
-  const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2, an = P.anim;
+function weaponAngle(wn, fc, flip, an = P.anim) {
+  const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2;
   if (!an || an.kind === 'punch') return WIDLE[wn][ix];
   const p = 1 - an.t / an.dur;
   if (an.kind === 'swing' || an.kind === 'smash') {
@@ -33,7 +33,7 @@ function drawAvatar(set, g, x, y, face, f, o = {}) {
   ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
   if (o.rot) { ctx.translate(0, -18); ctx.rotate(o.rot); ctx.translate(0, 18); }
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-  const W = o.weapon, wa = W ? weaponAngle(W, fc, flip) : 0;
+  const W = o.weapon, wa = W ? weaponAngle(W, fc, flip, o.peer ? null : P.anim) : 0;
   if (W && fc === 'up') drawWeapon(W, g, fc, f, wa);
   ctx.drawImage(set[fc][f], -17, -45);
   if (W && fc !== 'up') drawWeapon(W, g, fc, f, wa);
@@ -172,6 +172,7 @@ function draw(now) {
   for (const p of POTS) if (Math.abs(p.x - P.x) < 500 && Math.abs(p.y - P.y) < 350) list.push({ pot: p, x: p.x, y: p.y - (p.broken ? 30 : 0) });
   for (const g of gadgets) if (g.kind === 'turret') list.push({ gad: g, x: g.x, y: g.y });
   for (const s of shots) if (s.kind === 'rock' || s.kind === 'boulder') list.push({ shot: s, x: s.x, y: s.y + 6 });
+  for (const p of livePeers()) list.push({ peer: p, x: p.x, y: p.y });
   list.push({ me: true, x: P.x, y: P.y });
   list.sort((a, b) => a.y - b.y);
   const g = LOOK.gender, W = P.role && !P.gift ? ROLES[P.role].weapon : null;
@@ -191,6 +192,7 @@ function draw(now) {
       continue;
     }
     if (s.ped) { drawPedestal(s.ped, now); continue; }
+    if (s.peer) { drawPeer(s.peer, now); continue; }
     if (s.chest) { drawChest(s.chest, now); continue; }
     if (s.pot) { drawPot(s.pot); continue; }
     if (s.gad) { drawGadget(s.gad, now); continue; }
@@ -259,7 +261,7 @@ function draw(now) {
   }
   // glowing things sit on top of the night so they really shine
   additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
-  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now);
+  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawPeerTags(now);
   // floating numbers: they pop, then drift
   ctx.textAlign = 'center';
   for (const f of floats) {
@@ -307,6 +309,7 @@ function draw(now) {
     ctx.strokeStyle = '#5A4E78'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(mx, my, mw, mh);
     ctx.strokeStyle = 'rgba(244,240,255,.8)'; ctx.lineWidth = dpr; ctx.strokeRect(mx + cx / WPX * mw, my + cy / WPY * mh, vw / WPX * mw, vh / WPY * mh);
     ctx.fillStyle = '#E5534B'; for (const m of mobs) if (!m.dead) { const k = m.type === 'king' ? 3 : 1; ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(mx + m.x / WPX * mw - dpr * k, my + m.y / WPY * mh - dpr * k, 2 * dpr * k, 2 * dpr * k); }
+    for (const p of livePeers()) { ctx.fillStyle = '#14101C'; ctx.fillRect(mx + p.x / WPX * mw - 3 * dpr, my + p.y / WPY * mh - 3 * dpr, 6 * dpr, 6 * dpr); ctx.fillStyle = '#9AD7F0'; ctx.fillRect(mx + p.x / WPX * mw - 2 * dpr, my + p.y / WPY * mh - 2 * dpr, 4 * dpr, 4 * dpr); }
     for (const c of CHESTS) if (chestState.seen[c.i] && !chestState.open[c.i]) { ctx.fillStyle = '#FFE68A'; ctx.fillRect(mx + c.x / WPX * mw - 2 * dpr, my + c.y / WPY * mh - 2 * dpr, 4 * dpr, 3 * dpr); }
     if (qt) { ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(mx + qt.x / WPX * mw, my + qt.y / WPY * mh, (4 + Math.sin(now / 200) * 1.5) * dpr, 0, 7); ctx.stroke(); }
     ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.arc(mx + P.x / WPX * mw, my + P.y / WPY * mh, 3.5 * dpr, 0, 7); ctx.fill();
@@ -340,7 +343,7 @@ function frame(now) {
   for (let i = 0; i < 8; i++) spawnMob('sporecap');
   updateSkillUI(true);
   claimRewards();
-  window.__eld = { trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
+  window.__eld = { PARTY, openParty, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);
     rows.forEach((r, j) => r.forEach(([lk, fc, f], i) => { const g = lk.gender || 'boy'; const img = composeAvatar({ gender: g, ...PRESETS[g][0][1], ...lk }, fc, f || 0); x.drawImage(img, i * 36 * sc, j * 50 * sc, 34 * sc, 48 * sc); }));
