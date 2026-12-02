@@ -69,6 +69,21 @@ Long ago a star fell on Starfall Hill and shattered into six **Heart Shards** th
 
 If you fall in the dungeon, you go back to the village inn and keep your progress and gold (no game over).
 
+## Story dungeons are adventures, not square rooms (Drei, Dec 2)
+
+Story dungeons are **one big explorable map per floor**, not a row of same-size square rooms:
+- **Areas of different sizes and shapes:** a small entrance, a long low gallery, a huge cavern, a tall side grotto, dead ends. Walls follow the rock, they are not straight boxes.
+- **Winding paths** between areas: narrow ledges, tunnels, a bridge over a chasm, pools to walk around.
+- **The camera follows the hero.** A **minimap** shows what you have explored, with fog over what you haven't.
+- **Things to find:** chests in side areas, quest items (like Glowcaps), shortcuts, an optional elite.
+- Each area gets a name as you enter it ("The Great Cavern"), and some get a story line.
+- Monsters stand in groups in each area. Some areas close behind you until the group is beaten.
+- The **boss lair** is still its own arena, so the existing boss fights keep working.
+- Built from each floor's existing tiles, monsters and traps. Maps are hand-made as text grids (like today's rooms, just bigger and any shape), one per floor.
+- Crew runs keep today's rooms.
+
+Mock: canvas boards S1-S7 ("Story mode mock"), including S4 for this.
+
 ## Travel and the road
 
 - **World map:** a painted map with the six places and the roads between them. Tap a place you have opened, and your hero walks the road there (a few seconds).
