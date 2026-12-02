@@ -194,13 +194,13 @@ const ROLES = {
   archer: { name: 'Archer', weapon: 'bow', wname: 'Windstring Bow', tag: 'Long range · fast', c: [170, 240, 140], hex: '#8CE05A', cd: [.36, 6, 4],
     sk: ['Arrow', 'Arrow Rain', 'Dodge Roll'], atk: 'Fast arrows that fly far', q: 'A storm of arrows falls on a spot', f: 'Roll away untouchable, then fire 3 arrows' },
   mage: { name: 'Mage', weapon: 'staff', wname: 'Ember Staff', tag: 'Range · big area damage', c: [255, 150, 60], hex: '#FF8A2A', cd: [.5, 5, 12],
-    sk: ['Fire Bolt', 'Fireball', 'Meteors'], atk: 'Fire bolts', q: 'A fireball that explodes on a group', f: 'Meteors crash down around you' },
+    sk: ['Fire Bolt', 'Fireball', 'Meteor Shower'], atk: 'Fire bolts', q: 'A fireball that explodes on a group', f: 'Meteors crash down around you' },
   warden: { name: 'Warden', weapon: 'hammer', wname: 'Stonewake Hammer', tag: 'Close range · stuns', c: [120, 235, 160], hex: '#5EC88A', cd: [.58, 6, 10], melee: 42,
     sk: ['Smash', 'Boulder Toss', 'Quake Stomp'], atk: 'Hammer smash that sends a rock rolling', q: 'Throw a huge boulder that crushes a group', f: 'A shockwave that stuns everything around you' },
   engineer: { name: 'Engineer', weapon: 'wrench', wname: 'Gearbreaker Wrench', tag: 'Gadgets · traps', c: [255, 205, 100], hex: '#E8C878', cd: [.4, 7, 5], melee: 40,
     sk: ['Wrench', 'Turret', 'Mine'], atk: 'Quick wrench swings', q: 'Build a turret that shoots for you (up to 2)', f: 'Drop a mine that blows up on contact (up to 3)' },
   cleric: { name: 'Cleric', weapon: 'holy', wname: 'Moonlit Staff', tag: 'Healing · support', c: [150, 215, 255], hex: '#7AC8F0', cd: [.46, 7, 14],
-    sk: ['Light Orb', 'Mending Light', 'Moon Blessing'], atk: 'Light orbs that seek monsters', q: 'Heal yourself and burn monsters near you', f: 'A moon shield that blocks damage and heals you' },
+    sk: ['Light Orb', 'Mending Light', 'Moonlight Blessing'], atk: 'Light orbs that seek monsters', q: 'Heal yourself and burn monsters near you', f: 'A moon shield that blocks damage and heals you' },
 };
 const ROLE_ORDER = ['knight', 'archer', 'mage', 'warden', 'engineer', 'cleric'];
 // the Circle of Callings on Starfall Hill: six pedestals around the sealed Rift Gate (tile coordinates)

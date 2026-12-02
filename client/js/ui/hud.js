@@ -149,6 +149,22 @@
   const mouseSvg = (side) => `<svg class="mouse" width="14" height="20" viewBox="0 0 7 10" aria-label="${side === 'l' ? 'Left click' : 'Right click'}"><path d="M1 0h5v1h1v8h-1v1h-5v-1h-1v-8h1z" fill="#120D0B"/><path d="M1 1h5v8h-5z" fill="#D8C3A6"/><path d="${side === 'l' ? 'M1 1h2v3h-2z' : 'M4 1h2v3h-2z'}" fill="#F28A1E"/><path d="M3 1h1v3h-1z" fill="#7A6656"/></svg>`;
   const MOUSE = { l: mouseSvg('l'), r: mouseSvg('r') };
 
+  // My portrait: the head of my own avatar (the look I made in town), cropped from its first frame.
+  const faces = {};
+  function avatarFace(me) {
+    const sc = window.GameView && GameView.scene && GameView.scene();
+    if (!sc || !sc.lookOf) return null;
+    const key = sc.avatarTexture(sc.lookOf(me));
+    if (!key) return null;
+    if (!faces[key]) {
+      const src = sc.textures.get(key).getSourceImage(), c = document.createElement('canvas');
+      c.width = 28; c.height = 28; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+      x.drawImage(src, 3, 1, 28, 28, 0, 0, 28, 28);
+      faces[key] = c.toDataURL();
+    }
+    return { k: key, url: faces[key] };
+  }
+
   // Cooldowns sweep away like a clock, with the seconds left on top.
   function sweep(node, num, seconds, full) {
     const on = seconds > 0.05;
@@ -189,7 +205,9 @@
       if (!me) return;
       const hero = HEROES[me.heroClass];
 
-      refs.meImg.src = `assets/${me.heroClass}-${me.color}.png`;
+      const face = avatarFace(me);
+      if (face) { if (refs.meImg.dataset.k !== face.k) { refs.meImg.src = face.url; refs.meImg.dataset.k = face.k; } }
+      else refs.meImg.src = `assets/${me.heroClass}-${me.color}.png`;
       refs.meName.textContent = me.name;
       refs.meLevel.textContent = `· Lv ${me.level} ${hero.name}`;
       bar(refs.hpFill, refs.hpText, me.hp, me.maxHp);
@@ -215,7 +233,7 @@
       }).join('');
       refs.gold.textContent = `${me.gold}`;
 
-      refs.atkName.textContent = { knight: 'Sword', archer: 'Arrow', mage: 'Bolt', warden: 'Rock', engineer: 'Wrench', cleric: 'Light' }[me.heroClass] || 'Attack';
+      refs.atkName.textContent = hero.attack.name || 'Attack';
       refs.qName.textContent = hero.q.name;
       refs.spName.textContent = hero.space.name;
       sweep(refs.atkCd, refs.atkNum, me.cd.attack, hero.attack.cd);

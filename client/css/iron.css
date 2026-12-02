@@ -177,9 +177,9 @@ body.touch #game-canvas canvas { cursor: default; }
 
 /* the action bar: one iron bar, the same keys in town and dungeon */
 .hud-hotbar { display: flex !important; align-items: flex-end; gap: 6px !important; padding: 6px 8px !important; }
-.act { position: relative; width: 78px; height: 72px; background: var(--iron-well); border: 2px solid var(--iron); box-shadow: inset 0 0 0 2px var(--iron-ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px; }
+.act { position: relative; width: 88px; height: 72px; background: var(--iron-well); border: 2px solid var(--iron); box-shadow: inset 0 0 0 2px var(--iron-ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px; }
 .act canvas, .act img.px-icon { width: 32px; height: 32px; image-rendering: pixelated; margin-bottom: 4px; }
-.act-name { font-family: 'Jersey 15', monospace; font-size: 15px; line-height: 1; color: var(--sand); max-width: 74px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-name { font-family: 'Jersey 15', monospace; font-size: 15px; line-height: 1; color: var(--sand); max-width: 84px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .act-key { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; align-items: center; z-index: 2; }
 .act-key kbd { display: inline-block; min-width: 20px; height: 20px; padding: 0 4px; background: var(--iron-ink); color: var(--cream); border: 2px solid var(--iron-hi); border-radius: 0; font: 15px/16px 'Jersey 15', monospace; text-align: center; box-shadow: none; }
 .act-key .mouse { display: block; filter: drop-shadow(0 0 0 #120D0B); }

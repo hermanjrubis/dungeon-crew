@@ -178,7 +178,7 @@
         $('.tp-space .tp-ico').src = url(DC.skillIcons.skillIcon(me.heroClass, 'f'));
         $('.tp-attack .tp-ico').src = DC.icons.iconUrl('weapon', me.heroClass);
       }
-      $('.tp-attack .tp-name').textContent = ATTACK[me.heroClass] || 'Attack';
+      $('.tp-attack .tp-name').textContent = (hero && hero.attack.name) || ATTACK[me.heroClass] || 'Attack';
       if (hero) { $('.tp-q .tp-name').textContent = hero.q.name; $('.tp-space .tp-name').textContent = hero.space.name; }
       cd($('.tp-attack'), me.cd.attack); cd($('.tp-q'), me.cd.q); cd($('.tp-space'), me.cd.space);
       $('.tp-pot .tp-count').textContent = me.potions; $('.tp-fea .tp-count').textContent = me.feathers;
