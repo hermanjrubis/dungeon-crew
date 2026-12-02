@@ -521,6 +521,7 @@ class Game {
   }
 
   spawnCrowd() {
+    if (this.room.cave) return;   // a cave already holds a whole floor's monsters
     const crowd = (this.floor && this.floor.crowd) || 1;
     const normal = this.enemies.filter((e) => !e.boss && !e.summonedBy);
     const extra = Math.round(normal.length * (crowd - 1));
