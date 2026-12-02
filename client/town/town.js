@@ -58,6 +58,8 @@ const NAMES = {
   round: 'Round', sparkle: 'Sparkle', sharp: 'Sharp', happy: 'Happy', sleepy: 'Sleepy',
   tunic: 'Tunic', armor: 'Armor', robe: 'Robe', coat: 'Long coat', hoodie: 'Hoodie', ranger: 'Ranger', vest: 'Vest', noble: 'Noble', dress: 'Dress', battle: 'Battle skirt',
   none: 'None', cape: 'Cape', scarf: 'Scarf', beanie: 'Beanie', bandana: 'Bandana', hood: 'Hood', cap: 'Cap', cat: 'Cat ears',
+  afro: 'Afro', buzz: 'Buzz cut', undercut: 'Undercut', longtail: 'Long tail', drills: 'Drill curls', fierce: 'Fierce', wide: 'Wide',
+  crown: 'Crown', witch: 'Witch hat', helmet: 'Helmet', headband: 'Headband', flower: 'Flower', glasses: 'Glasses', eyepatch: 'Eye patch', mask: 'Cloth mask',
 };
 // ready-made looks, eight per category
 const PRESETS = {
@@ -369,8 +371,29 @@ function swatches(field, list) {
 }
 function row(title, content) { const r = document.createElement('div'); r.className = 'row'; const b = document.createElement('b'); b.textContent = title; r.append(b, content); return r; }
 function opts(nodes) { const w = document.createElement('div'); w.className = 'opts'; w.append(...nodes); return w; }
-function openLook() { lookOpen = true; $('look').style.display = 'flex'; renderLook(); }
-function closeLook() { lookOpen = false; $('look').style.display = 'none'; store.set('eldmere-look4', LOOK); buildHero(); }
+// Your first look is free. After that, changing it costs gold (trying things on is free; you pay on Done).
+const LOOK_PRICE = 40;
+let lookBefore = null;
+const lookMade = () => store.get('eldmere-look-made', false) || store.get('eldmere-look4', null) !== null;
+function lookNote(warn) {
+  const n = $('lnote'); n.classList.toggle('warn', !!warn);
+  if (!lookMade()) n.innerHTML = 'Your first look is <b>free</b>. After this, a new look costs <b>' + LOOK_PRICE + ' gold</b>.';
+  else if (warn) n.innerHTML = 'You need <b>' + LOOK_PRICE + ' gold</b> to change your look (you have ' + P.gold + '). Press Cancel to keep your old look.';
+  else n.innerHTML = 'A new look costs <b>' + LOOK_PRICE + ' gold</b>. You have <b>' + P.gold + '</b>. Trying things on is free.';
+}
+function openLook() { lookOpen = true; lookBefore = JSON.stringify(LOOK); $('look').style.display = 'flex'; lookNote(); renderLook(); }
+function shutLook() { lookOpen = false; $('look').style.display = 'none'; buildHero(); }
+function cancelLook() { if (lookBefore) LOOK = JSON.parse(lookBefore); shutLook(); }
+function closeLook() {
+  const changed = JSON.stringify(LOOK) !== lookBefore;
+  if (changed && lookMade()) {
+    if (P.gold < LOOK_PRICE) { lookNote(true); sfx.thud(); return; }
+    P.gold -= LOOK_PRICE; store.set('eldmere-gold', P.gold); sfx.coin();
+    floats.push({ x: P.x, y: P.y - 60, text: '-' + LOOK_PRICE + ' gold', c: '#F2C14E', life: 1.4, s: 1.3, vy: -30 });
+  }
+  if (changed || !lookMade()) { store.set('eldmere-look4', LOOK); store.set('eldmere-look-made', true); }
+  shutLook();
+}
 function renderLook() {
   const g = LOOK.gender, lk = curLook(), box = $('lookopts'); box.innerHTML = '';
   for (const b of $('gtabs').children) b.classList.toggle('on', b.dataset.g === g);
@@ -389,6 +412,7 @@ function renderLook() {
     box.append(row('Eyes', opts(AV.eyes.map((e) => iconBtn('eyes', e, NAMES[e], crop(composeAvatar(v({ eyes: e }), 'down', 0), 6, 10, 22, 14, 22, 14), lk.eyes === e)))));
     box.append(row('Eye color', swatches('eye', PAL.eye)));
     box.append(row('Skin tone', swatches('skin', PAL.skin)));
+    box.append(row('Glasses, patch or mask', opts(AV.faces.map((f) => iconBtn('face', f, NAMES[f], crop(composeAvatar(v({ face: f }), 'down', 0), 3, 6, 28, 22, 28, 22), (lk.face || 'none') === f)))));
   }
   if (lookCat === 'outfit') {
     const list = g === 'boy' ? AV.boyFits : AV.girlFits;
@@ -417,9 +441,10 @@ $('lookopts').addEventListener('click', (e) => {
   renderLook(); sfx.talk();
 });
 $('ldone').addEventListener('click', closeLook);
+$('lcancel').addEventListener('click', cancelLook);
 $('lrand').addEventListener('click', () => {
   const g = LOOK.gender;
-  LOOK[g] = { hair: pick(g === 'boy' ? AV.boyHair : AV.girlHair), eyes: pick(AV.eyes), fit: pick(g === 'boy' ? AV.boyFits : AV.girlFits), acc: pick(AV.accs), hat: Math.random() < .5 ? 'none' : pick(AV.hats), hat_c: pick(PAL.hat_c),
+  LOOK[g] = { hair: pick(g === 'boy' ? AV.boyHair : AV.girlHair), eyes: pick(AV.eyes), face: Math.random() < .75 ? 'none' : pick(AV.faces), fit: pick(g === 'boy' ? AV.boyFits : AV.girlFits), acc: pick(AV.accs), hat: Math.random() < .5 ? 'none' : pick(AV.hats), hat_c: pick(PAL.hat_c),
     skin: pick(PAL.skin), hair_c: pick(PAL.hair_c), eye: pick(PAL.eye), main: pick(PAL.main), trim: pick(PAL.trim), pants: pick(PAL.pants), boots: pick(PAL.boots), acc_c: pick(PAL.acc_c) };
   renderLook();
 });
@@ -461,7 +486,7 @@ function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60
 // ---------------- input
 addEventListener('keydown', (e) => {
   unlock(); const k = e.key.toLowerCase(); keys[k] = true;
-  if (lookOpen) { if (k === 'escape' || k === 'c') closeLook(); return; }
+  if (lookOpen) { if (k === 'escape') cancelLook(); else if (k === 'c') closeLook(); return; }
   if (rolesOpen) { if (k === 'escape') closeRoles(); return; }
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
   if (partyOpen) { if (k === 'escape') closeParty(); return; }
@@ -606,8 +631,9 @@ function shoot(kind, a, o) {
   shots.push({ kind, x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
 }
 function handWorld() { const g = LOOK.gender, fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(g, fc, 3); const hx = P.face === 'left' ? 32 - h[0] : h[0]; return { x: P.x - 16 + hx, y: P.y - 44 + h[1] }; }
-function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; }
-function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; }
+// After an attack the weapon stays in hand for a moment (P.stance), then goes back on the back.
+function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; P.stance = 1.4; }
+function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; P.stance = 1.4; }
 function slashFx(a, r, c, big) { fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: r * .78, t: 0, life: big ? .24 : .18, c, big }); }
 
 // ---------------- attacks: what your weapon does
@@ -883,13 +909,14 @@ function update(dt) {
     const sp = (run ? 150 : 92) * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
     tryMove(vx, vy);
     if (!P.anim) P.face = Math.abs(vy) > Math.abs(vx) * 0.9 ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
-    const before = Math.floor(P.t / 0.28); P.t += dt * (run ? 1.6 : 1);
+    const before = Math.floor(P.t / 0.28); P.t += Math.hypot(vx, vy) / 50;   // walk frames follow the distance walked, so feet don't skate
     if (run && Math.floor(P.t / 0.28) !== before) parts.push({ x: P.x + rnd(-4, 4), y: P.y - 1, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .4, c: 'rgba(200,180,140,', g: 0, smoke: true, r: 2 });
   } else P.t = 0;
   if (P.kx || P.ky) { tryMove(P.kx * dt, P.ky * dt); P.kx *= 0.82; P.ky *= 0.82; if (Math.abs(P.kx) + Math.abs(P.ky) < 2) P.kx = P.ky = 0; }
   for (const k of ['a', 'q', 'f']) P.cds[k] = Math.max(0, P.cds[k] - dt);
   P.comboT = Math.max(0, P.comboT - dt); P.inv = Math.max(0, P.inv - dt); P.taunt = Math.max(0, P.taunt - dt);
   if (P.anim) { P.anim.t -= dt; if (P.anim.t <= 0) P.anim = null; }
+  if (P.stance > 0) P.stance -= dt;
   if (P.shield) { P.shield.t -= dt; if (P.shield.t <= 0) P.shield = null; }
   if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 4); if (Math.random() < dt * 8) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -24, life: .6, c: '#BDE6FF', g: 0, glow: true }); }
   if (P.hp < P.max && P.inv <= 0) P.hp = Math.min(P.max, P.hp + dt * 1.5);
@@ -1625,15 +1652,24 @@ function drawWeapon(name, g, fc, f, ang) {
   const h = handAt(g, fc, f), [i, px, py] = AV.wpiv[name];
   ctx.save(); ctx.translate(-16 + h[0], -44 + h[1]); ctx.rotate(ang); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -px, -py, 24, 24); ctx.restore();
 }
+function drawWeaponAt(name, hx, hy, ang) {
+  const [i, px, py] = AV.wpiv[name];
+  ctx.save(); ctx.translate(-16 + hx, -44 + hy); ctx.rotate(ang); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -px, -py, 24, 24); ctx.restore();
+}
 function drawAvatar(set, g, x, y, face, f, o = {}) {
   const fc = face === 'left' || face === 'right' ? 'side' : face, flip = face === 'left';
   ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
   if (o.rot) { ctx.translate(0, -18); ctx.rotate(o.rot); ctx.translate(0, 18); }
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-  const W = o.weapon, wa = W ? weaponAngle(W, fc, flip, o.peer ? null : P.anim) : 0;
-  if (W && fc === 'up') drawWeapon(W, g, fc, f, wa);
+  // Walking bounce: a pixel lower on the stride frames. Out of a fight the weapon rides on the back.
+  if (f === 1 || f === 2) ctx.translate(0, 1);
+  const W = o.weapon, inHand = W && !o.peer && (P.anim || P.stance > 0), wa = inHand ? weaponAngle(W, fc, flip, P.anim) : 0;
+  const back = W && !inHand ? DC.avatar.BACK[W][fc] : null;
+  const dw = () => back ? drawWeaponAt(W, back[0], back[1], back[2]) : drawWeapon(W, g, fc, f, wa);
+  const behind = back ? fc !== 'up' : fc === 'up';
+  if (W && behind) dw();
   ctx.drawImage(set[fc][f], -17, -45);
-  if (W && fc !== 'up') drawWeapon(W, g, fc, f, wa);
+  if (W && !behind) dw();
   ctx.restore(); ctx.globalAlpha = 1;
 }
 const BEAMS = {};

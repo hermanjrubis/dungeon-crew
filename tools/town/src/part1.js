@@ -59,6 +59,8 @@ const NAMES = {
   round: 'Round', sparkle: 'Sparkle', sharp: 'Sharp', happy: 'Happy', sleepy: 'Sleepy',
   tunic: 'Tunic', armor: 'Armor', robe: 'Robe', coat: 'Long coat', hoodie: 'Hoodie', ranger: 'Ranger', vest: 'Vest', noble: 'Noble', dress: 'Dress', battle: 'Battle skirt',
   none: 'None', cape: 'Cape', scarf: 'Scarf', beanie: 'Beanie', bandana: 'Bandana', hood: 'Hood', cap: 'Cap', cat: 'Cat ears',
+  afro: 'Afro', buzz: 'Buzz cut', undercut: 'Undercut', longtail: 'Long tail', drills: 'Drill curls', fierce: 'Fierce', wide: 'Wide',
+  crown: 'Crown', witch: 'Witch hat', helmet: 'Helmet', headband: 'Headband', flower: 'Flower', glasses: 'Glasses', eyepatch: 'Eye patch', mask: 'Cloth mask',
 };
 // ready-made looks, eight per category
 const PRESETS = {

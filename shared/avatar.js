@@ -21,7 +21,7 @@
     const g = lk.gender, acc = lk.acc || 'none', hat = lk.hat || 'none', fr = (p) => `${p}|${acc}|${facing}|${f}`;
     const order = [acc !== 'none' && fr('accB'), `hairB|${lk.hair}|${facing}`, `body|${g}|${facing}|${f}`, `fit|${g}|${lk.fit}|${facing}|${f}`, `head|${facing}`,
       facing !== 'up' && `eyes|${lk.eyes}|${facing}`, lk.beard && facing !== 'up' && `beard|${facing}`, acc !== 'none' && fr('accM'),
-      `hairF|${lk.hair}|${facing}`, hat !== 'none' && `hat|${hat}|${facing}`, acc !== 'none' && fr('accF')];
+      `hairF|${lk.hair}|${facing}`, lk.face && lk.face !== 'none' && facing !== 'up' && `face|${lk.face}|${facing}`, hat !== 'none' && `hat|${hat}|${facing}`, acc !== 'none' && fr('accF')];
     for (const k of order) {
       if (!k || !(k in AV.index)) continue;
       const i = AV.index[k]; x.drawImage(ATLAS, (i % AV.cols) * 32, Math.floor(i / AV.cols) * 46, 32, 46, 1, 1, 32, 46);
@@ -63,6 +63,17 @@
   const WIDLE = { sword: [0.35, 0.5, -0.35], wrench: [0.35, 0.5, -0.35], hammer: [0.55, 0.75, -0.55], staff: [0.1, 0.15, -0.1], holy: [0.1, 0.15, -0.1], bow: [0, 0, 0] };
   // The arc of a melee swing, by facing: from, to.
   const SWING = { down: [-0.5, 3.1], side: [-1.3, 2.6], up: [0.5, -3.0] };
+  // Where a weapon rests on the back while walking (x, y on the 32x46 layer, angle), per facing.
+  // Out of a fight the weapon is carried on the back, so it never crosses the face.
+  const P = Math.PI;
+  const BACK = {
+    sword: { down: [25, 31, 0.5], side: [10, 31, -0.55], up: [7, 31, -0.5] },
+    wrench: { down: [25, 31, 0.5], side: [10, 31, -0.55], up: [7, 31, -0.5] },
+    hammer: { down: [25, 32, 0.4], side: [10, 32, -0.45], up: [7, 32, -0.4] },
+    staff: { down: [25, 30, 0.45], side: [10, 30, -0.45], up: [7, 30, -0.45] },
+    holy: { down: [25, 30, 0.45], side: [10, 30, -0.45], up: [7, 30, -0.45] },
+    bow: { down: [22, 31, 0.6], side: [10, 31, -0.5], up: [10, 31, -0.6] }
+  };
   const CLASS_WEAPON = { knight: 'sword', archer: 'bow', mage: 'staff', warden: 'hammer', engineer: 'wrench', cleric: 'holy' };
 
   // A ready-made look per class, for heroes who never visited the town.
@@ -75,5 +86,5 @@
     cleric: { gender: 'girl', hair: 'long', hair_c: '#E8E4DA', eyes: 'happy', fit: 'robe', main: '#F4F0E8', trim: '#7AC8F0', acc: 'none', acc_c: '#B8402E', hat: 'hood', hat_c: '#E8E4DA', skin: '#FBE3CF', eye: '#3E7AC8', pants: '#3A3452', boots: '#8A5A34' }
   };
 
-  return { compose, sheet, facingOf, deriveChain, hexRgb, toHex, mixc, WIDLE, SWING, CLASS_WEAPON, DEFAULT_LOOKS, FRAME_W, FRAME_H, FEET, FACINGS };
+  return { compose, sheet, facingOf, deriveChain, hexRgb, toHex, mixc, WIDLE, SWING, BACK, CLASS_WEAPON, DEFAULT_LOOKS, FRAME_W, FRAME_H, FEET, FACINGS };
 });

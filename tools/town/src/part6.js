@@ -28,15 +28,24 @@ function drawWeapon(name, g, fc, f, ang) {
   const h = handAt(g, fc, f), [i, px, py] = AV.wpiv[name];
   ctx.save(); ctx.translate(-16 + h[0], -44 + h[1]); ctx.rotate(ang); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -px, -py, 24, 24); ctx.restore();
 }
+function drawWeaponAt(name, hx, hy, ang) {
+  const [i, px, py] = AV.wpiv[name];
+  ctx.save(); ctx.translate(-16 + hx, -44 + hy); ctx.rotate(ang); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -px, -py, 24, 24); ctx.restore();
+}
 function drawAvatar(set, g, x, y, face, f, o = {}) {
   const fc = face === 'left' || face === 'right' ? 'side' : face, flip = face === 'left';
   ctx.save(); ctx.translate(Math.round(x), Math.round(y)); if (flip) ctx.scale(-1, 1);
   if (o.rot) { ctx.translate(0, -18); ctx.rotate(o.rot); ctx.translate(0, 18); }
   if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-  const W = o.weapon, wa = W ? weaponAngle(W, fc, flip, o.peer ? null : P.anim) : 0;
-  if (W && fc === 'up') drawWeapon(W, g, fc, f, wa);
+  // Walking bounce: a pixel lower on the stride frames. Out of a fight the weapon rides on the back.
+  if (f === 1 || f === 2) ctx.translate(0, 1);
+  const W = o.weapon, inHand = W && !o.peer && (P.anim || P.stance > 0), wa = inHand ? weaponAngle(W, fc, flip, P.anim) : 0;
+  const back = W && !inHand ? DC.avatar.BACK[W][fc] : null;
+  const dw = () => back ? drawWeaponAt(W, back[0], back[1], back[2]) : drawWeapon(W, g, fc, f, wa);
+  const behind = back ? fc !== 'up' : fc === 'up';
+  if (W && behind) dw();
   ctx.drawImage(set[fc][f], -17, -45);
-  if (W && fc !== 'up') drawWeapon(W, g, fc, f, wa);
+  if (W && !behind) dw();
   ctx.restore(); ctx.globalAlpha = 1;
 }
 const BEAMS = {};

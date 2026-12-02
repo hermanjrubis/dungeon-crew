@@ -7,10 +7,12 @@ const { CLASSES } = require('../shared/data');
 const LOOK_OPTIONS = {
   gender: ['boy', 'girl'],
   hair: ['spiky', 'short', 'messy', 'swept', 'fluffy', 'wolf', 'curly', 'mohawk', 'parted', 'topknot',
-    'long', 'bob', 'twintails', 'ponytail', 'sidetail', 'bun', 'braid', 'pixie', 'wavy', 'hime', 'spacebuns', 'curls'],
+    'long', 'bob', 'twintails', 'ponytail', 'sidetail', 'bun', 'braid', 'pixie', 'wavy', 'hime', 'spacebuns', 'curls',
+    'afro', 'buzz', 'undercut', 'longtail', 'drills'],
   fit: ['tunic', 'armor', 'robe', 'coat', 'hoodie', 'ranger', 'vest', 'noble', 'ninja', 'jacket', 'overalls', 'kimono', 'dress', 'battle', 'sailor'],
-  eyes: ['round', 'sparkle', 'sharp', 'happy', 'sleepy'],
-  hat: ['none', 'beanie', 'bandana', 'hood', 'cap', 'cat'],
+  eyes: ['round', 'sparkle', 'sharp', 'happy', 'sleepy', 'fierce', 'wide'],
+  hat: ['none', 'beanie', 'bandana', 'hood', 'cap', 'cat', 'crown', 'witch', 'helmet', 'headband', 'flower'],
+  face: ['none', 'glasses', 'eyepatch', 'mask'],
   acc: ['none', 'cape', 'scarf']
 };
 const COLOR_FIELDS = ['hair_c', 'main', 'trim', 'acc_c', 'hat_c', 'skin', 'eye', 'pants', 'boots'];

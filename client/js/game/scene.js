@@ -99,18 +99,30 @@
     }
 
     // Pose the avatar: which way it faces, walk frames, and where the weapon is in the swing.
-    poseAvatar(s, p, pos, walking, time, gender, bob) {
-      const A = DC.avatar, S = AV_SCALE, face = A.facingOf(p.aim), fc = face.fc, flip = face.flip;
+    poseAvatar(s, p, pos, walking, time, gender) {
+      let bob = 0;
+      const A = DC.avatar, S = AV_SCALE;
       const act = s.act && time < s.act.until ? s.act : null;
-      const f = act ? 3 : walking && !p.downed ? [1, 0, 2, 0][Math.floor(time / 130) % 4] : 0;
+      // out of a fight the weapon rides on the back; it comes out for an attack and stays out a moment
+      const inHand = !!act || time < (s.act ? s.act.until + 1400 : 0);
+      // walk frames follow the distance walked (about 7 pixels of the avatar per frame), so feet don't skate
+      const dx = s.lastX === undefined ? 0 : pos.x - s.lastX, dy = s.lastY === undefined ? 0 : pos.y - s.lastY;
+      s.walkD = (s.walkD || 0) + Math.hypot(dx, dy);
+      if (Math.hypot(dx, dy) > 0.4) s.moveAng = Math.atan2(dy, dx);
+      s.lastX = pos.x; s.lastY = pos.y;
+      // in a fight you face where you aim; just walking, you face where you walk (no moonwalking)
+      const face = A.facingOf(inHand || !walking || s.moveAng === undefined ? p.aim : s.moveAng), fc = face.fc, flip = face.flip;
+      const f = act ? 3 : walking && !p.downed ? [1, 0, 2, 0][Math.floor((s.walkD || 0) / (7 * S)) % 4] : 0;
+      bob = f === 1 || f === 2 ? S : 0;   // a pixel lower on the stride frames
       const fi = A.FACINGS.indexOf(fc) * 4 + f;
       s.body.setFrame(fi).setPosition(pos.x, pos.y + 18 + bob).setScale(flip ? -S : S, S);
       s.body.setAngle(p.downed ? (flip ? -80 : 80) : 0);
       // the weapon, in the hand of this frame
       const AV = this.cache.json.get('avatar'), name = A.CLASS_WEAPON[p.heroClass] || 'sword';
-      const h = AV.hands[`${gender}|${fc}|${f}`] || AV.hands[`boy|${fc}|${f}`], piv = AV.wpiv[name];
+      const back = inHand ? null : A.BACK[name][fc];
+      const h = back || AV.hands[`${gender}|${fc}|${f}`] || AV.hands[`boy|${fc}|${f}`], piv = AV.wpiv[name];
       const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2;
-      let ang = A.WIDLE[name][ix];
+      let ang = back ? back[2] : A.WIDLE[name][ix];
       if (act) {
         const k = 1 - (act.until - time) / (act.until - act.at);
         if (name === 'bow' || name === 'staff' || name === 'holy') {
@@ -126,7 +138,7 @@
       s.weapon.setFrame(piv[0]).setOrigin(piv[1] / 24, piv[2] / 24)
         .setPosition(pos.x + dir * (-16 + h[0]) * S, pos.y + 18 + bob + (-44 + h[1]) * S)
         .setScale(dir * S, S).setRotation(dir * ang)
-        .setDepth(fc === 'up' ? 2.9 : 3.1).setVisible(!p.downed).setAlpha(s.body.alpha);
+        .setDepth((back ? fc !== 'up' : fc === 'up') ? 2.9 : 3.1).setVisible(!p.downed).setAlpha(s.body.alpha);
     }
 
     // One Phaser animation per sheet and action (walk, attack...).
@@ -979,9 +991,8 @@
           : this.spriteFor(id, `${p.heroClass}-${p.color}`, isMe ? p.name + ' (you)' : p.name, DC.data.COLORS[p.color]);
         const walking = this.moving(s, pos.x, pos.y, time);
         if (s.avatar) {
-          const bob = walking && !p.downed ? -Math.abs(Math.sin(time / 95)) * 3 : 0;
           s.body.setAlpha(p.downed ? 0.6 : p.rolling ? 0.85 : 1);
-          this.poseAvatar(s, p, pos, walking, time, look.gender, bob);
+          this.poseAvatar(s, p, pos, walking, time, look.gender);
           if (walking && !p.downed && time - (s.dustAt || 0) > 190) { s.dustAt = time; this.fx.burst(pos.x + (Math.random() - 0.5) * 10, pos.y + 16, 0x9a8a74, 2, 'dust'); }
           if (isMe && walking && !p.downed && !p.rolling && time - (s.stepAt || 0) > 270 && window.Sound) { s.stepAt = time; Sound.play('step'); }
         } else if (s.sheet) {

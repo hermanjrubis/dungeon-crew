@@ -264,6 +264,19 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #loading b { font: 34px/1 'Tiny5', monospace; color: #F2B33D; text-shadow: 3px 3px 0 #000; }
 #loading .track { width: min(320px, 70vw); height: 16px; border: 3px solid #4A3D34; background: #120D0B; box-shadow: inset 0 0 0 2px #2A211C; }
 #loading .track i { display: block; height: 100%; width: 4%; background: #F28A1E; box-shadow: inset 0 -3px 0 #A84C0C; transition: width .2s; }
+#lnote { margin: 6px 0 0; text-align: center; font-size: 16px; color: #D8C3A6; max-width: 200px; }
+#lnote b { color: #F2B33D; font-weight: normal; }
+#lnote.warn { color: #FF8A6A; }
+/* the top-left card keeps one size: the clock and the name don't push it around */
+#hud { width: 300px; min-width: 0 !important; box-sizing: border-box; }
+#hud .hinfo { flex: 1; min-width: 0; }
+#hud .hname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#clock { display: inline-block; min-width: 92px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px), (max-height: 500px) { #hud { width: 236px; max-width: 236px; } #clock { min-width: 80px; } }
+#lprev .actions { flex-wrap: wrap; gap: 6px !important; max-width: 200px; margin: 0 auto; }
+#lprev .actions button { padding-left: 10px !important; padding-right: 10px !important; min-width: 0 !important; flex: 1 1 auto; }
+#lprev #ldone { flex-basis: 100%; }
+#look button.ghost { background: #4A3D34 !important; color: #FFF0D6 !important; box-shadow: inset 0 -3px 0 #2A211C, 0 0 0 2px #120D0B !important; }
 </style>
 </head>
 <body>
@@ -286,7 +299,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="skills" class="ui"><div class="sk" id="skA"><b aria-label="Left click"><svg width="12" height="17" viewBox="0 0 7 10" style="display:inline-block;vertical-align:-3px"><path d="M1 0h5v1h1v8h-1v1h-5v-1h-1v-8h1z" fill="#120D0B"/><path d="M1 1h5v8h-5z" fill="#D8C3A6"/><path d="M1 1h2v3h-2z" fill="#F28A1E"/><path d="M3 1h1v3h-1z" fill="#7A6656"/></svg></b><canvas width="16" height="16"></canvas><span>Attack</span><i></i></div><div class="sk" id="skQ"><b aria-label="Right click or Q"><svg width="12" height="17" viewBox="0 0 7 10" style="display:inline-block;vertical-align:-3px"><path d="M1 0h5v1h1v8h-1v1h-5v-1h-1v-8h1z" fill="#120D0B"/><path d="M1 1h5v8h-5z" fill="#D8C3A6"/><path d="M4 1h2v3h-2z" fill="#F28A1E"/><path d="M3 1h1v3h-1z" fill="#7A6656"/></svg> Q</b><canvas width="16" height="16"></canvas><span>Skill</span><i></i><em></em></div><div class="sk" id="skF"><b>Space</b><canvas width="16" height="16"></canvas><span>Special</span><i></i><em></em></div><div class="sk" id="skP"><b>R</b><canvas width="16" height="16"></canvas><span>Potion</span><em id="skPn"></em></div></div>
 <div id="look" class="ui modal"><div class="panel frame">
   <div class="lhead"><h2>Your hero</h2><div class="tabs" id="gtabs"><button data-g="boy"><canvas width="22" height="22"></canvas>Boy</button><button data-g="girl"><canvas width="22" height="22"></canvas>Girl</button></div></div>
-  <div id="lprev"><canvas id="lookc" width="34" height="48"></canvas><div><small>Turns and walks so you can see every side</small><div class="actions" style="justify-content:center"><button id="lrand" class="ghost">Random</button><button id="ldone">Done</button></div></div></div>
+  <div id="lprev"><canvas id="lookc" width="34" height="48"></canvas><div><small>Turns and walks so you can see every side</small><div class="actions" style="justify-content:center"><button id="lrand" class="ghost">Random</button><button id="lcancel" class="ghost">Cancel</button><button id="ldone">Done</button></div><p id="lnote"></p></div></div>
   <div><div class="tabs" id="cats"></div><div id="lookopts"></div></div>
 </div></div>
 <div id="bigmap" class="ui modal"><div class="panel frame"><h2>Map of Eldmere</h2><canvas id="bmc" width="576" height="384"></canvas><div class="legend" id="legend"></div><div class="actions"><button id="bmclose">Close</button></div></div></div>

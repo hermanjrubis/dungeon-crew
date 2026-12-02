@@ -158,13 +158,14 @@ function update(dt) {
     const sp = (run ? 150 : 92) * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
     tryMove(vx, vy);
     if (!P.anim) P.face = Math.abs(vy) > Math.abs(vx) * 0.9 ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
-    const before = Math.floor(P.t / 0.28); P.t += dt * (run ? 1.6 : 1);
+    const before = Math.floor(P.t / 0.28); P.t += Math.hypot(vx, vy) / 50;   // walk frames follow the distance walked, so feet don't skate
     if (run && Math.floor(P.t / 0.28) !== before) parts.push({ x: P.x + rnd(-4, 4), y: P.y - 1, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .4, c: 'rgba(200,180,140,', g: 0, smoke: true, r: 2 });
   } else P.t = 0;
   if (P.kx || P.ky) { tryMove(P.kx * dt, P.ky * dt); P.kx *= 0.82; P.ky *= 0.82; if (Math.abs(P.kx) + Math.abs(P.ky) < 2) P.kx = P.ky = 0; }
   for (const k of ['a', 'q', 'f']) P.cds[k] = Math.max(0, P.cds[k] - dt);
   P.comboT = Math.max(0, P.comboT - dt); P.inv = Math.max(0, P.inv - dt); P.taunt = Math.max(0, P.taunt - dt);
   if (P.anim) { P.anim.t -= dt; if (P.anim.t <= 0) P.anim = null; }
+  if (P.stance > 0) P.stance -= dt;
   if (P.shield) { P.shield.t -= dt; if (P.shield.t <= 0) P.shield = null; }
   if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 4); if (Math.random() < dt * 8) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -24, life: .6, c: '#BDE6FF', g: 0, glow: true }); }
   if (P.hp < P.max && P.inv <= 0) P.hp = Math.min(P.max, P.hp + dt * 1.5);

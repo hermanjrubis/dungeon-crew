@@ -14,8 +14,29 @@ function swatches(field, list) {
 }
 function row(title, content) { const r = document.createElement('div'); r.className = 'row'; const b = document.createElement('b'); b.textContent = title; r.append(b, content); return r; }
 function opts(nodes) { const w = document.createElement('div'); w.className = 'opts'; w.append(...nodes); return w; }
-function openLook() { lookOpen = true; $('look').style.display = 'flex'; renderLook(); }
-function closeLook() { lookOpen = false; $('look').style.display = 'none'; store.set('eldmere-look4', LOOK); buildHero(); }
+// Your first look is free. After that, changing it costs gold (trying things on is free; you pay on Done).
+const LOOK_PRICE = 40;
+let lookBefore = null;
+const lookMade = () => store.get('eldmere-look-made', false) || store.get('eldmere-look4', null) !== null;
+function lookNote(warn) {
+  const n = $('lnote'); n.classList.toggle('warn', !!warn);
+  if (!lookMade()) n.innerHTML = 'Your first look is <b>free</b>. After this, a new look costs <b>' + LOOK_PRICE + ' gold</b>.';
+  else if (warn) n.innerHTML = 'You need <b>' + LOOK_PRICE + ' gold</b> to change your look (you have ' + P.gold + '). Press Cancel to keep your old look.';
+  else n.innerHTML = 'A new look costs <b>' + LOOK_PRICE + ' gold</b>. You have <b>' + P.gold + '</b>. Trying things on is free.';
+}
+function openLook() { lookOpen = true; lookBefore = JSON.stringify(LOOK); $('look').style.display = 'flex'; lookNote(); renderLook(); }
+function shutLook() { lookOpen = false; $('look').style.display = 'none'; buildHero(); }
+function cancelLook() { if (lookBefore) LOOK = JSON.parse(lookBefore); shutLook(); }
+function closeLook() {
+  const changed = JSON.stringify(LOOK) !== lookBefore;
+  if (changed && lookMade()) {
+    if (P.gold < LOOK_PRICE) { lookNote(true); sfx.thud(); return; }
+    P.gold -= LOOK_PRICE; store.set('eldmere-gold', P.gold); sfx.coin();
+    floats.push({ x: P.x, y: P.y - 60, text: '-' + LOOK_PRICE + ' gold', c: '#F2C14E', life: 1.4, s: 1.3, vy: -30 });
+  }
+  if (changed || !lookMade()) { store.set('eldmere-look4', LOOK); store.set('eldmere-look-made', true); }
+  shutLook();
+}
 function renderLook() {
   const g = LOOK.gender, lk = curLook(), box = $('lookopts'); box.innerHTML = '';
   for (const b of $('gtabs').children) b.classList.toggle('on', b.dataset.g === g);
@@ -34,6 +55,7 @@ function renderLook() {
     box.append(row('Eyes', opts(AV.eyes.map((e) => iconBtn('eyes', e, NAMES[e], crop(composeAvatar(v({ eyes: e }), 'down', 0), 6, 10, 22, 14, 22, 14), lk.eyes === e)))));
     box.append(row('Eye color', swatches('eye', PAL.eye)));
     box.append(row('Skin tone', swatches('skin', PAL.skin)));
+    box.append(row('Glasses, patch or mask', opts(AV.faces.map((f) => iconBtn('face', f, NAMES[f], crop(composeAvatar(v({ face: f }), 'down', 0), 3, 6, 28, 22, 28, 22), (lk.face || 'none') === f)))));
   }
   if (lookCat === 'outfit') {
     const list = g === 'boy' ? AV.boyFits : AV.girlFits;
@@ -62,9 +84,10 @@ $('lookopts').addEventListener('click', (e) => {
   renderLook(); sfx.talk();
 });
 $('ldone').addEventListener('click', closeLook);
+$('lcancel').addEventListener('click', cancelLook);
 $('lrand').addEventListener('click', () => {
   const g = LOOK.gender;
-  LOOK[g] = { hair: pick(g === 'boy' ? AV.boyHair : AV.girlHair), eyes: pick(AV.eyes), fit: pick(g === 'boy' ? AV.boyFits : AV.girlFits), acc: pick(AV.accs), hat: Math.random() < .5 ? 'none' : pick(AV.hats), hat_c: pick(PAL.hat_c),
+  LOOK[g] = { hair: pick(g === 'boy' ? AV.boyHair : AV.girlHair), eyes: pick(AV.eyes), face: Math.random() < .75 ? 'none' : pick(AV.faces), fit: pick(g === 'boy' ? AV.boyFits : AV.girlFits), acc: pick(AV.accs), hat: Math.random() < .5 ? 'none' : pick(AV.hats), hat_c: pick(PAL.hat_c),
     skin: pick(PAL.skin), hair_c: pick(PAL.hair_c), eye: pick(PAL.eye), main: pick(PAL.main), trim: pick(PAL.trim), pants: pick(PAL.pants), boots: pick(PAL.boots), acc_c: pick(PAL.acc_c) };
   renderLook();
 });
@@ -106,7 +129,7 @@ function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60
 // ---------------- input
 addEventListener('keydown', (e) => {
   unlock(); const k = e.key.toLowerCase(); keys[k] = true;
-  if (lookOpen) { if (k === 'escape' || k === 'c') closeLook(); return; }
+  if (lookOpen) { if (k === 'escape') cancelLook(); else if (k === 'c') closeLook(); return; }
   if (rolesOpen) { if (k === 'escape') closeRoles(); return; }
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
   if (partyOpen) { if (k === 'escape') closeParty(); return; }

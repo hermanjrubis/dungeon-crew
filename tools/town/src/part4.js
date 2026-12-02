@@ -82,8 +82,9 @@ function shoot(kind, a, o) {
   shots.push({ kind, x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
 }
 function handWorld() { const g = LOOK.gender, fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(g, fc, 3); const hx = P.face === 'left' ? 32 - h[0] : h[0]; return { x: P.x - 16 + hx, y: P.y - 44 + h[1] }; }
-function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; }
-function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; }
+// After an attack the weapon stays in hand for a moment (P.stance), then goes back on the back.
+function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; P.stance = 1.4; }
+function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; P.stance = 1.4; }
 function slashFx(a, r, c, big) { fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: r * .78, t: 0, life: big ? .24 : .18, c, big }); }
 
 // ---------------- attacks: what your weapon does

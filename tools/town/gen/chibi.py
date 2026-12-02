@@ -49,6 +49,8 @@ def eyes(g, style, iris, skin, facing):
         'sharp': ['......', 'KKKKKK', 'KWDDIK', '.IDDL.', '..LL..', '......'],
         'sleepy': ['......', '......', '......', 'KKKKKK', '.IDDI.', '......'],
         'sparkle': ['.KKKK.', 'KKKKKK', 'KWWDIK', 'KWDDIK', 'KILWLK', '.KLLK.'],
+        'fierce': ['KK....', '.KKKKK', '.WDDIK', '.IDDL.', '..LL..', '......'],
+        'wide': ['.KKKK.', 'KWWKKK', 'KWDDIK', 'KDDDIK', 'KIDDLK', '.KKKK.'],
     }
     pal = {'K': K, 'W': W_, 'I': I, 'L': L, 'D': D}
     p = pats[style]
@@ -72,7 +74,12 @@ HAIR_STYLES = ['spiky', 'fluffy', 'long', 'bob', 'twintails', 'sidetail', 'short
 BOY_HAIR = ['spiky', 'short', 'messy', 'swept', 'fluffy', 'wolf', 'curly', 'mohawk', 'parted', 'topknot']
 GIRL_HAIR = ['long', 'bob', 'twintails', 'ponytail', 'sidetail', 'bun', 'braid', 'pixie', 'wavy', 'hime', 'spacebuns', 'curls']
 HAIR_STYLES = HAIR_STYLES + ['curly', 'mohawk', 'parted', 'topknot', 'wavy', 'hime', 'spacebuns', 'curls']
-HATS = ['none', 'beanie', 'bandana', 'hood', 'cap', 'cat']
+# more choices (Dec 3)
+HAIR_STYLES = HAIR_STYLES + ['afro', 'buzz', 'undercut', 'longtail', 'drills']
+BOY_HAIR = BOY_HAIR + ['afro', 'buzz', 'undercut', 'longtail']
+GIRL_HAIR = GIRL_HAIR + ['afro', 'drills', 'longtail', 'undercut']
+HATS = ['none', 'beanie', 'bandana', 'hood', 'cap', 'cat', 'crown', 'witch', 'helmet', 'headband', 'flower']
+FACES = ['none', 'glasses', 'eyepatch', 'mask']
 
 
 def hair_masks(style, facing):
@@ -103,7 +110,12 @@ def hair_masks(style, facing):
               'wavy': [(6, 7, 3), (10, 5, 4), (14, 6, 3), (18, 5, 3), (22, 6, 4), (26, 7, 2)],
               'hime': [(7, 6, 3), (11, 6, 3), (15, 6, 3), (19, 6, 3), (23, 6, 3), (26, 6, 2)],
               'spacebuns': [(7, 6, 3), (11, 5, 3), (15, 6, 3), (19, 4, 3), (23, 6, 3), (26, 6, 2)],
-              'curls': [(6, 6, 4), (10, 4, 3), (14, 5, 4), (19, 4, 3), (23, 5, 4), (26, 6, 2)]}[style]
+              'curls': [(6, 6, 4), (10, 4, 3), (14, 5, 4), (19, 4, 3), (23, 5, 4), (26, 6, 2)],
+              'afro': [(7, 3, 3), (11, 2, 3), (16, 3, 3), (21, 2, 3), (25, 3, 3)],
+              'buzz': [],
+              'undercut': [(9, 3, 3), (13, 5, 4), (17, 7, 4), (21, 8, 4), (25, 6, 3)],
+              'longtail': [(7, 7, 4), (11, 5, 4), (14, 3, 2), (18, 3, 2), (21, 5, 4), (25, 7, 4)],
+              'drills': [(7, 6, 3), (11, 5, 3), (15, 6, 3), (19, 5, 3), (23, 6, 3), (26, 6, 2)]}[style]
     gaps = set()
     for cx, ln, w in clumps:
         for k in range(ln + 1):
@@ -170,6 +182,24 @@ def hair_masks(style, facing):
         back |= rect_mask(5, 10, 26, 28)
         for y in (13, 18, 23, 28): back |= ellipse_mask(4, y, 2.6, 2.8) | ellipse_mask(28, y + 1, 2.6, 2.8)
         back |= ellipse_mask(9, 30, 3, 2.4) | ellipse_mask(16, 31, 3, 2.4) | ellipse_mask(23, 30, 3, 2.4)
+    if style == 'afro':
+        back |= ellipse_mask(16, 11, 15.5, 12.5)
+        front |= {(x, y) for (x, y) in ellipse_mask(16, 9, 14.5, 9.5) if y <= 11}
+    if style == 'buzz':   # very short: the top of the head only, no bangs
+        front = {(x, y) for (x, y) in cap if y <= 9} | {(x, y) for x in (5, 6, 25, 26) for y in range(9, 13)}
+    if style in ('mohawk', 'undercut'):   # shaved sides
+        keep = (11, 21) if style == 'mohawk' else (6, 27)
+        front = {(x, y) for (x, y) in front if keep[0] <= x <= keep[1] and y <= 13}
+        if style == 'mohawk': front |= {(x, y) for x in range(13, 20) for y in range(0, 6) if abs(x - 16) <= 1 + y // 2}
+        front |= {(x, y) for x in (5, 26) for y in range(10, 14)}
+    if style == 'longtail':
+        back |= rect_mask(5, 10, 26, 19) | ellipse_mask(27, 17, 2.6, 4)
+        for i, y in enumerate(range(21, 37, 2)): back |= ellipse_mask(27.5 - i * .15, y, 2.2 - i * .1, 1.6)
+    if style == 'drills':
+        back |= rect_mask(5, 10, 26, 18)
+        for i, y in enumerate(range(15, 33, 4)):
+            r = 3 - i * .25
+            back |= ellipse_mask(3.5, y, r, 2.2) | ellipse_mask(28.5, y, r, 2.2)
     if facing == 'up':
         front |= {(x, y) for (x, y) in HEAD}
     else:
@@ -187,6 +217,27 @@ def hat_mask(kind):
         return (ellipse_mask(16, 13, 14, 12.5) - ellipse_mask(16, 17.5, 10.5, 8.5)) | rect_mask(2, 16, 5, 28) | rect_mask(26, 16, 29, 28), set(), set()
     if kind == 'cap':
         return ellipse_mask(16, 10, 12, 7.5) - rect_mask(0, 12, W, H) | rect_mask(5, 11, 31, 12), rect_mask(16, 11, 31, 12), set()
+    if kind == 'crown':
+        body = rect_mask(9, 4, 23, 8)
+        for sx in (10, 16, 22):
+            for k in range(4): body |= {(sx + d, 4 - k) for d in range(-(2 - k // 2), 3 - k // 2) if 0 <= 4 - k}
+        return body, rect_mask(9, 7, 23, 8), {(12, 6), (16, 6), (20, 6)}
+    if kind == 'witch':
+        cone = set()
+        for y in range(0, 9):
+            hw = 1 + y * 1.1; cx = 18 - y * .25
+            cone |= {(x, y) for x in range(int(cx - hw), int(cx + hw) + 1)}
+        brim = ellipse_mask(16, 9.5, 15.5, 2.4)
+        return cone | brim, {(x, y) for (x, y) in cone if y in (6, 7)}, set()
+    if kind == 'helmet':
+        dome = (ellipse_mask(16, 11, 12.8, 10) - rect_mask(0, 14, W, H)) | rect_mask(4, 11, 27, 13) | rect_mask(15, 13, 16, 18)
+        return dome, rect_mask(4, 11, 27, 12), {(8, 9), (24, 9), (16, 4)}
+    if kind == 'headband':
+        return rect_mask(4, 9, 27, 10) | ellipse_mask(4, 11, 1.6, 2), set(), rect_mask(13, 8, 19, 11)
+    if kind == 'flower':
+        petals = set()
+        for cx, cy in ((24, 5), (27, 8), (24, 11), (21, 8)): petals |= ellipse_mask(cx, cy, 1.9, 1.9)
+        return petals, set(), ellipse_mask(24, 8, 1.3, 1.3)
     if kind == 'cat':
         ears = set()
         for i in range(5):

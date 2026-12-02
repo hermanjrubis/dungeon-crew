@@ -101,4 +101,5 @@ test('the server knows every look option the town can send', () => {
   for (const e of av.eyes) assert.ok(LOOK_OPTIONS.eyes.includes(e), e);
   for (const h of av.hats) assert.ok(LOOK_OPTIONS.hat.includes(h), h);
   for (const a of av.accs) assert.ok(LOOK_OPTIONS.acc.includes(a), a);
+  for (const f of av.faces) assert.ok(LOOK_OPTIONS.face.includes(f), f);
 });
