@@ -170,3 +170,7 @@ kbd {
   .btn-big { min-height: 50px; font-size: 18px; }
   .menu-form input, .code-input { height: 44px; font-size: 19px; }
 }
+
+/* the aiming cursor in fights: a pixel crosshair */
+#game-canvas canvas { cursor: url('../assets/ui/crosshair.png') 16 16, crosshair; }
+body.touch #game-canvas canvas { cursor: default; }

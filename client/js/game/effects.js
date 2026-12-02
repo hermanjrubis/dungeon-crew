@@ -11,7 +11,8 @@
     drip: { speed: { min: 60, max: 200 }, lifespan: 600, scale: { start: 1.4, end: 0.2 }, gravityY: 500 },
     rubble: { speed: { min: 40, max: 160 }, lifespan: 700, scale: { start: 1.5, end: 0.5 }, gravityY: 600 },
     rise: { speedY: { min: -90, max: -40 }, speedX: { min: -15, max: 15 }, lifespan: 800, scale: { start: 1, end: 0 }, blendMode: 'ADD' },
-    trail: { speed: { min: 0, max: 30 }, lifespan: 260, scale: { start: 1.2, end: 0 }, blendMode: 'ADD' }
+    trail: { speed: { min: 0, max: 30 }, lifespan: 260, scale: { start: 1.2, end: 0 }, blendMode: 'ADD' },
+    dust: { speedX: { min: -30, max: 30 }, speedY: { min: -26, max: -6 }, lifespan: 420, scale: { start: 1.3, end: 0.2 }, alpha: { start: 0.55, end: 0 } }
   };
 
   class Effects {

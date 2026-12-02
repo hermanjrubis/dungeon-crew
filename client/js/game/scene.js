@@ -3,6 +3,9 @@
 // screen (prediction) and is gently pulled to where the server says it is.
 (function () {
   const { TILE, parseRoom, moveWithCollision } = DC.tiles;
+  const TARGET_RANGE = 560, TARGET_CONE = 0.5, ASSIST_CONE = 0.3, AIM_ASSIST = 0.7;   // targeting: reach, cone (radians), how much the aim leans
+  const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const CAM_ZOOM = 1.4, CAM_ZOOM_BOSS = 1.12, CAM_LEAD = 36, CAM_EASE = 7;   // camera: how close, how far ahead, how quick
   const W = DC.tiles.ROOM_W * TILE;
   const H = DC.tiles.ROOM_H * TILE;
   const INTERP_DELAY = 100;
@@ -180,7 +183,82 @@
       const from = this.me || { x: W / 2, y: H / 2 };
       if (window.TouchPad && TouchPad.active && !TouchPad.mouse) return TouchPad.touchAim(this.me, latest ? latest.enemies : [], TouchPad.lastAngle);
       const p = this.input.activePointer;
-      return { angle: Math.atan2(p.worldY - from.y, p.worldX - from.x), dist: Math.hypot(p.worldX - from.x, p.worldY - from.y) };
+      const w = this.cameras.main.getWorldPoint(p.x, p.y);   // the camera moves even when the mouse doesn't
+      let angle = Math.atan2(w.y - from.y, w.x - from.x);
+      // aim help: when the cursor is close to the target, the aim leans most of the way onto it
+      const t = this.target;
+      if (t && t.assist) angle += angleDiff(t.angle, angle) * AIM_ASSIST;
+      return { angle, dist: Math.hypot(w.x - from.x, w.y - from.y) };
+    }
+
+    // The camera follows my hero (a little ahead, toward where I aim) instead of
+    // showing the whole room at once. It pulls back in boss rooms so their big
+    // attacks stay on screen.
+    followCamera(snap, dt) {
+      const cam = this.cameras.main;
+      if (!this.room) return;
+      const boss = snap.enemies.some((e) => (DC.data.MONSTERS[e.type] || {}).boss);
+      const want = boss ? CAM_ZOOM_BOSS : CAM_ZOOM;
+      this.camZoom = this.camZoom === undefined ? want : this.camZoom + (want - this.camZoom) * Math.min(1, dt * 2.5);
+      cam.setZoom(this.camZoom).setBounds(0, 0, this.room.w * TILE, this.room.h * TILE);
+      const meSnap = snap.players.find((q) => q.id === App.me);
+      const at = this.me || meSnap;
+      if (!at) return;
+      const aim = meSnap ? meSnap.aim : 0;
+      const tx = at.x + Math.cos(aim) * CAM_LEAD, ty = at.y + Math.sin(aim) * CAM_LEAD * 0.6;
+      if (this.camRoom !== this.roomKey || this.camX === undefined) { this.camRoom = this.roomKey; this.camX = tx; this.camY = ty; }
+      const k = Math.min(1, dt * CAM_EASE);
+      this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
+      cam.centerOn(this.camX, this.camY);
+    }
+
+    // Targeting: the enemy you're aiming at (closest to the aim line, within reach)
+    // gets a ring at its feet, and the aim leans onto it a little.
+    pickTarget(snap) {
+      this.target = null;
+      const from = this.me;
+      if (!from || (window.TouchPad && TouchPad.active && !TouchPad.mouse)) return;
+      const p = this.input.activePointer;
+      const w = this.cameras.main.getWorldPoint(p.x, p.y);
+      const raw = Math.atan2(w.y - from.y, w.x - from.x);
+      let best = null;
+      for (const e of snap.enemies) {
+        if (e.hp <= 0 || e.sky || e.state === 'burrow' || e.type === 'bones' || e.type === 'seed') continue;
+        const d = Math.hypot(e.x - from.x, e.y - from.y);
+        if (d > TARGET_RANGE) continue;
+        const a = Math.atan2(e.y - from.y, e.x - from.x);
+        const off = Math.abs(angleDiff(a, raw));
+        if (off > TARGET_CONE) continue;
+        const score = off * 300 + d * 0.35;   // mostly how close to the aim line, a little how near
+        if (!best || score < best.score) best = { e, a, d, off, score };
+      }
+      if (best) this.target = { id: best.e.id, x: best.e.x, y: best.e.y, angle: best.a, assist: best.off < ASSIST_CONE, big: !!(DC.data.MONSTERS[best.e.type] || {}).boss };
+    }
+
+    // Arrows around my hero point at nearby enemies (bosses in red), and the
+    // target gets a ring.
+    drawTargeting(snap, time) {
+      const g = this.statusLayer, me = this.me;
+      if (!me || !snap.players.find((q) => q.id === App.me && !q.downed)) return;
+      const near = snap.enemies.filter((e) => e.hp > 0 && !e.sky && e.type !== 'bones' && e.type !== 'seed' && e.state !== 'burrow')
+        .map((e) => ({ e, d: Math.hypot(e.x - me.x, e.y - me.y) })).filter((o) => o.d > 70 && o.d < 640)
+        .sort((a, b) => a.d - b.d).slice(0, 6);
+      for (const { e, d } of near) {
+        const a = Math.atan2(e.y - me.y, e.x - me.x), boss = (DC.data.MONSTERS[e.type] || {}).boss;
+        const r = 54, x = me.x + Math.cos(a) * r, y = me.y - 6 + Math.sin(a) * r * 0.8, s = boss ? 12 : 9;
+        const tip = [x + Math.cos(a) * s, y + Math.sin(a) * s], l = [x + Math.cos(a + 2.5) * s, y + Math.sin(a + 2.5) * s], rr = [x + Math.cos(a - 2.5) * s, y + Math.sin(a - 2.5) * s];
+        const alpha = Math.max(0.6, 1 - d / 900);
+        g.fillStyle(0x120d0b, alpha).fillTriangle(tip[0] + Math.cos(a) * 2, tip[1] + Math.sin(a) * 2, l[0] - Math.cos(a) * 2, l[1] - Math.sin(a) * 2, rr[0] - Math.cos(a) * 2, rr[1] - Math.sin(a) * 2);
+        g.fillStyle(boss ? 0xff6a4a : 0xfff0d6, alpha).fillTriangle(tip[0], tip[1], l[0], l[1], rr[0], rr[1]);
+      }
+      const t = this.target;
+      if (t) {
+        const e = snap.enemies.find((q) => q.id === t.id); if (!e) return;
+        const past = interpolated(snap).get('e:' + e.id) || e;
+        const k = 0.5 + 0.5 * Math.sin(time / 120), w = t.big ? 110 : 54, h = t.big ? 36 : 18;
+        this.zoneLayer.lineStyle(6, 0x120d0b, 0.5).strokeEllipse(past.x, past.y + 16, w + 4 * k, h + 2 * k);
+        this.zoneLayer.lineStyle(3, 0xfff0d6, 0.95).strokeEllipse(past.x, past.y + 16, w + 4 * k, h + 2 * k);
+      }
     }
 
     // Area skills (Arrow Rain, Meteor Shower) are aimed while the key is held and
@@ -270,9 +348,12 @@
       this.drawTiles(snap);
       this.drawHazards(snap, time);
       this.predictMe(snap, dt);
+      this.pickTarget(snap);
       this.drawZones(snap, time);
       this.drawLoot(snap, time);
       this.drawEntities(snap, time);
+      this.drawTargeting(snap, time);
+      this.followCamera(snap, dt);
       this.drawShots(snap);
       this.drawAim(snap, time);
       this.drawEffects(dt);
@@ -796,7 +877,9 @@
         const s = this.spriteFor(id, `${p.heroClass}-${p.color}`, isMe ? p.name + ' (you)' : p.name, DC.data.COLORS[p.color]);
         const walking = this.moving(s, pos.x, pos.y, time);
         if (s.sheet) {
-          s.body.setPosition(pos.x, pos.y + oldFoot(s.key)).setFlipX(Math.abs(p.aim) > Math.PI / 2).setScale(2);
+          const bob = walking && !p.downed ? -Math.abs(Math.sin(time / 95)) * 3 : 0;   // a little hop in every step
+          s.body.setPosition(pos.x, pos.y + oldFoot(s.key) + bob).setFlipX(Math.abs(p.aim) > Math.PI / 2).setScale(2);
+          if (walking && !p.downed && time - (s.dustAt || 0) > 190) { s.dustAt = time; this.fx.burst(pos.x + (Math.random() - 0.5) * 10, pos.y + 16, 0x9a8a74, 2, 'dust'); }
           s.body.setAlpha(p.downed ? 0.6 : p.rolling ? 0.85 : 1).setAngle(0);
           const hurt = (this.flashUntil.get(id) || 0) > time;
           this.setAction(s, p.downed ? 'down' : p.rolling ? 'roll' : hurt ? 'hurt' : walking ? 'walk' : 'idle', time);
@@ -827,12 +910,15 @@
         const color = parseInt((DC.data.COLORS[p.color] || '#FFFFFF').slice(1), 16);
         const feetY = pos.y + 18;
         if (isMe) {
+          // a gold ring at my feet and a big bobbing arrow over my head: you always know which one is you
           const k = 0.5 + 0.5 * Math.sin(time / 220);
-          this.zoneLayer.fillStyle(color, 0.16 + 0.08 * k).fillEllipse(pos.x, feetY, 52, 18);
-          this.zoneLayer.lineStyle(3, color, 0.85).strokeEllipse(pos.x, feetY, 52, 18);
-          const ay = pos.y - 64 + Math.sin(time / 180) * 4;
-          this.statusLayer.fillStyle(0x0d0b12, 0.9).fillTriangle(pos.x - 9, ay - 2, pos.x + 9, ay - 2, pos.x, ay + 10);
-          this.statusLayer.fillStyle(color, 1).fillTriangle(pos.x - 6, ay, pos.x + 6, ay, pos.x, ay + 7);
+          this.zoneLayer.lineStyle(7, 0x120d0b, 0.55).strokeEllipse(pos.x, feetY, 62, 22);
+          this.zoneLayer.fillStyle(0xf2b33d, 0.14 + 0.08 * k).fillEllipse(pos.x, feetY, 62, 22);
+          this.zoneLayer.lineStyle(3, 0xf2b33d, 0.95).strokeEllipse(pos.x, feetY, 62, 22);
+          const ay = pos.y - 72 + Math.sin(time / 170) * 5;
+          this.statusLayer.fillStyle(0x120d0b, 1).fillTriangle(pos.x - 13, ay - 3, pos.x + 13, ay - 3, pos.x, ay + 14);
+          this.statusLayer.fillStyle(0xf2b33d, 1).fillTriangle(pos.x - 9, ay, pos.x + 9, ay, pos.x, ay + 9);
+          this.statusLayer.fillStyle(0xffe08a, 1).fillTriangle(pos.x - 9, ay, pos.x + 9, ay, pos.x, ay + 3);
         } else {
           this.zoneLayer.lineStyle(2, color, 0.45).strokeEllipse(pos.x, feetY, 44, 15);
         }
