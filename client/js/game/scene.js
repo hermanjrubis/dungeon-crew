@@ -248,8 +248,8 @@
         right: k.D.isDown || k.RIGHT.isDown || !!stick.right,
         // the same keys in town and dungeon: left click attacks, right click or Q is skill 1, Space (or F) is skill 2
         attack: (p.isDown && !p.rightButtonDown()) || !!held.attack,
-        q: this.skillKey('q', this.hit(k.Q, 'KeyQ') || (p.isDown && p.rightButtonDown()) || this.taps.has('Mouse2') || !!held.q),
-        space: this.skillKey('space', this.hit(k.SPACE, 'Space') || this.hit(k.F, 'KeyF') || !!held.space),
+        q: (t && !!t.pulse.q) || this.skillKey('q', this.hit(k.Q, 'KeyQ') || (p.isDown && p.rightButtonDown()) || this.taps.has('Mouse2') || !!held.q),
+        space: (t && !!t.pulse.space) || this.skillKey('space', this.hit(k.SPACE, 'Space') || this.hit(k.F, 'KeyF') || !!held.space),
         dist: Math.round(aim.dist),
         interact: k.E.isDown || !!held.interact,
         use1: this.hit(k.ONE, 'Digit1') || this.hit(k.R, 'KeyR') || !!held.use1,
@@ -261,7 +261,7 @@
     // Where I'm aiming: the mouse, or on a phone the nearest monster (else the way I walk).
     aimNow() {
       const from = this.me || { x: W / 2, y: H / 2 };
-      if (window.TouchPad && TouchPad.active && !TouchPad.mouse) return TouchPad.touchAim(this.me, latest ? latest.enemies : [], TouchPad.lastAngle);
+      if (window.TouchPad && TouchPad.active && !TouchPad.mouse) return TouchPad.aim() || TouchPad.touchAim(this.me, latest ? latest.enemies : [], TouchPad.lastAngle);
       const p = this.input.activePointer;
       const w = this.cameras.main.getWorldPoint(p.x, p.y);   // the camera moves even when the mouse doesn't
       let angle = Math.atan2(w.y - from.y, w.x - from.x);
@@ -382,6 +382,21 @@
         }
         g.lineStyle(2, color, alpha).strokeCircle(this.me.x + cx * range, this.me.y + cy * range, 5);
       }
+      // phone: a skill button being dragged shows where it will go
+      const drag = window.TouchPad && TouchPad.drag;
+      if (drag && drag.k !== 'attack' && drag.angle !== null && hero[drag.k]) {
+        const s = hero[drag.k], ok = performance.now() >= localNext[drag.k], c = ok ? 0xffe48a : 0x8c84a3;
+        if (s.reach !== undefined) {
+          const x = this.me.x + cx * drag.dist, y = this.me.y + cy * drag.dist;
+          g.fillStyle(c, 0.14).fillCircle(x, y, s.radius);
+          g.lineStyle(3, c, 0.9).strokeCircle(x, y, s.radius);
+          g.lineStyle(2, c, 0.5).lineBetween(this.me.x, this.me.y, x, y);
+        } else {
+          const len = Math.max(90, s.range || s.dash || 140), tx = this.me.x + cx * len, ty = this.me.y + cy * len;
+          g.lineStyle(10, c, 0.22).lineBetween(this.me.x, this.me.y, tx, ty);
+          g.fillStyle(c, 0.85).fillTriangle(tx + cx * 14, ty + cy * 14, tx - cy * 10, ty + cx * 10, tx + cy * 10, ty - cx * 10);
+        }
+      }
       for (const key of ['q', 'space']) {
         const s = hero[key];
         if (!this.aiming || !this.aiming[key] || s.reach === undefined) continue;
@@ -412,6 +427,7 @@
         if (this.history.length > 80) this.history.shift();
       }
       Net.sendInput(input);
+      if (window.TouchPad) TouchPad.clearPulses();
     }
 
     update(time, deltaMs) {

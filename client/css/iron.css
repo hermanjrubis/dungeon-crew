@@ -194,8 +194,8 @@ body.touch #game-canvas canvas { cursor: default; }
 kbd { background: var(--iron-ink) !important; border: 2px solid var(--iron-hi) !important; color: var(--cream) !important; box-shadow: 0 2px 0 rgba(0,0,0,.5) !important; border-radius: 0 !important; }
 
 /* the quick guide */
-.guide-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(8,5,3,.72); padding: 16px; }
-.guide-card { width: 620px; max-width: 100%; max-height: 100%; overflow: auto; border: 12px solid transparent; border-image: var(--frame) 12 fill / 12px stretch; image-rendering: pixelated; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; color: var(--cream); }
+.guide-overlay { position: fixed; inset: 0; z-index: 60; display: flex; overflow: auto; background: rgba(8,5,3,.72); padding: 16px; }
+.guide-card { margin: auto; width: 620px; max-width: 100%; border: 12px solid transparent; border-image: var(--frame) 12 fill / 12px stretch; image-rendering: pixelated; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; color: var(--cream); }
 .guide-card h2 { margin: 0; text-align: center; font: 34px/1 'Tiny5', monospace; color: var(--gold); text-shadow: 3px 3px 0 #000; }
 .g-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
 .g-row { display: flex; gap: 12px; align-items: center; background: var(--iron-well); border: 2px solid var(--iron); padding: 8px 10px; }
@@ -213,4 +213,30 @@ kbd { background: var(--iron-ink) !important; border: 2px solid var(--iron-hi) !
 .g-skill.pot { background: #7a2a3a; }
 .g-tip { margin: 0; text-align: center; font: 17px/1.2 'Jersey 15', monospace; color: var(--dust); }
 .guide-card .btn-big { align-self: center; min-width: 220px; }
-@media (max-width: 640px), (max-height: 520px) { .g-rows { grid-template-columns: 1fr; } .guide-card h2 { font-size: 26px; } }
+@media (max-width: 640px) { .g-rows { grid-template-columns: 1fr; } }
+@media (max-height: 520px) {
+  .guide-card { padding: 8px 14px 12px; gap: 8px; }
+  .guide-card h2 { font-size: 24px; }
+  .g-row { padding: 5px 8px; gap: 8px; }
+  .g-row b { font-size: 18px; } .g-row span { font-size: 15px; }
+  .g-pic { flex-basis: 56px; }
+  .g-tip { font-size: 15px; }
+  .guide-card .btn-big { min-height: 44px; }
+}
+
+/* phone: the attack stick and drag-to-aim skill buttons */
+.tp-btn { overflow: visible; flex-direction: column; }
+.tp-knob2 { position: relative; display: flex; align-items: center; justify-content: center; width: 60%; height: 60%; border-radius: 50%; pointer-events: none; transition: transform .12s; }
+.tp-btn.down .tp-knob2 { transition: none; background: rgba(18,13,11,.55); box-shadow: 0 0 0 3px var(--gold); }
+.tp-ico { width: 30px; height: 30px; image-rendering: pixelated; }
+.tp-ico:not([src]), .tp-ico[src=""] { display: none; }
+.tp-attack .tp-ico { width: 38px; height: 38px; }
+.tp-btn .tp-name { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font: 14px/1 'Jersey 15', monospace; color: var(--cream); text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; max-width: none; }
+.tp-attack .tp-name { bottom: auto; top: -18px; font-size: 15px; }
+.tp-btn.down { transform: none !important; }
+.tp-attack.down { box-shadow: 0 0 0 4px rgba(242,179,61,.5), 0 3px 0 rgba(0,0,0,.45) !important; }
+
+/* phones: the thumb buttons speak with icons; the desktop bar stays hidden */
+body.touch .hud-hotbar { display: none !important; }
+.tp-btn .tp-name { display: none; }
+.tp-use .tp-name { display: block; position: static; transform: none; font-size: 16px; color: var(--gold); }

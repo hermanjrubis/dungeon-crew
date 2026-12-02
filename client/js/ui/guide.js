@@ -21,8 +21,8 @@
   function phone() {
     return `
       ${row('<i class="g-stick"></i>', 'Left thumb: move', 'Touch anywhere on the left half and drag.')}
-      ${row('<i class="g-stick aim"></i>', 'Right thumb: aim and attack', 'Drag on the right half to aim. You attack while you hold it.')}
-      ${row('<i class="g-skill"></i>', 'Skills: drag to aim', 'Drag a skill button toward where you want it, then let go to cast. A quick tap casts at the nearest monster.')}
+      ${row('<i class="g-stick aim"></i>', 'Right thumb: attack', 'Hold the big attack button to hit the nearest monster. Drag it to aim yourself.')}
+      ${row('<i class="g-skill"></i>', 'Skills: drag to aim', 'Drag a skill button toward where you want it, then let go. A quick tap casts at the nearest monster.')}
       ${row('<i class="g-skill pot"></i>', 'Potion and feather', 'Tap them on the right side.')}`;
   }
 
