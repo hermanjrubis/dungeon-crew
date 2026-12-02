@@ -289,6 +289,8 @@ body.touch #c { cursor: default; }
 @media (pointer: coarse) {
   #hud { width: 290px !important; max-width: 290px !important; } #hud .chips { font-size: 14px !important; gap: 4px !important; } #hud #clock { font-size: 13px !important; }
   #hud .bar.hp { height: 18px !important; } #hud .bar.xp { height: 12px !important; }
+  /* the quest banner sits right of the HP card and under the top buttons, covering neither */
+  #qbanner { top: 70px !important; left: calc(50% + 155px) !important; max-width: calc(100vw - 330px) !important; min-width: 0 !important; }
   #tip { left: 196px !important; transform: none !important; bottom: 10px !important; max-width: calc(100vw - 500px) !important; text-align: left; }
   #bA { right: 20px !important; bottom: 20px !important; width: 96px !important; height: 96px !important; font-size: 24px !important; }
   #bQs { right: 132px !important; bottom: 14px !important; width: 70px !important; height: 70px !important; }
