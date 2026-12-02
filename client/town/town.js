@@ -109,7 +109,31 @@ const sfx = {
   stun: () => { beep(1200, .05, 'square', .025); beep(1500, .05, 'square', .025, 0, .05); }, dash: () => { noise(.18, .06, 2500); beep(300, .12, 'triangle', .03, 300); },
   gift: () => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => beep(f, .18, 'triangle', .04, 0, i * .09)); },
 };
-const unlock = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} };
+// Recorded sounds (Kenney's CC0 packs, the same ones the dungeon uses) replace the code-made
+// ones once they've loaded; until then, or if one fails, the beeps above play.
+const TAKES = { swing: ['slice1', 'slice2'], hit: ['hit1', 'hit2', 'hit3'], crit: ['crit1', 'crit2'], coin: ['coins2'], hurt: ['hurt1', 'hurt2'],
+  thud: ['thud1', 'thud2'], clank: ['clink1', 'clink2', 'clink3'], boom: ['boom1', 'boom2', 'boom3'], dash: ['cloth1', 'cloth2', 'cloth3'], step: ['step1', 'step2', 'step3', 'step4'] };
+const TAKE_VOL = { swing: .45, hit: .42, crit: .75, coin: .5, hurt: .7, thud: .6, clank: .45, boom: .8, dash: .6, step: .14 };
+const takeBuf = new Map();
+function loadTakes() {
+  const ext = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+  for (const f of new Set(Object.values(TAKES).flat())) {
+    fetch(`../assets/sfx/${f}.${ext}`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(f))
+      .then((d) => new Promise((ok, no) => AC.decodeAudioData(d, ok, no))).then((b) => takeBuf.set(f, b)).catch(() => {});
+  }
+}
+for (const k of Object.keys(TAKES)) {
+  const beeps = sfx[k] || (() => {});
+  sfx[k] = () => {
+    if (!AC) return;
+    const list = TAKES[k], b = takeBuf.get(list[Math.floor(Math.random() * list.length)]);
+    if (!b) return beeps();
+    const src = AC.createBufferSource(), g = AC.createGain();
+    src.buffer = b; src.playbackRate.value = .93 + Math.random() * .17; g.gain.value = TAKE_VOL[k];
+    src.connect(g).connect(sfxOut()); src.start();
+  };
+}
+const unlock = () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); loadTakes(); } catch (e) {} };
 // The game's Settings (Mute, Effects volume) apply here too: they live in localStorage, which this page shares.
 let SFX_OUT = null;
 const readPref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -839,6 +863,7 @@ function update(dt) {
   }
   const len = Math.hypot(vx, vy), run = keys['shift'] || (joy && Math.hypot(joy.dx, joy.dy) > 90);
   P.moving = len > 0 && !P.dash && !P.roll;
+  if (P.moving && (P.stepT = (P.stepT || 0) - dt) <= 0) { P.stepT = run ? .22 : .3; sfx.step(); }   // footsteps
   if (P.dash) {   // Shield Bash: a fast dash that stuns
     P.dash.t -= dt; tryMove(Math.cos(P.dash.a) * P.dash.sp * dt, Math.sin(P.dash.a) * P.dash.sp * dt); if (Math.random() < .7) ghost();
     for (const m of mobs) if (!m.dead && !P.dash.hit.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 24) { P.dash.hit.add(m); hitMob(m, 1.4, { stun: 1.4, kb: 300, a: P.dash.a }); sfx.stun(); }

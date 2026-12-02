@@ -144,6 +144,7 @@ function update(dt) {
   }
   const len = Math.hypot(vx, vy), run = keys['shift'] || (joy && Math.hypot(joy.dx, joy.dy) > 90);
   P.moving = len > 0 && !P.dash && !P.roll;
+  if (P.moving && (P.stepT = (P.stepT || 0) - dt) <= 0) { P.stepT = run ? .22 : .3; sfx.step(); }   // footsteps
   if (P.dash) {   // Shield Bash: a fast dash that stuns
     P.dash.t -= dt; tryMove(Math.cos(P.dash.a) * P.dash.sp * dt, Math.sin(P.dash.a) * P.dash.sp * dt); if (Math.random() < .7) ghost();
     for (const m of mobs) if (!m.dead && !P.dash.hit.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 24) { P.dash.hit.add(m); hitMob(m, 1.4, { stun: 1.4, kb: 300, a: P.dash.a }); sfx.stun(); }

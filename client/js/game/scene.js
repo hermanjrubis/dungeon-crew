@@ -983,6 +983,7 @@
           s.body.setAlpha(p.downed ? 0.6 : p.rolling ? 0.85 : 1);
           this.poseAvatar(s, p, pos, walking, time, look.gender, bob);
           if (walking && !p.downed && time - (s.dustAt || 0) > 190) { s.dustAt = time; this.fx.burst(pos.x + (Math.random() - 0.5) * 10, pos.y + 16, 0x9a8a74, 2, 'dust'); }
+          if (isMe && walking && !p.downed && !p.rolling && time - (s.stepAt || 0) > 270 && window.Sound) { s.stepAt = time; Sound.play('step'); }
         } else if (s.sheet) {
           const bob = walking && !p.downed ? -Math.abs(Math.sin(time / 95)) * 3 : 0;   // a little hop in every step
           s.body.setPosition(pos.x, pos.y + oldFoot(s.key) + bob).setFlipX(Math.abs(p.aim) > Math.PI / 2).setScale(2);

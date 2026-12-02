@@ -1,6 +1,7 @@
-// Sound effects, made in code with the Web Audio API (no sound files).
-// Every sound is a small recipe of tones and noise bursts. Browsers only allow
-// sound after the first click or key press, so nothing plays before that.
+// Sound effects. Hits, swings, steps, stones and booms are real recordings (Kenney's CC0
+// packs, in assets/sfx); magic, music cues and anything without a recording is made in code
+// with the Web Audio API. Browsers only allow sound after the first click or key press,
+// so nothing plays before that.
 (function () {
   const SAVE_VOL = 'dc-volume';
   const SAVE_MUTE = 'dc-muted';
@@ -25,6 +26,7 @@
     muted: !!load(SAVE_MUTE, false),
     played: {},     // name -> times played (handy for checks)
     requested: {},  // name -> times asked for, even before sound was unlocked
+    samples: () => buffers.size,   // how many recordings have loaded
 
     unlock() {
       if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -39,6 +41,7 @@
         const data = noiseBuf.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
         if (window.Music) { Music.setMuted(Sound.muted); Music.attach(ctx); }
+        loadSamples();
       } catch (e) {
         ctx = null;
       }
@@ -47,7 +50,7 @@
     // opts.vol: 0..1 extra loudness for this one play (teammates' sounds are quieter).
     play(name, opts = {}) {
       Sound.requested[name] = (Sound.requested[name] || 0) + 1;
-      const recipe = RECIPES[name];
+      const recipe = RECIPES[name] || (SAMPLED[name] && (() => {}));
       if (!recipe || !ctx || ctx.state !== 'running' || Sound.muted || Sound.volume <= 0) return;
       const now = performance.now();
       const times = (recent.get(name) || []).filter((t) => now - t < REPEAT_WINDOW);
@@ -61,7 +64,9 @@
           bus.gain.value = Math.max(0, opts.vol);
           bus.connect(master);
         }
-        recipe(ctx.currentTime + 0.005);
+        const t = ctx.currentTime + 0.005, smp = SAMPLED[name];
+        if (smp && playSample(t, smp)) { if (smp.layer) smp.layer(t); }
+        else recipe(t);
         Sound.played[name] = (Sound.played[name] || 0) + 1;
       } catch (e) { /* never let a sound break the game */ }
       bus = master;
@@ -177,6 +182,38 @@
     list.forEach((f, i) => tone(t, { type, f, dur: len, vol, delay: i * gap }));
   }
 
+  // ---------- recorded sounds ----------
+
+  const buffers = new Map();   // file name -> decoded sound
+  function loadSamples() {
+    const probe = document.createElement('audio');
+    const ext = probe.canPlayType && probe.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+    const files = new Set();
+    for (const smp of Object.values(SAMPLED)) for (const f of smp.files) files.add(f);
+    for (const f of files) {
+      fetch(`assets/sfx/${f}.${ext}`).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(new Error(f)))
+        .then((data) => new Promise((ok, no) => ctx.decodeAudioData(data, ok, no)))
+        .then((buf) => buffers.set(f, buf))
+        .catch(() => { /* that one stays made in code */ });
+    }
+  }
+
+  // Play one of the takes, a little higher or lower each time so repeats don't sound copied.
+  // Returns false while the recording is still loading (the code-made sound plays instead).
+  function playSample(t, { files, vol = 0.6, rate = [0.94, 1.08], delay = 0 }) {
+    const buf = buffers.get(files[Math.floor(Math.random() * files.length)]);
+    if (!buf) return false;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate[0] + Math.random() * (rate[1] - rate[0]);
+    const gain = ctx.createGain();
+    gain.gain.value = vol;
+    src.connect(gain).connect(bus || master);
+    src.start(t + delay);
+    return true;
+  }
+  const take = (files, opts = {}) => (t) => playSample(t, { files, ...opts });
+
   const N = { C4: 262, E4: 330, G4: 392, A4: 440, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784, A5: 880, B5: 988, C6: 1047, E6: 1319, G6: 1568 };
 
   // ---------- the sounds ----------
@@ -245,6 +282,43 @@
       const seq = [N.C5, N.E5, N.G5, N.C6, N.G5, N.C6, N.E6, N.G6];
       seq.forEach((f, i) => { tone(t, { f, dur: 0.22, vol: 0.12, delay: i * 0.14 }); tone(t, { type: 'triangle', f: f / 2, dur: 0.22, vol: 0.09, delay: i * 0.14 }); });
     }
+  };
+
+  // The recorded sounds, by the same names as the recipes above. `layer` adds a little
+  // code-made sound on top (a whoosh behind a slice, a ping on a crit...).
+  const H = (n, k) => Array.from({ length: n }, (_, i) => k + (i + 1));
+  const SAMPLED = {
+    swing: { files: H(2, 'slice'), vol: 0.45, rate: [0.95, 1.15], layer: (t) => noise(t, { filter: 'bandpass', f: 1400, f2: 500, q: 1.5, dur: 0.12, vol: 0.12 }) },
+    sweep: { files: ['chop'], vol: 0.7, rate: [0.8, 0.9], layer: (t) => noise(t, { filter: 'bandpass', f: 1500, f2: 350, q: 1.2, dur: 0.28, vol: 0.2 }) },
+    wrench: { files: H(3, 'clink'), vol: 0.45, rate: [1.0, 1.2] },
+    bash: { files: H(2, 'plate'), vol: 0.8, rate: [0.85, 0.95], layer: take(H(2, 'thud'), { vol: 0.5 }) },
+    hit: { files: H(3, 'hit'), vol: 0.42, rate: [0.9, 1.15] },
+    crit: { files: H(2, 'crit'), vol: 0.75, rate: [0.95, 1.05], layer: take(['spike'], { vol: 0.35, rate: [1.3, 1.5] }) },
+    hurt: { files: H(2, 'hurt'), vol: 0.7, rate: [0.8, 0.92] },
+    kill: { files: H(3, 'kill'), vol: 0.6, rate: [0.9, 1.1] },
+    bossKill: { files: ['rumble'], vol: 1, rate: [0.8, 0.85], layer: take(H(3, 'boom'), { vol: 0.8, rate: [0.7, 0.8] }) },
+    downed: { files: H(3, 'kill'), vol: 0.7, rate: [0.7, 0.75], layer: (t) => tone(t, { type: 'sawtooth', f: 420, f2: 70, dur: 0.7, vol: 0.12 }) },
+    slimeSplit: { files: ['slime1'], vol: 0.55, rate: [1.1, 1.3] },
+    puff: { files: H(2, 'slime'), vol: 0.45, rate: [0.7, 0.8] },
+    bones: { files: H(3, 'bone'), vol: 0.5, rate: [1.3, 1.6] },
+    slam: { files: H(2, 'thud'), vol: 0.9, rate: [0.6, 0.7], layer: take(['rumble'], { vol: 0.6, rate: [1.1, 1.2] }) },
+    quake: { files: ['rumble'], vol: 0.9, rate: [0.95, 1.05], layer: take(H(3, 'stone'), { vol: 0.6, rate: [0.7, 0.8] }) },
+    meteor: { files: H(3, 'boom'), vol: 0.85, rate: [0.8, 0.95] },
+    mineBoom: { files: H(3, 'boom'), vol: 0.8, rate: [0.95, 1.1] },
+    rock: { files: H(3, 'stone'), vol: 0.35, rate: [1.3, 1.5] },
+    boulder: { files: H(3, 'stone'), vol: 0.7, rate: [0.6, 0.7], layer: take(['rumble'], { vol: 0.45, rate: [1.2, 1.3] }) },
+    crumble: { files: H(3, 'stone'), vol: 0.7, rate: [0.75, 0.85] },
+    spike: { files: ['spike'], vol: 0.45, rate: [1.0, 1.2] },
+    bridge: { files: H(2, 'thud'), vol: 0.5, rate: [0.9, 1.0] },
+    roll: { files: H(3, 'cloth'), vol: 0.6, rate: [1.0, 1.15] },
+    coin: { files: ['coins2'], vol: 0.5, rate: [1.0, 1.2] },
+    buy: { files: ['coins1'], vol: 0.6, rate: [1.0, 1.05], layer: (t) => notes(t, [N.G5, N.C6], { len: 0.08, gap: 0.07, vol: 0.06 }) },
+    turret: { files: ['latch'], vol: 0.6, rate: [0.9, 1.0] },
+    turretShot: { files: ['zap'], vol: 0.18, rate: [1.1, 1.3] },
+    mine: { files: ['click'], vol: 0.5, rate: [1.2, 1.3] },
+    tick: { files: ['tick'], vol: 0.6, rate: [1, 1] },
+    click: { files: H(2, 'select'), vol: 0.5, rate: [0.95, 1.05] },
+    step: { files: H(4, 'step'), vol: 0.14, rate: [0.9, 1.1] }
   };
   Sound.names = Object.keys(RECIPES);
   Object.defineProperty(Sound, 'ctx', { get: () => ctx });
