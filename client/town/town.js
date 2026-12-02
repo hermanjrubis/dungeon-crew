@@ -109,7 +109,7 @@ function noise(d = .2, v = .08, f = 800) {
 }
 const sfx = {
   level: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, .1, 'square', .035, 0, i * .07)); },
-  swing: () => { beep(520, .07, 'triangle', .04, -300); noise(.08, .04, 3000); }, hit: () => beep(180, .09, 'square', .05, -80), crit: () => { beep(880, .08, 'square', .04, 400); beep(220, .14, 'sawtooth', .05, -120); },
+  swing: () => { noise(.1, .035, 1600); }, hit: () => beep(180, .09, 'square', .05, -80), crit: () => { beep(880, .08, 'square', .04, 400); beep(220, .14, 'sawtooth', .05, -120); },
   coin: () => { beep(988, .06, 'square', .035); beep(1319, .08, 'square', .035, 0, .06); }, hurt: () => beep(140, .16, 'sawtooth', .05, -60), drink: () => beep(400, .2, 'sine', .05, 300), talk: () => beep(660, .04, 'triangle', .03),
   arrow: () => { beep(900, .06, 'triangle', .03, -500); noise(.05, .03, 4000); }, zap: () => { beep(300, .12, 'sawtooth', .035, 500); }, chime: () => { beep(1046, .1, 'sine', .04); beep(1568, .14, 'sine', .03, 0, .05); },
   thud: () => { beep(90, .18, 'square', .06, -40); noise(.15, .06, 500); }, clank: () => { beep(700, .05, 'square', .03, -200); beep(1400, .05, 'square', .02, 0, .02); },
@@ -119,9 +119,9 @@ const sfx = {
 };
 // Recorded sounds (Kenney's CC0 packs, the same ones the dungeon uses) replace the code-made
 // ones once they've loaded; until then, or if one fails, the beeps above play.
-const TAKES = { swing: ['slice1', 'slice2'], hit: ['hit1', 'hit2', 'hit3'], crit: ['crit1', 'crit2'], coin: ['coins2'], hurt: ['hurt1', 'hurt2'],
+const TAKES = { hit: ['hit1', 'hit2', 'hit3'], crit: ['crit1', 'crit2'], coin: ['coins2'], hurt: ['hurt1', 'hurt2'],
   thud: ['thud1', 'thud2'], clank: ['clink1', 'clink2', 'clink3'], boom: ['boom1', 'boom2', 'boom3'], dash: ['cloth1', 'cloth2', 'cloth3'], step: ['step1', 'step2', 'step3', 'step4'] };
-const TAKE_VOL = { swing: .45, hit: .42, crit: .75, coin: .5, hurt: .7, thud: .6, clank: .45, boom: .8, dash: .6, step: .14 };
+const TAKE_VOL = { hit: .65, crit: 1.1, coin: .8, hurt: 1.0, thud: .9, clank: .7, boom: 1.1, dash: .9, step: .2 };
 const takeBuf = new Map();
 function loadTakes() {
   const ext = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
@@ -137,7 +137,7 @@ for (const k of Object.keys(TAKES)) {
     const list = TAKES[k], b = takeBuf.get(list[Math.floor(Math.random() * list.length)]);
     if (!b) return beeps();
     const src = AC.createBufferSource(), g = AC.createGain();
-    src.buffer = b; src.playbackRate.value = .93 + Math.random() * .17; g.gain.value = TAKE_VOL[k];
+    src.buffer = b; src.playbackRate.value = .97 + Math.random() * .06; g.gain.value = TAKE_VOL[k];
     src.connect(g).connect(sfxOut()); src.start();
   };
 }
@@ -146,7 +146,14 @@ const unlock = () => { if (!AC) try { AC = new (window.AudioContext || window.we
 let SFX_OUT = null;
 const readPref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
 function sfxLevel() { return readPref('dc-muted', false) ? 0 : Math.max(0, Math.min(1, Number(readPref('dc-volume', 0.7)))) / 0.7; }
-function sfxOut() { if (!SFX_OUT) { SFX_OUT = AC.createGain(); SFX_OUT.gain.value = sfxLevel(); SFX_OUT.connect(AC.destination); } return SFX_OUT; }
+function sfxOut() {
+  if (!SFX_OUT) {   // a gentle limiter so many sounds at once never crackle
+    SFX_OUT = AC.createGain(); SFX_OUT.gain.value = sfxLevel();
+    const lim = AC.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 6; lim.attack.value = .003; lim.release.value = .15;
+    SFX_OUT.connect(lim).connect(AC.destination);
+  }
+  return SFX_OUT;
+}
 let shakeOn = readPref('dc-pref-shake', true);
 function refreshPrefs() { shakeOn = readPref('dc-pref-shake', true); if (SFX_OUT) SFX_OUT.gain.setValueAtTime(sfxLevel(), AC.currentTime); }
 window.addEventListener('storage', refreshPrefs);
@@ -307,9 +314,25 @@ function heroColor() {
 }
 const embedded = window.parent !== window;
 function toParent(msg) { if (embedded) window.parent.postMessage(msg, location.origin); }
-function goDungeon() {
+function goDungeon(solo) {
   if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to go down with a crew.');
-  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv });
+  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo });
+}
+// The two market stalls sell things you can use right away.
+const STALLS = [
+  { x: 51.5 * T, y: 38.4 * T, name: 'Fruit stall', who: 'Aling Nena', items: [['Fresh mango (heals 30)', 5, () => { P.hp = Math.min(P.max, P.hp + 30); }], ['Health potion', 15, () => { P.pots++; }]] },
+  { x: 55.5 * T, y: 38.4 * T, name: 'Potion stall', who: 'Mang Ruben', items: [['Health potion', 15, () => { P.pots++; }], ['Three potions', 40, () => { P.pots += 3; }]] },
+];
+function openStall(st, note) {
+  const pages = [(note ? note + ' ' : '') + `${st.who}: "What will it be? You have ${P.gold} gold."`];
+  openDialog(st.name, pages, null, null, [
+    ...st.items.map(([label, cost, give]) => ({ label: `${label} · ${cost} gold`, fn: () => {
+      if (P.gold < cost) return openStall(st, 'Not enough gold.');
+      P.gold -= cost; store.set('eldmere-gold', P.gold); give(); sfx.coin();
+      floats.push({ x: P.x, y: P.y - 60, text: '-' + cost + ' gold', c: '#F2C14E', life: 1.2, s: 1.2, vy: -30 });
+      openStall(st, `Bought: ${label}.`);
+    } })),
+    { label: 'Leave', fn: null }]);
 }
 let target = null;
 function nearest() {
@@ -317,6 +340,7 @@ function nearest() {
   const consider = (kind, item, x, y, reach) => { const d = Math.hypot(P.x - x, P.y - 6 - y); if (d < reach && d < bd) { bd = d; best = { kind, item, x, y }; } };
   WORLD.npcs.forEach((n, i) => { if (i === LOLO_I) consider('npc', n, LOLO.x, LOLO.y - 10, 38); else consider('npc', n, n.x * T + 12, n.y * T + 12, 36); });
   for (const s of WORLD.signs) consider('sign', s, s.x * T + 12, s.y * T + 12, 32);
+  for (const st of STALLS) consider('stall', st, st.x, st.y, 34);
   for (const en of WORLD.entrances) consider('door', en, en.x * T, en.y * T, en.r * T);
   for (const p of PEDS) consider('ped', p, p.x, p.y - 4, 30);
   for (const c of CHESTS) if (!chestState.open[c.i]) consider('chest', c, c.x, c.y - 6, 30);
@@ -342,6 +366,7 @@ function act() {
     return openDialog(it.name, it.line);
   }
   if (target.kind === 'sign') return openDialog('Signpost', it.text, null, ICONS.scroll);
+  if (target.kind === 'stall') return openStall(it);
   if (target.kind === 'chest') return openChest(it);
   if (target.kind === 'ped') {
     if (Q.i < 2 && !P.role) return openDialog(ROLES[it.role].wname, 'The weapon hums, but it does not answer you yet. Lolo Tomas should be here when you choose.', null, weaponIcon(ROLES[it.role].weapon, 24));
@@ -350,8 +375,9 @@ function act() {
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
     const crew = PARTY.code ? PARTY.members.length : 0;
-    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Gather a crew of up to 4 and go down as a ${ROLES[P.role].name}?`], null, null,
-      [{ label: 'Go down', fn: goDungeon }, { label: 'Not yet', fn: null }]);
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Go down now as a ${ROLES[P.role].name}, or gather a crew of up to 4 first?`], null, null,
+      crew > 1 ? [{ label: 'Go down', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]
+        : [{ label: 'Go down alone', fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
   openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
 }
@@ -451,22 +477,39 @@ $('lrand').addEventListener('click', () => {
 
 // ---------------- role picker
 let roleSel = null;
-function openRoles(role) { rolesOpen = true; roleSel = role || P.role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
+// Once you have a calling, the Circle shows only yours. Changing it is possible, but it costs gold.
+const CALL_PRICE = 100;
+let rolesAll = false;
+function openRoles(role) { rolesOpen = true; rolesAll = !P.role; roleSel = P.role || role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
 function closeRoles() { rolesOpen = false; $('roles').style.display = 'none'; }
 function renderRoles() {
   const box = $('rolecards'); box.innerHTML = '';
+  box.classList.toggle('one', !rolesAll);
+  $('roles').querySelector('.sub').textContent = !P.role ? 'Each weapon gives you a different attack, skill and special. Pick the one that calls to you. Choose well: changing later costs ' + CALL_PRICE + ' gold.'
+    : rolesAll ? 'Changing your calling costs ' + CALL_PRICE + ' gold. You have ' + P.gold + '.' : 'This is your calling. The other weapons stay quiet unless you choose to change.';
   for (const r of ROLE_ORDER) {
+    if (!rolesAll && r !== P.role) continue;
     const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
     const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
     const ul = document.createElement('ul');
     for (const [k, n, d] of [['Click', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['Space', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
     b.append(ic, nm, sm, ul); box.append(b);
   }
-  $('rchoose').textContent = roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name;
+  $('rchoose').textContent = !rolesAll ? 'Change calling' : roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name + (P.role ? ` (${CALL_PRICE} gold)` : '');
+  $('rclose').textContent = P.role ? 'Close' : 'Not yet';
 }
 $('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
 $('rclose').addEventListener('click', closeRoles);
-$('rchoose').addEventListener('click', () => { const r = roleSel; closeRoles(); if (r !== P.role) chooseRole(r); });
+$('rchoose').addEventListener('click', () => {
+  if (!rolesAll) { rolesAll = true; renderRoles(); return; }
+  const r = roleSel;
+  if (r === P.role) return closeRoles();
+  if (P.role) {
+    if (P.gold < CALL_PRICE) { $('roles').querySelector('.sub').textContent = `You need ${CALL_PRICE} gold to change your calling (you have ${P.gold}).`; sfx.thud(); return; }
+    P.gold -= CALL_PRICE; store.set('eldmere-gold', P.gold); floats.push({ x: P.x, y: P.y - 60, text: '-' + CALL_PRICE + ' gold', c: '#F2C14E', life: 1.4, s: 1.3, vy: -30 });
+  }
+  closeRoles(); chooseRole(r);
+});
 function chooseRole(r) {
   const first = !P.role; P.role = r; store.set('eldmere-role', r); P.cds = { a: 0, q: 0, f: 0 }; gadgets.length = 0;
   P.gift = { t: 0, role: r, first }; sfx.gift(); updateSkillUI(true);
@@ -519,7 +562,17 @@ tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
 // Where the mouse points, so keyboard skills aim there too (null until the mouse is used).
 let mouseAt = null;
-const mouseAim = () => { if (!mouseAt) return undefined; const w = toWorld(mouseAt.x, mouseAt.y); return Math.atan2(w.y - (P.y - 18), w.x - P.x); };
+// The monster closest to the cursor (within reach of it), for aim help and the target ring.
+function aimTarget() {
+  if (!mouseAt || touch) return null; const w = toWorld(mouseAt.x, mouseAt.y); let best = null, bd = 46;
+  for (const m of mobs) { if (m.dead || m.leaving) continue; const d = Math.hypot(m.x - w.x, m.y - 12 - w.y); if (d < bd) { bd = d; best = m; } }
+  return best;
+}
+const mouseAim = () => {
+  if (!mouseAt) return undefined;
+  const m = aimTarget(), w = m ? { x: m.x, y: m.y - 10 } : toWorld(mouseAt.x, mouseAt.y);
+  return Math.atan2(w.y - (P.y - 18), w.x - P.x);
+};
 cv.addEventListener('mousemove', (e) => { mouseAt = { x: e.clientX, y: e.clientY }; });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {
@@ -562,8 +615,11 @@ function spawnMob(type) {
     mobs.push({ type, x, y, hp: KIND[type].hp, t: Math.random() * 9, dir: Math.random() * 6.28, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 }); return;
   }
 }
-function want() { const n = night(); return { gloop: 9, sporecap: 8, bat: Math.round(7 * n) }; }
+// Few monsters by day, many at night.
+function want() { const n = night(); return { gloop: Math.round(3 + 6 * n), sporecap: Math.round(2 + 6 * n), bat: Math.round(7 * n) }; }
 function solid(x, y) { return isBlocked(Math.floor(x / T), Math.floor(y / T)); }
+// Tall things stop shots (walls, houses, trees); low ones don't (water, stalls, benches, fences, crates).
+function tall(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return isBlocked(tx, ty) && !(WORLD.low && WORLD.low[ty] && WORLD.low[ty][tx] === '1'); }
 function moveBody(o, dx, dy, fly) {
   if (fly) { o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return; }
   if (!solid(o.x + dx + Math.sign(dx) * 6, o.y) && !solid(o.x + dx + Math.sign(dx) * 6, o.y - 5)) o.x += dx; else o.dir += Math.PI / 2;
@@ -809,7 +865,7 @@ function updateGift(dt) {
   if (G.t > 1.9) {
     P.gift = null;
     if (G.first && Q.i === 2) openDialog('Lolo Tomas', [`The Circle has answered! The ${R.wname} chose you as much as you chose it.`, 'Now go and test it. Slimes are bothering the fields south of town. Defeat three of them for me.',
-      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Click attacks, right click or Q is your skill, Space is your special. You can come back here to switch weapons anytime.'], () => advance());
+      touch ? 'Tap Hit to attack, and Q and F for your skills. This calling is yours now. Changing it later costs 100 gold at the Circle.' : 'Click attacks, right click or Q is your skill, Space is your special. You can come back here to switch weapons anytime.'], () => advance());
     else tip('switch', `Switched to ${R.name}. Q: ${R.sk[1]}, F: ${R.sk[2]}.`, true);
   }
 }
@@ -828,7 +884,7 @@ function updateShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; if (s.spin !== undefined) s.spin += dt * 14;
     if (s.kind === 'fireball' && Math.random() < .8) parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(-3, 3), vx: rnd(-20, 20), vy: rnd(-40, -10), life: .4, c: pick(['#FFD45E', '#FF8A2A', '#E0581E']), g: 0, glow: true });
     if (s.kind === 'rock' && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: 2 });
-    let dead = s.life <= 0 || (!s.fly && solid(s.x, s.y + 6));
+    let dead = s.life <= 0 || (!s.fly && tall(s.x, s.y + 6));
     if (!dead) for (const p of POTS) if (!p.broken && Math.hypot(p.x - s.x, p.y - 6 - s.y) < s.r + 7) { breakPot(p); if (!s.pierce && !s.explode) dead = true; }
     for (const m of mobs) {
       if (dead || m.dead || s.hit.has(m)) continue;
@@ -928,7 +984,14 @@ function update(dt) {
   updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
   // monsters
   const w = want();
-  for (const type of Object.keys(w)) { const alive = mobs.filter((m) => m.type === type && !m.dead).length; if (alive < w[type] && Math.random() < dt * 1.5) spawnMob(type); }
+  for (const type of Object.keys(w)) {
+    const alive = mobs.filter((m) => m.type === type && !m.dead && !m.leaving);
+    if (alive.length < w[type] && Math.random() < dt * 1.5) spawnMob(type);
+    // when morning comes, extra monsters out of sight slip away
+    if (alive.length > w[type] && Math.random() < dt * .5) { const m = alive.find((q) => Math.hypot(q.x - P.x, q.y - P.y) > 320); if (m) m.leaving = 1; }
+  }
+  for (const m of mobs) if (m.leaving && (m.leaving -= dt) <= 0) m.gone = true;
+  for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].gone) mobs.splice(i, 1);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], k = KIND[m.type]; m.t += dt; m.hurt = Math.max(0, m.hurt - dt);
     if (m.dead) { m.dead -= dt; if (m.dead <= 0) mobs.splice(i, 1); continue; }
@@ -1207,9 +1270,9 @@ function updateGuide(dt) {
   if (trail.t <= 0) { trail.t = .35; trail.pts = d > 70 ? trailPath(tg.x, tg.y + 18) : []; }
 }
 function drawTrail(now) {   // bold gold chevrons along the real walking path, pulsing away from you toward the goal
-  const pts = trail.pts; if (pts.length < 3) return;
-  const n = Math.min(pts.length - 1, 40);
-  for (let i = 2; i < n; i += 2) {
+  const pts = trail.pts; if (pts.length < 8) return;   // close to the goal: the beacon is enough
+  const n = Math.min(pts.length - 1, 12);
+  for (let i = 3; i < n; i += 3) {
     const p = pts[i], q = pts[i + 1] || p, a = Math.atan2(q.y - p.y, q.x - p.x);
     const wave = .5 + .5 * Math.sin(now / 150 - i * .5), fade = 1 - i / (n + 8);
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a); ctx.globalAlpha = (.45 + wave * .55) * fade;
@@ -1220,8 +1283,8 @@ function drawTrail(now) {   // bold gold chevrons along the real walking path, p
   ctx.globalAlpha = 1;
 }
 function drawTrailGlow(now) {
-  const pts = trail.pts; if (pts.length < 3) return; const n = Math.min(pts.length - 1, 40);
-  additive(() => { for (let i = 2; i < n; i += 2) { const p = pts[i], wave = .5 + .5 * Math.sin(now / 150 - i * .5); drawGlow([255, 214, 120], p.x, p.y, 9, (.25 + wave * .35) * (1 - i / (n + 8)), false); } });
+  const pts = trail.pts; if (pts.length < 8) return; const n = Math.min(pts.length - 1, 12);
+  additive(() => { for (let i = 3; i < n; i += 3) { const p = pts[i], wave = .5 + .5 * Math.sin(now / 150 - i * .5); drawGlow([255, 214, 120], p.x, p.y, 9, (.25 + wave * .35) * (1 - i / (n + 8)), false); } });
 }
 function drawBeacon(now) {   // a soft gold light pillar over the goal, visible from far away
   const tg = QUESTS[Q.i].target(); if (!tg || !started) return;
@@ -1692,7 +1755,7 @@ function drawPedestal(p, now) {
   ctx.fillStyle = '#1A1424'; ctx.fillRect(x - 9, y - 12, 18, 12);
   ctx.fillStyle = '#8A8498'; ctx.fillRect(x - 8, y - 11, 16, 4); ctx.fillStyle = '#5E586C'; ctx.fillRect(x - 8, y - 7, 16, 6); ctx.fillStyle = '#B8B2C8'; ctx.fillRect(x - 8, y - 11, 16, 1);
   ctx.fillStyle = R.hex; ctx.fillRect(x - 2, y - 6, 4, 3);
-  if (p.role === P.role) return;
+  if (P.role) return;   // once you have a calling, the other weapons stay hidden
   const bob = Math.sin(now / 400 + p.x) * 2.5, [i, px, py] = AV.wpiv[R.weapon];
   ctx.save(); ctx.translate(x, y - 26 + bob); ctx.rotate(Math.sin(now / 900 + p.y) * .12); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -12, -12, 24, 24); ctx.restore();
 }
@@ -1709,6 +1772,12 @@ function drawGadget(g, now) {
   const rc = g.recoil ? -2 : 0; ctx.strokeStyle = '#1A1424'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x + Math.cos(g.aim) * (10 + rc), y - 11 + Math.sin(g.aim) * (10 + rc)); ctx.stroke();
   ctx.strokeStyle = '#8A8498'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = Math.floor(now / 300) % 2 ? '#8CE05A' : '#3E9A6A'; ctx.fillRect(x - 1, y - 9, 2, 2);
+}
+function drawAimRing(now) {   // a pulsing ring under the monster you are aiming at
+  const m = P.role ? aimTarget() : null; if (!m) return;
+  const r = 13 + Math.sin(now / 120) * 1.5, sc = KIND[m.type].scale || 1;
+  ctx.strokeStyle = '#120D0B'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, r * sc, r * sc * .4, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#FFF0D6'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, r * sc, r * sc * .4, 0, 0, 7); ctx.stroke();
 }
 function additive(fn) { ctx.globalCompositeOperation = 'lighter'; fn(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
 function drawGlow(c, x, y, r, a = 1, hot = true) { ctx.globalAlpha = a; ctx.drawImage((hot ? hotFor : glowFor)(c), x - r, y - r, r * 2, r * 2); }
@@ -1814,7 +1883,7 @@ function draw(now) {
       const m = s.mob, img = IM[m.type], i = sheetFrame(m), fly = KIND[m.type].fly, hy = fly ? Math.round(Math.sin(m.t * 6) * 2) - 10 : 0;
       ctx.fillStyle = 'rgba(10,6,16,.3)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, 8, 3, 0, 0, 7); ctx.fill();
       ctx.save(); ctx.translate(Math.round(m.x), 0); if (Math.cos(m.dir) < 0 && !m.angry || (m.angry && P.x < m.x)) ctx.scale(-1, 1);
-      ctx.globalAlpha = m.dead ? Math.max(0, m.dead / .6) : 1;
+      ctx.globalAlpha = m.dead ? Math.max(0, m.dead / .6) : m.leaving ? Math.max(0, m.leaving) : 1;
       const sq = m.hurt > 0 ? 1 + m.hurt * 1.5 : 1, sc = KIND[m.type].scale || 1;
       ctx.translate(0, Math.round(m.y)); ctx.scale(sc / sq, sc * sq); ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32);
       if (m.hurt > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7; ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32); ctx.globalCompositeOperation = 'source-over'; }
@@ -1894,7 +1963,7 @@ function draw(now) {
   }
   // glowing things sit on top of the night so they really shine
   additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
-  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
+  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawAimRing(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
   // floating numbers: they pop, then drift
   ctx.textAlign = 'center';
   for (const f of floats) {
@@ -1930,7 +1999,7 @@ function draw(now) {
   const pr = $('prompt');
   if (target) {
     const sx = (target.x - cx) * zoom / dpr, sy = (target.y - 40 - cy) * zoom / dpr;
-    const verb = target.kind === 'npc' ? 'Talk to ' + target.item.name : target.kind === 'sign' ? 'Read sign' : target.kind === 'chest' ? 'Open the chest' : target.kind === 'ped' ? (target.item.role === P.role ? 'Your calling: ' : 'Feel the ') + ROLES[target.item.role].wname : 'Look: ' + target.item.title;
+    const verb = target.kind === 'npc' ? 'Talk to ' + target.item.name : target.kind === 'sign' ? 'Read sign' : target.kind === 'chest' ? 'Open the chest' : target.kind === 'stall' ? 'Shop at the ' + target.item.name.toLowerCase() : target.kind === 'ped' ? (P.role ? 'The Circle of Callings' : 'Feel the ' + ROLES[target.item.role].wname) : 'Look: ' + target.item.title;
     pr.textContent = 'E: ' + verb; pr.style.left = sx + 'px'; pr.style.top = sy + 'px'; pr.style.display = 'block';
   } else pr.style.display = 'none';
   // minimap
@@ -1975,8 +2044,7 @@ function frame(now) {
   buildHero();
   IM.npcFrames = WORLD.npcs.map((n) => frameSet(NPC_LOOKS[n.name] || PRESETS.boy[0][1]));
   for (const b of $('gtabs').children) { const c = b.querySelector('canvas'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(composeAvatar({ gender: b.dataset.g, ...PRESETS[b.dataset.g][0][1] }, 'down', 0), 4, 0, 26, 26, 0, 0, 22, 22); }
-  for (let i = 0; i < 9; i++) spawnMob('gloop');
-  for (let i = 0; i < 8; i++) spawnMob('sporecap');
+  { const w = want(); for (let i = 0; i < w.gloop; i++) spawnMob('gloop'); for (let i = 0; i < w.sporecap; i++) spawnMob('sporecap'); }
   updateSkillUI(true);
   claimRewards();
   window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x

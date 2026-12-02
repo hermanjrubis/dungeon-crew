@@ -68,7 +68,7 @@ function drawPedestal(p, now) {
   ctx.fillStyle = '#1A1424'; ctx.fillRect(x - 9, y - 12, 18, 12);
   ctx.fillStyle = '#8A8498'; ctx.fillRect(x - 8, y - 11, 16, 4); ctx.fillStyle = '#5E586C'; ctx.fillRect(x - 8, y - 7, 16, 6); ctx.fillStyle = '#B8B2C8'; ctx.fillRect(x - 8, y - 11, 16, 1);
   ctx.fillStyle = R.hex; ctx.fillRect(x - 2, y - 6, 4, 3);
-  if (p.role === P.role) return;
+  if (P.role) return;   // once you have a calling, the other weapons stay hidden
   const bob = Math.sin(now / 400 + p.x) * 2.5, [i, px, py] = AV.wpiv[R.weapon];
   ctx.save(); ctx.translate(x, y - 26 + bob); ctx.rotate(Math.sin(now / 900 + p.y) * .12); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -12, -12, 24, 24); ctx.restore();
 }
@@ -85,6 +85,12 @@ function drawGadget(g, now) {
   const rc = g.recoil ? -2 : 0; ctx.strokeStyle = '#1A1424'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y - 11); ctx.lineTo(x + Math.cos(g.aim) * (10 + rc), y - 11 + Math.sin(g.aim) * (10 + rc)); ctx.stroke();
   ctx.strokeStyle = '#8A8498'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = Math.floor(now / 300) % 2 ? '#8CE05A' : '#3E9A6A'; ctx.fillRect(x - 1, y - 9, 2, 2);
+}
+function drawAimRing(now) {   // a pulsing ring under the monster you are aiming at
+  const m = P.role ? aimTarget() : null; if (!m) return;
+  const r = 13 + Math.sin(now / 120) * 1.5, sc = KIND[m.type].scale || 1;
+  ctx.strokeStyle = '#120D0B'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, r * sc, r * sc * .4, 0, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#FFF0D6'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, r * sc, r * sc * .4, 0, 0, 7); ctx.stroke();
 }
 function additive(fn) { ctx.globalCompositeOperation = 'lighter'; fn(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
 function drawGlow(c, x, y, r, a = 1, hot = true) { ctx.globalAlpha = a; ctx.drawImage((hot ? hotFor : glowFor)(c), x - r, y - r, r * 2, r * 2); }
@@ -190,7 +196,7 @@ function draw(now) {
       const m = s.mob, img = IM[m.type], i = sheetFrame(m), fly = KIND[m.type].fly, hy = fly ? Math.round(Math.sin(m.t * 6) * 2) - 10 : 0;
       ctx.fillStyle = 'rgba(10,6,16,.3)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 1, 8, 3, 0, 0, 7); ctx.fill();
       ctx.save(); ctx.translate(Math.round(m.x), 0); if (Math.cos(m.dir) < 0 && !m.angry || (m.angry && P.x < m.x)) ctx.scale(-1, 1);
-      ctx.globalAlpha = m.dead ? Math.max(0, m.dead / .6) : 1;
+      ctx.globalAlpha = m.dead ? Math.max(0, m.dead / .6) : m.leaving ? Math.max(0, m.leaving) : 1;
       const sq = m.hurt > 0 ? 1 + m.hurt * 1.5 : 1, sc = KIND[m.type].scale || 1;
       ctx.translate(0, Math.round(m.y)); ctx.scale(sc / sq, sc * sq); ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32);
       if (m.hurt > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7; ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32); ctx.globalCompositeOperation = 'source-over'; }
@@ -270,7 +276,7 @@ function draw(now) {
   }
   // glowing things sit on top of the night so they really shine
   additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
-  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
+  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawAimRing(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
   // floating numbers: they pop, then drift
   ctx.textAlign = 'center';
   for (const f of floats) {
@@ -306,7 +312,7 @@ function draw(now) {
   const pr = $('prompt');
   if (target) {
     const sx = (target.x - cx) * zoom / dpr, sy = (target.y - 40 - cy) * zoom / dpr;
-    const verb = target.kind === 'npc' ? 'Talk to ' + target.item.name : target.kind === 'sign' ? 'Read sign' : target.kind === 'chest' ? 'Open the chest' : target.kind === 'ped' ? (target.item.role === P.role ? 'Your calling: ' : 'Feel the ') + ROLES[target.item.role].wname : 'Look: ' + target.item.title;
+    const verb = target.kind === 'npc' ? 'Talk to ' + target.item.name : target.kind === 'sign' ? 'Read sign' : target.kind === 'chest' ? 'Open the chest' : target.kind === 'stall' ? 'Shop at the ' + target.item.name.toLowerCase() : target.kind === 'ped' ? (P.role ? 'The Circle of Callings' : 'Feel the ' + ROLES[target.item.role].wname) : 'Look: ' + target.item.title;
     pr.textContent = 'E: ' + verb; pr.style.left = sx + 'px'; pr.style.top = sy + 'px'; pr.style.display = 'block';
   } else pr.style.display = 'none';
   // minimap
@@ -351,8 +357,7 @@ function frame(now) {
   buildHero();
   IM.npcFrames = WORLD.npcs.map((n) => frameSet(NPC_LOOKS[n.name] || PRESETS.boy[0][1]));
   for (const b of $('gtabs').children) { const c = b.querySelector('canvas'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(composeAvatar({ gender: b.dataset.g, ...PRESETS[b.dataset.g][0][1] }, 'down', 0), 4, 0, 26, 26, 0, 0, 22, 22); }
-  for (let i = 0; i < 9; i++) spawnMob('gloop');
-  for (let i = 0; i < 8; i++) spawnMob('sporecap');
+  { const w = want(); for (let i = 0; i < w.gloop; i++) spawnMob('gloop'); for (let i = 0; i < w.sporecap; i++) spawnMob('sporecap'); }
   updateSkillUI(true);
   claimRewards();
   window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x

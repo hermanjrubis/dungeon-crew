@@ -225,9 +225,9 @@ function updateGuide(dt) {
   if (trail.t <= 0) { trail.t = .35; trail.pts = d > 70 ? trailPath(tg.x, tg.y + 18) : []; }
 }
 function drawTrail(now) {   // bold gold chevrons along the real walking path, pulsing away from you toward the goal
-  const pts = trail.pts; if (pts.length < 3) return;
-  const n = Math.min(pts.length - 1, 40);
-  for (let i = 2; i < n; i += 2) {
+  const pts = trail.pts; if (pts.length < 8) return;   // close to the goal: the beacon is enough
+  const n = Math.min(pts.length - 1, 12);
+  for (let i = 3; i < n; i += 3) {
     const p = pts[i], q = pts[i + 1] || p, a = Math.atan2(q.y - p.y, q.x - p.x);
     const wave = .5 + .5 * Math.sin(now / 150 - i * .5), fade = 1 - i / (n + 8);
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a); ctx.globalAlpha = (.45 + wave * .55) * fade;
@@ -238,8 +238,8 @@ function drawTrail(now) {   // bold gold chevrons along the real walking path, p
   ctx.globalAlpha = 1;
 }
 function drawTrailGlow(now) {
-  const pts = trail.pts; if (pts.length < 3) return; const n = Math.min(pts.length - 1, 40);
-  additive(() => { for (let i = 2; i < n; i += 2) { const p = pts[i], wave = .5 + .5 * Math.sin(now / 150 - i * .5); drawGlow([255, 214, 120], p.x, p.y, 9, (.25 + wave * .35) * (1 - i / (n + 8)), false); } });
+  const pts = trail.pts; if (pts.length < 8) return; const n = Math.min(pts.length - 1, 12);
+  additive(() => { for (let i = 3; i < n; i += 3) { const p = pts[i], wave = .5 + .5 * Math.sin(now / 150 - i * .5); drawGlow([255, 214, 120], p.x, p.y, 9, (.25 + wave * .35) * (1 - i / (n + 8)), false); } });
 }
 function drawBeacon(now) {   // a soft gold light pillar over the goal, visible from far away
   const tg = QUESTS[Q.i].target(); if (!tg || !started) return;

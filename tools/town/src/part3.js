@@ -94,22 +94,39 @@ $('lrand').addEventListener('click', () => {
 
 // ---------------- role picker
 let roleSel = null;
-function openRoles(role) { rolesOpen = true; roleSel = role || P.role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
+// Once you have a calling, the Circle shows only yours. Changing it is possible, but it costs gold.
+const CALL_PRICE = 100;
+let rolesAll = false;
+function openRoles(role) { rolesOpen = true; rolesAll = !P.role; roleSel = P.role || role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
 function closeRoles() { rolesOpen = false; $('roles').style.display = 'none'; }
 function renderRoles() {
   const box = $('rolecards'); box.innerHTML = '';
+  box.classList.toggle('one', !rolesAll);
+  $('roles').querySelector('.sub').textContent = !P.role ? 'Each weapon gives you a different attack, skill and special. Pick the one that calls to you. Choose well: changing later costs ' + CALL_PRICE + ' gold.'
+    : rolesAll ? 'Changing your calling costs ' + CALL_PRICE + ' gold. You have ' + P.gold + '.' : 'This is your calling. The other weapons stay quiet unless you choose to change.';
   for (const r of ROLE_ORDER) {
+    if (!rolesAll && r !== P.role) continue;
     const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
     const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
     const ul = document.createElement('ul');
     for (const [k, n, d] of [['Click', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['Space', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
     b.append(ic, nm, sm, ul); box.append(b);
   }
-  $('rchoose').textContent = roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name;
+  $('rchoose').textContent = !rolesAll ? 'Change calling' : roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name + (P.role ? ` (${CALL_PRICE} gold)` : '');
+  $('rclose').textContent = P.role ? 'Close' : 'Not yet';
 }
 $('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
 $('rclose').addEventListener('click', closeRoles);
-$('rchoose').addEventListener('click', () => { const r = roleSel; closeRoles(); if (r !== P.role) chooseRole(r); });
+$('rchoose').addEventListener('click', () => {
+  if (!rolesAll) { rolesAll = true; renderRoles(); return; }
+  const r = roleSel;
+  if (r === P.role) return closeRoles();
+  if (P.role) {
+    if (P.gold < CALL_PRICE) { $('roles').querySelector('.sub').textContent = `You need ${CALL_PRICE} gold to change your calling (you have ${P.gold}).`; sfx.thud(); return; }
+    P.gold -= CALL_PRICE; store.set('eldmere-gold', P.gold); floats.push({ x: P.x, y: P.y - 60, text: '-' + CALL_PRICE + ' gold', c: '#F2C14E', life: 1.4, s: 1.3, vy: -30 });
+  }
+  closeRoles(); chooseRole(r);
+});
 function chooseRole(r) {
   const first = !P.role; P.role = r; store.set('eldmere-role', r); P.cds = { a: 0, q: 0, f: 0 }; gadgets.length = 0;
   P.gift = { t: 0, role: r, first }; sfx.gift(); updateSkillUI(true);
@@ -162,7 +179,17 @@ tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
 // Where the mouse points, so keyboard skills aim there too (null until the mouse is used).
 let mouseAt = null;
-const mouseAim = () => { if (!mouseAt) return undefined; const w = toWorld(mouseAt.x, mouseAt.y); return Math.atan2(w.y - (P.y - 18), w.x - P.x); };
+// The monster closest to the cursor (within reach of it), for aim help and the target ring.
+function aimTarget() {
+  if (!mouseAt || touch) return null; const w = toWorld(mouseAt.x, mouseAt.y); let best = null, bd = 46;
+  for (const m of mobs) { if (m.dead || m.leaving) continue; const d = Math.hypot(m.x - w.x, m.y - 12 - w.y); if (d < bd) { bd = d; best = m; } }
+  return best;
+}
+const mouseAim = () => {
+  if (!mouseAt) return undefined;
+  const m = aimTarget(), w = m ? { x: m.x, y: m.y - 10 } : toWorld(mouseAt.x, mouseAt.y);
+  return Math.atan2(w.y - (P.y - 18), w.x - P.x);
+};
 cv.addEventListener('mousemove', (e) => { mouseAt = { x: e.clientX, y: e.clientY }; });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {

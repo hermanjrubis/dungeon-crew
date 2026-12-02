@@ -6,8 +6,7 @@ Get them from kenney.nl, or from a copy such as github.com/kapishdima/soundcn (a
 
   python3 tools/sfx/build.py /path/to/folder-with-kenney_*-folders
 
-Each pick is trimmed (the silence at the start goes, so it plays right on the hit), made
-mono, leveled to the same loudness, and saved as .ogg and .mp3 (Safari) in client/assets/sfx/.
+Each pick keeps its natural attack and tail (see main), is made mono, peaks near -6 dB, and is saved as .ogg and .mp3 (Safari) in client/assets/sfx/.
 """
 import os, subprocess, sys
 
@@ -38,15 +37,24 @@ PICKS = {
 
 LONG = {'rumble': 1.4, 'slime2': 0.7}   # cut these to this many seconds (with a fade)
 
+def peak_db(path):
+    out = subprocess.run(['ffmpeg', '-v', 'info', '-i', path, '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    return float(out.split('max_volume:')[1].split('dB')[0])
+
 def main(src):
+    """Gentle processing: the sound is kept whole (no trimming, so the attack is never cut),
+    no loudness squashing, a soft fade at both ends so nothing clicks, and every file peaks near -6 dB
+    so layered sounds never clip."""
     out = os.path.join(os.path.dirname(__file__), '..', '..', 'client', 'assets', 'sfx')
     os.makedirs(out, exist_ok=True)
     for name, (pack, f) in PICKS.items():
         path = os.path.join(src, 'kenney_' + pack, f + '.ogg')
+        gain = -7.0 - peak_db(path)
         cut = LONG.get(name)
-        af = 'silenceremove=start_periods=1:start_threshold=-50dB,loudnorm=I=-16:TP=-1.5:LRA=11'
-        if cut: af += f',atrim=0:{cut},afade=t=out:st={cut - 0.4}:d=0.4'
-        for ext, codec in (('ogg', ['-c:a', 'libvorbis', '-q:a', '3']), ('mp3', ['-c:a', 'libmp3lame', '-b:a', '64k'])):
+        af = f'volume={gain:.2f}dB,afade=t=in:d=0.003'
+        if cut: af += f',atrim=0:{cut},afade=t=out:st={cut - 0.3}:d=0.3'
+        else: af += ',areverse,afade=t=in:d=0.03,areverse'
+        for ext, codec in (('ogg', ['-c:a', 'libvorbis', '-q:a', '4']), ('mp3', ['-c:a', 'libmp3lame', '-b:a', '80k'])):
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-ac', '1', '-ar', '44100', '-af', af, *codec, os.path.join(out, f'{name}.{ext}')], check=True)
     print(len(PICKS), 'sounds in', os.path.normpath(out))
 

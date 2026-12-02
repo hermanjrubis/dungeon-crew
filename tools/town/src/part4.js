@@ -13,8 +13,11 @@ function spawnMob(type) {
     mobs.push({ type, x, y, hp: KIND[type].hp, t: Math.random() * 9, dir: Math.random() * 6.28, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 }); return;
   }
 }
-function want() { const n = night(); return { gloop: 9, sporecap: 8, bat: Math.round(7 * n) }; }
+// Few monsters by day, many at night.
+function want() { const n = night(); return { gloop: Math.round(3 + 6 * n), sporecap: Math.round(2 + 6 * n), bat: Math.round(7 * n) }; }
 function solid(x, y) { return isBlocked(Math.floor(x / T), Math.floor(y / T)); }
+// Tall things stop shots (walls, houses, trees); low ones don't (water, stalls, benches, fences, crates).
+function tall(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return isBlocked(tx, ty) && !(WORLD.low && WORLD.low[ty] && WORLD.low[ty][tx] === '1'); }
 function moveBody(o, dx, dy, fly) {
   if (fly) { o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return; }
   if (!solid(o.x + dx + Math.sign(dx) * 6, o.y) && !solid(o.x + dx + Math.sign(dx) * 6, o.y - 5)) o.x += dx; else o.dir += Math.PI / 2;

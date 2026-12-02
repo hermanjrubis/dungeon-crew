@@ -14,6 +14,7 @@ PW, PH = MW * T, MH * T
 ground = Image.new('RGBA', (PW, PH))
 overlay = Image.new('RGBA', (PW, PH), (0, 0, 0, 0))
 blocked = [[False] * MW for _ in range(MH)]
+low = [[False] * MW for _ in range(MH)]   # blocked but low (water, stalls, benches...): shots fly over
 G = ImageDraw.Draw(ground)
 O = ImageDraw.Draw(overlay)
 
@@ -98,6 +99,7 @@ roads = [
     [(36, 35), (30, 35), (25, 32), (20, 26), (15, 20), (12, 14)],          # west: into Whisperwood, to Mossy Grotto
     [(48, 24), (48, 19), (49, 15)],                                          # north: up to Starfall Hill stairs
     [(60, 35), (64, 35), (70, 34), (76, 33)],                                # east: over the river to the farm
+    [(76, 33), (77, 35), (85, 35), (89, 34), (96, 34)],                                # the East Road out of town (closed by a rockslide)
     [(48, 45), (47, 48), (45, 51)],                                          # south: to the lake dock
     [(30, 35), (26, 40), (21, 45)],                                          # to the Delvers' camp
     [(52, 45), (58, 50), (66, 52), (76, 53), (82, 52)],                      # south-east: to the old ruins
@@ -160,19 +162,27 @@ for y in range(MH):
 # ---------------------------------------------------------------- water collision + bridges
 for y in range(MH):
     for x in range(MW):
-        if water.getpixel((x * T + T // 2, y * T + T // 2)) > 0: blocked[y][x] = True
-def bridge(x0, y0, x1, y1, vertical=False):
-    G.rectangle([tx(x0), tx(y0), tx(x1 + 1) - 1, tx(y1 + 1) - 1], fill='#9A7A52', outline='#3A2418')
-    if vertical:
-        for y in range(tx(y0), tx(y1 + 1), 6): G.line([(tx(x0), y), (tx(x1 + 1) - 1, y)], fill='#6E5638')
-    else:
-        for x in range(tx(x0), tx(x1 + 1), 6): G.line([(x, tx(y0)), (x, tx(y1 + 1) - 1)], fill='#6E5638')
-    G.line([(tx(x0), tx(y0) + 2), (tx(x1 + 1), tx(y0) + 2)], fill='#C9A86A', width=2); G.line([(tx(x0), tx(y1 + 1) - 3), (tx(x1 + 1), tx(y1 + 1) - 3)], fill='#C9A86A', width=2)
-    for y in range(y0, y1 + 1):
-        for x in range(x0, x1 + 1): blocked[y][x] = False
-bridge(64, 33, 70, 35)
-bridge(61, 51, 70, 53)
-WA.bridge_rails(G, O, tx(64), tx(33), tx(71) - 1, tx(36) - 1); WA.bridge_rails(G, O, tx(61), tx(51), tx(71) - 1, tx(54) - 1)
+        if water.getpixel((x * T + T // 2, y * T + T // 2)) > 0: blocked[y][x] = True; low[y][x] = True
+def bridge(y0, xmin, xmax, rows=2):
+    """A plank bridge over the river on rows y0..y0+rows-1, just wider than the water there."""
+    xs = [x for y in range(y0, y0 + rows) for x in range(xmin, xmax + 1) if water.getpixel((x * T + 12, y * T + 12)) > 0]
+    x0, x1 = min(xs) - 1, max(xs) + 1
+    L, R, top, bot = tx(x0) + 6, tx(x1 + 1) - 7, tx(y0) + 2, tx(y0 + rows) - 2
+    sh = Image.new('RGBA', (PW, PH), (0, 0, 0, 0)); ImageDraw.Draw(sh).rectangle([L + 4, bot, R - 4, bot + 7], fill=(10, 30, 50, 110)); ground.alpha_composite(sh)
+    G.rectangle([L, top, R, bot], fill='#9A7A52', outline=WA.OUT)
+    for k, x in enumerate(range(L + 1, R, 5)):                      # planks across the walkway
+        G.rectangle([x, top + 1, x + 4, bot - 1], fill=['#A8865A', '#9A7A52', '#8E7048'][k % 3]); G.line([(x + 4, top + 1), (x + 4, bot - 1)], fill='#6E5638')
+        if k % 4 == 1: G.point((x + 2, top + 5), fill='#5A4430'); G.point((x + 2, bot - 5), fill='#5A4430')
+    for yb in (top + 1, bot - 3): G.rectangle([L + 1, yb, R - 1, yb + 2], fill='#6E5638')   # side beams
+    for x in range(L, R + 1, 18):                                    # posts and rails: the far rail on the ground, the near rail over the player
+        WA.box(G, x, top - 9, x + 3, top + 2, WA.OUT); WA.box(G, x + 1, top - 8, x + 2, top + 1, '#7A4A28')
+        WA.box(O, x, bot - 8, x + 3, bot + 3, WA.OUT); WA.box(O, x + 1, bot - 7, x + 2, bot + 2, '#7A4A28')
+    G.line([(L, top - 7), (R + 3, top - 7)], fill=WA.OUT, width=3); G.line([(L, top - 7), (R + 3, top - 7)], fill='#9A6A3A', width=1)
+    O.line([(L, bot - 6), (R + 3, bot - 6)], fill=WA.OUT, width=3); O.line([(L, bot - 6), (R + 3, bot - 6)], fill='#9A6A3A', width=1)
+    for y in range(y0, y0 + rows):
+        for x in range(x0, x1 + 1): blocked[y][x] = False; low[y][x] = False
+bridge(34, 56, 75)
+bridge(52, 56, 75)
 # dock on the lake
 G.rectangle([tx(44.6), tx(50), tx(46.4), tx(54)], fill='#9A7A52', outline='#3A2418')
 for y in range(tx(50), tx(54), 6): G.line([(tx(44.6), y), (tx(46.4), y)], fill='#6E5638')
@@ -211,6 +221,7 @@ def keep_clear(x0, y0, x1, y1):
 
 keep_clear(35, 22, 61, 46)        # town
 keep_clear(72, 24, 86, 43)        # farm
+keep_clear(84, 31, 95, 37)        # the East Road and the rockslide
 keep_clear(17, 42, 25, 48)        # camp
 keep_clear(78, 48, 87, 56)        # ruins
 keep_clear(9, 9, 15, 15)          # grotto clearing
@@ -240,13 +251,17 @@ DOORS.append(('Farmhouse', 'Farmer Tess lives here. Her fields feed Hearthhold.'
 # market stalls
 def stall(sx, sy, a):
     WA.stall(G, O, tx(sx), tx(sy), a)
-    block(sx, sy + 1, sx + 2, sy + 1)
+    block(sx, sy, sx + 2, sy + 1)
+    for y in (sy, sy + 1):
+        for x in range(sx, sx + 3): low[y][x] = True
 stall(50, 36, '#C8402A'); stall(54, 36, '#3E6AB8')
 
 # the Deepwell
 cx, cy = tx(48.5), tx(34.5)
 WA.deepwell(ground, G, cx, cy)
 block(47, 33, 49, 35)
+for y in range(33, 36):
+    for x in range(47, 50): low[y][x] = True
 
 # lamps
 LIGHTS = []
@@ -254,7 +269,7 @@ def lamp(x, y):
     px, py = x * T + 12, y * T + 18
     LIGHTS.append({'x': px, 'y': py - 24, 'r': 64, 'c': [255, 200, 110], 'k': 'lamp'})
     WA.lamp(G, O, px, py)
-    blocked[y][x] = True
+    blocked[y][x] = True; low[y][x] = True
 for l in ((45, 31), (52, 31), (45, 38), (52, 38), (46, 26), (50, 26), (36, 34), (60, 34)): lamp(*l)
 
 # Rift Gate on Starfall Hill
@@ -289,25 +304,40 @@ WA.ruin_floor(G, tx(81), tx(51.5), tx(86), tx(54))
 def free_tile(x, y):
     return 0 <= x < MW and 0 <= y < MH and not blocked[y][x] and water.getpixel((x * T + 12, y * T + 12)) == 0
 for (x, y) in [(x, 25) for x in range(73, 84)] + [(73, y) for y in range(26, 32)] + [(83, y) for y in range(26, 32)]:
-    if free_tile(x, y) and paths.getpixel((x * T + 12, y * T + 12)) == 0: WA.fence(G, O, x * T, y * T, 'h' if y == 25 else 'v'); blocked[y][x] = True
+    if free_tile(x, y) and paths.getpixel((x * T + 12, y * T + 12)) == 0: WA.fence(G, O, x * T, y * T, 'h' if y == 25 else 'v'); blocked[y][x] = True; low[y][x] = True
 for (x, y, k) in ((60, 27, 'barrels'), (61, 28, 'crate'), (53, 29, 'barrels'), (42, 30, 'crate'), (57, 36, 'crates'), (49, 37, 'barrels'), (24, 43, 'crates'), (18, 46, 'barrels'), (84, 33, 'hay'), (85, 35, 'hay'), (72, 37, 'hay'), (55, 29, 'anvil')):
-    if free_tile(x, y): WA.prop(G, O, x * T + 12, y * T + 20, k); blocked[y][x] = True
+    if free_tile(x, y): WA.prop(G, O, x * T + 12, y * T + 20, k); blocked[y][x] = True; low[y][x] = True
 for (x, y) in ((41, 32), (56, 32), (41, 38), (56, 38)):
-    if free_tile(x, y): WA.bench(G, x * T + 12, y * T + 18); blocked[y][x] = True
+    if free_tile(x, y): WA.bench(G, x * T + 12, y * T + 18); blocked[y][x] = True; low[y][x] = True
 for (x, y) in ((39, 32), (58, 32), (39, 38), (58, 38)):
-    if free_tile(x, y): WA.planter(G, O, x * T + 12, y * T + 20); blocked[y][x] = True
-WA.scarecrow(G, O, tx(79.5), tx(29.8)); blocked[29][79] = True
+    if free_tile(x, y): WA.planter(G, O, x * T + 12, y * T + 20); blocked[y][x] = True; low[y][x] = True
+WA.scarecrow(G, O, tx(79.5), tx(29.8)); blocked[29][79] = True; low[29][79] = True
 WA.decorate(ground, G, blocked, FOREST, paths, plaza, water, MW, MH, T, random)
 
 SIGNS = []
 def sign(x, y, text):
     px, py = x * T + 12, y * T + 20
     WA.signpost(G, px, py)
-    blocked[y][x] = True; SIGNS.append({'x': x, 'y': y, 'text': text})
+    blocked[y][x] = True; low[y][x] = True; SIGNS.append({'x': x, 'y': y, 'text': text})
 sign(34, 33, 'West: Whisperwood and the Mossy Grotto  ·  South-west: Delvers\' Camp')
 sign(62, 36, 'East: Tess\'s Farm  ·  South-east: Old Ruins')
 sign(46, 22, 'North: Starfall Hill and the Rift Gate (sealed until Chapter 7)')
 sign(46, 47, 'South: Mirror Lake')
+sign(86, 33, 'The East Road to Barrio Kabute is closed: a rockslide came down in the storm. The road crew says it will be cleared soon.')
+# the rockslide: a pile of boulders across the road (the far half on the ground, the near half over the player)
+rr = random.Random(7)
+pile = [(89.4 + i * .85 + rr.uniform(-.25, .25), 31.0 + j * .8 + rr.uniform(-.2, .2), rr.randint(12, 17)) for j in range(8) for i in range(7)
+        if abs((89.4 + i * .85) - 92.2) / 3.4 + abs((31.0 + j * .8) - 34.0) / 3.6 < 1.25]
+for (bx, by, r) in sorted(pile, key=lambda b: b[1]):
+    cx_, cy_ = tx(bx), tx(by)
+    for d, lay in ((G, 'g'), (O, 'o')):
+        if (lay == 'o') != (by > 35): continue
+        d.ellipse([cx_ - r, cy_ - r * .8, cx_ + r, cy_ + r * .8], fill=rr.choice(['#7A6A5A', '#6E5E50', '#84725F']), outline=WA.OUT)
+        d.ellipse([cx_ - r * .6, cy_ - r * .7, cx_ + r * .3, cy_ - r * .1], fill='#9A8A78')
+        d.line([(cx_ - r * .2, cy_), (cx_ + r * .4, cy_ + r * .4)], fill='#4A3E34')
+for (x, y) in ((88, 36), (89, 31), (90, 37)):
+    WA.box(G, tx(x) + 6, tx(y) + 10, tx(x) + 12, tx(y) + 15, '#7A6A5A')
+block(89, 31, 95, 37)
 
 draw_trees()
 
@@ -373,5 +403,6 @@ overlay.save('overlay.png', optimize=True)
 small = ground.convert('RGB').resize((MW * 3, MH * 3), Image.BILINEAR)
 small.save('minimap.png')
 json.dump({'w': MW, 'h': MH, 'tile': T, 'blocked': [''.join('1' if b else '0' for b in row) for row in blocked],
+           'low': [''.join('1' if (b and l) else '0' for b, l in zip(brow, lrow)) for brow, lrow in zip(blocked, low)],
            'npcs': NPCS, 'signs': SIGNS, 'lights': LIGHTS, 'water': WATER, 'spawns': SPAWNS, 'forest': FORESTT, 'chimneys': CHIMNEYS, 'entrances': ENTRANCES, 'zones': ZONES, 'spawn': SPAWN, 'heroes': HEROES}, open('world.json', 'w'))
 print('done', ground.size)

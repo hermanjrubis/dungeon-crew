@@ -58,7 +58,7 @@ function updateGift(dt) {
   if (G.t > 1.9) {
     P.gift = null;
     if (G.first && Q.i === 2) openDialog('Lolo Tomas', [`The Circle has answered! The ${R.wname} chose you as much as you chose it.`, 'Now go and test it. Slimes are bothering the fields south of town. Defeat three of them for me.',
-      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Click attacks, right click or Q is your skill, Space is your special. You can come back here to switch weapons anytime.'], () => advance());
+      touch ? 'Tap Hit to attack, and Q and F for your skills. This calling is yours now. Changing it later costs 100 gold at the Circle.' : 'Click attacks, right click or Q is your skill, Space is your special. You can come back here to switch weapons anytime.'], () => advance());
     else tip('switch', `Switched to ${R.name}. Q: ${R.sk[1]}, F: ${R.sk[2]}.`, true);
   }
 }
@@ -77,7 +77,7 @@ function updateShots(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; if (s.spin !== undefined) s.spin += dt * 14;
     if (s.kind === 'fireball' && Math.random() < .8) parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(-3, 3), vx: rnd(-20, 20), vy: rnd(-40, -10), life: .4, c: pick(['#FFD45E', '#FF8A2A', '#E0581E']), g: 0, glow: true });
     if (s.kind === 'rock' && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: 2 });
-    let dead = s.life <= 0 || (!s.fly && solid(s.x, s.y + 6));
+    let dead = s.life <= 0 || (!s.fly && tall(s.x, s.y + 6));
     if (!dead) for (const p of POTS) if (!p.broken && Math.hypot(p.x - s.x, p.y - 6 - s.y) < s.r + 7) { breakPot(p); if (!s.pierce && !s.explode) dead = true; }
     for (const m of mobs) {
       if (dead || m.dead || s.hit.has(m)) continue;
@@ -177,7 +177,14 @@ function update(dt) {
   updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
   // monsters
   const w = want();
-  for (const type of Object.keys(w)) { const alive = mobs.filter((m) => m.type === type && !m.dead).length; if (alive < w[type] && Math.random() < dt * 1.5) spawnMob(type); }
+  for (const type of Object.keys(w)) {
+    const alive = mobs.filter((m) => m.type === type && !m.dead && !m.leaving);
+    if (alive.length < w[type] && Math.random() < dt * 1.5) spawnMob(type);
+    // when morning comes, extra monsters out of sight slip away
+    if (alive.length > w[type] && Math.random() < dt * .5) { const m = alive.find((q) => Math.hypot(q.x - P.x, q.y - P.y) > 320); if (m) m.leaving = 1; }
+  }
+  for (const m of mobs) if (m.leaving && (m.leaving -= dt) <= 0) m.gone = true;
+  for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].gone) mobs.splice(i, 1);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], k = KIND[m.type]; m.t += dt; m.hurt = Math.max(0, m.hurt - dt);
     if (m.dead) { m.dead -= dt; if (m.dead <= 0) mobs.splice(i, 1); continue; }

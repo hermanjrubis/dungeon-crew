@@ -30,6 +30,54 @@ def pad(g):   # chibi 32x38 layer on the 32x46 canvas
     return out
 def newy(y):
     best = min(KEEP, key=lambda o: abs(o - y)); return ROWMAP[best] + (y - best) * .5
+# ---- hair seen from the side (facing right): its own shape per style, not the front view cut in half
+LONG_BACK = {'long': 34, 'hime': 33, 'wavy': 32, 'curls': 30, 'drills': 0, 'bob': 25, 'wolf': 27, 'afro': 0, 'braid': 0, 'twintails': 0,
+             'ponytail': 0, 'sidetail': 0, 'longtail': 0, 'spacebuns': 0, 'bun': 0, 'pixie': 22, 'fluffy': 23, 'curly': 22, 'messy': 22}
+FRINGE = {'bob': 13, 'hime': 13, 'long': 13, 'wavy': 13, 'twintails': 13, 'ponytail': 12, 'sidetail': 13, 'braid': 13, 'pixie': 12, 'curls': 13,
+          'drills': 13, 'spacebuns': 12, 'bun': 12, 'longtail': 12, 'swept': 14, 'parted': 12, 'messy': 12, 'fluffy': 12, 'wolf': 13, 'curly': 11,
+          'short': 11, 'spiky': 10, 'topknot': 11, 'undercut': 13, 'afro': 11}
+def side_hair(style):
+    H = C.HEAD
+    fb, ff = C.hair_masks(style, 'down')
+    outside = {(x, y) for (x, y) in (fb | ff) if (x, y) not in H}
+    if style in ('buzz',):
+        front = {(x, y) for (x, y) in H if y <= 9 or (x <= 11 and y <= 17)}
+        return set(), front
+    if style == 'mohawk':
+        crest = {(x, y) for x in range(7, 25) for y in range(0, 9) if (x, y) not in H and y >= 2 + abs(x - 15) // 4}
+        return set(), crest | {(x, y) for (x, y) in H if y <= 8}
+    # the cap over the top of the head, the whole back of the head, and a sideburn in front of the ear
+    front = {(x, y) for (x, y) in H if y <= 10 or (y <= 12 and x <= 22) or (x <= 13 and y <= 23) or (x <= 15 and y <= 18 and style not in ('undercut',))}
+    # the fringe: strands falling forward over the forehead, longest near the hairline
+    fl = FRINGE.get(style, 12)
+    for x in range(17, 28):
+        drop = fl - max(0, x - 24)          # shorter right at the front of the face
+        for y in range(9, drop + 1):
+            if (x, y) in H and not (y >= 12 and x >= 23 and (x + y) % 3 == 0): front.add((x, y))
+    if style in ('spiky', 'messy'):         # spikes sweep up and back
+        for sx in (8, 12, 16, 20, 24):
+            for k in range(4): front |= {(sx - k, 6 - k), (sx - k + 1, 6 - k)}
+    if style == 'swept':                     # a long forelock swept forward
+        for y in range(9, 16): front |= {(27, y), (28, y)} if y < 14 else set()
+    back = set()
+    lb = LONG_BACK.get(style, 22)
+    if lb:   # hair hanging down behind
+        for y in range(12, lb + 1):
+            x1 = 15 if y < 25 else 14
+            for x in range(3 if lb > 26 else 4, x1 + 1):
+                if lb > 26 and y == lb and (x % 3 == 0): continue
+                back.add((x, y))
+    if style == 'afro':
+        back |= C.ellipse_mask(14, 11, 15.5, 12.5)
+        front |= {(x, y) for (x, y) in C.ellipse_mask(15, 9, 14, 9) if y <= 11}
+    # tails, buns and braids hang behind the head (mirrored to the back side), volume on top stays on top
+    for (x, y) in outside:
+        if style in ('afro',): continue
+        nx = 31 - x if x >= 16 else x
+        if y < 6 and style in ('bun', 'topknot', 'spacebuns', 'fluffy', 'curly', 'wolf', 'messy', 'spiky'): nx = min(x, 31 - x) + 2
+        back.add((nx, y))
+    return back, front
+
 layers, hands = {}, {}
 C_ = {'main': K['main'], 'trim': K['trim'], 'pants': K['pants'], 'boots': K['boots'], 'skin': K['skin'], 'acc': K['acc']}
 for gender in ('boy', 'girl'):
@@ -49,13 +97,7 @@ for fc in ('down', 'side', 'up'):
     # the cute head parts
     hf = 'up' if fc == 'up' else 'down'
     for hair in C.HAIR_STYLES:
-        back, front = C.hair_masks(hair, hf)
-        if fc == 'side':
-            # tails and buns that stick out on the right of the front view hang behind the head in profile
-            flip = lambda m: {((31 - x) if x >= 20 and (x, y) not in C.HEAD else x, y) for (x, y) in m}
-            back, front = flip(back), flip(front)
-        if fc == 'side':   # facing right: hair covers the back half of the head
-            front = front | {(x, y) for (x, y) in C.HEAD if (x <= 12 and 8 <= y <= 22) or (x <= 14 and 8 <= y <= 13)}
+        back, front = side_hair(hair) if fc == 'side' else C.hair_masks(hair, hf)
         g = C.blank()
         if back: C.shade_fill(g, back, C.dark(K['hair'], .12), hl=K['hair'], sh=C.dark(K['hair'], .3), deep=C.dark(K['hair'], .45))
         layers[f'hairB|{hair}|{fc}'] = pad(g)

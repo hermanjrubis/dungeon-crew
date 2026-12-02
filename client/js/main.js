@@ -140,12 +140,31 @@
     if (d.type === 'dc:dungeon' && HERO_NAMES[d.heroClass]) {
       myTown = { ...(myTown || {}), role: d.heroClass, color: d.color };
       if (party && party.phase === 'lobby') { Net.townDescend(); return; }   // the whole party goes
-      // Solo: remember the role so the lobby picks it, then make or join a room.
+      // Alone: make a room just for me and start the run right away.
+      if (d.solo) { goDownAlone(d); return; }
+      // With friends: remember the role so the lobby picks it, then make or join a room.
       Lobby.setPending({ heroClass: d.heroClass, color: d.color });
       App.show('menu');
       Menu.showNote(`Your ${HERO_NAMES[d.heroClass]} is ready to go down the Deepwell. Create a room, or join a friend's with their code.`);
     }
   });
+
+  // "Go down alone" at the Deepwell: a room of one, my calling picked and locked in, and the run starts.
+  async function goDownAlone(d) {
+    let name = ''; try { name = localStorage.getItem('dc-name') || ''; } catch (e) { /* ignore */ }
+    name = (name || document.getElementById('name-input').value || 'Hero').trim().slice(0, 16) || 'Hero';
+    const fail = (why) => { App.show('menu'); Menu.showNote(why + ' You can still create a room here.'); };
+    const res = await Net.create(name);
+    if (!res.ok) return fail(res.error || 'Could not reach the game server.');
+    await Net.pick({ heroClass: d.heroClass, color: d.color });
+    Net.lock(true);
+    for (let i = 0; i < 12; i++) {   // the lock is a separate message: try the start until the server has it
+      await new Promise((r) => setTimeout(r, 150));
+      const go = await Net.start();
+      if (go.ok) return;
+    }
+    App.show('lobby');
+  }
 
   // My hero in the dungeon wears my town look (hair, outfit...). Send it once per room so the crew sees it.
   const savedLook = () => {

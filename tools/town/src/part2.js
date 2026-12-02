@@ -14,7 +14,7 @@ function noise(d = .2, v = .08, f = 800) {
 }
 const sfx = {
   level: () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, .1, 'square', .035, 0, i * .07)); },
-  swing: () => { beep(520, .07, 'triangle', .04, -300); noise(.08, .04, 3000); }, hit: () => beep(180, .09, 'square', .05, -80), crit: () => { beep(880, .08, 'square', .04, 400); beep(220, .14, 'sawtooth', .05, -120); },
+  swing: () => { noise(.1, .035, 1600); }, hit: () => beep(180, .09, 'square', .05, -80), crit: () => { beep(880, .08, 'square', .04, 400); beep(220, .14, 'sawtooth', .05, -120); },
   coin: () => { beep(988, .06, 'square', .035); beep(1319, .08, 'square', .035, 0, .06); }, hurt: () => beep(140, .16, 'sawtooth', .05, -60), drink: () => beep(400, .2, 'sine', .05, 300), talk: () => beep(660, .04, 'triangle', .03),
   arrow: () => { beep(900, .06, 'triangle', .03, -500); noise(.05, .03, 4000); }, zap: () => { beep(300, .12, 'sawtooth', .035, 500); }, chime: () => { beep(1046, .1, 'sine', .04); beep(1568, .14, 'sine', .03, 0, .05); },
   thud: () => { beep(90, .18, 'square', .06, -40); noise(.15, .06, 500); }, clank: () => { beep(700, .05, 'square', .03, -200); beep(1400, .05, 'square', .02, 0, .02); },
@@ -24,9 +24,9 @@ const sfx = {
 };
 // Recorded sounds (Kenney's CC0 packs, the same ones the dungeon uses) replace the code-made
 // ones once they've loaded; until then, or if one fails, the beeps above play.
-const TAKES = { swing: ['slice1', 'slice2'], hit: ['hit1', 'hit2', 'hit3'], crit: ['crit1', 'crit2'], coin: ['coins2'], hurt: ['hurt1', 'hurt2'],
+const TAKES = { hit: ['hit1', 'hit2', 'hit3'], crit: ['crit1', 'crit2'], coin: ['coins2'], hurt: ['hurt1', 'hurt2'],
   thud: ['thud1', 'thud2'], clank: ['clink1', 'clink2', 'clink3'], boom: ['boom1', 'boom2', 'boom3'], dash: ['cloth1', 'cloth2', 'cloth3'], step: ['step1', 'step2', 'step3', 'step4'] };
-const TAKE_VOL = { swing: .45, hit: .42, crit: .75, coin: .5, hurt: .7, thud: .6, clank: .45, boom: .8, dash: .6, step: .14 };
+const TAKE_VOL = { hit: .65, crit: 1.1, coin: .8, hurt: 1.0, thud: .9, clank: .7, boom: 1.1, dash: .9, step: .2 };
 const takeBuf = new Map();
 function loadTakes() {
   const ext = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
@@ -42,7 +42,7 @@ for (const k of Object.keys(TAKES)) {
     const list = TAKES[k], b = takeBuf.get(list[Math.floor(Math.random() * list.length)]);
     if (!b) return beeps();
     const src = AC.createBufferSource(), g = AC.createGain();
-    src.buffer = b; src.playbackRate.value = .93 + Math.random() * .17; g.gain.value = TAKE_VOL[k];
+    src.buffer = b; src.playbackRate.value = .97 + Math.random() * .06; g.gain.value = TAKE_VOL[k];
     src.connect(g).connect(sfxOut()); src.start();
   };
 }
@@ -51,7 +51,14 @@ const unlock = () => { if (!AC) try { AC = new (window.AudioContext || window.we
 let SFX_OUT = null;
 const readPref = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
 function sfxLevel() { return readPref('dc-muted', false) ? 0 : Math.max(0, Math.min(1, Number(readPref('dc-volume', 0.7)))) / 0.7; }
-function sfxOut() { if (!SFX_OUT) { SFX_OUT = AC.createGain(); SFX_OUT.gain.value = sfxLevel(); SFX_OUT.connect(AC.destination); } return SFX_OUT; }
+function sfxOut() {
+  if (!SFX_OUT) {   // a gentle limiter so many sounds at once never crackle
+    SFX_OUT = AC.createGain(); SFX_OUT.gain.value = sfxLevel();
+    const lim = AC.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 6; lim.attack.value = .003; lim.release.value = .15;
+    SFX_OUT.connect(lim).connect(AC.destination);
+  }
+  return SFX_OUT;
+}
 let shakeOn = readPref('dc-pref-shake', true);
 function refreshPrefs() { shakeOn = readPref('dc-pref-shake', true); if (SFX_OUT) SFX_OUT.gain.setValueAtTime(sfxLevel(), AC.currentTime); }
 window.addEventListener('storage', refreshPrefs);
@@ -212,9 +219,25 @@ function heroColor() {
 }
 const embedded = window.parent !== window;
 function toParent(msg) { if (embedded) window.parent.postMessage(msg, location.origin); }
-function goDungeon() {
+function goDungeon(solo) {
   if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to go down with a crew.');
-  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv });
+  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo });
+}
+// The two market stalls sell things you can use right away.
+const STALLS = [
+  { x: 51.5 * T, y: 38.4 * T, name: 'Fruit stall', who: 'Aling Nena', items: [['Fresh mango (heals 30)', 5, () => { P.hp = Math.min(P.max, P.hp + 30); }], ['Health potion', 15, () => { P.pots++; }]] },
+  { x: 55.5 * T, y: 38.4 * T, name: 'Potion stall', who: 'Mang Ruben', items: [['Health potion', 15, () => { P.pots++; }], ['Three potions', 40, () => { P.pots += 3; }]] },
+];
+function openStall(st, note) {
+  const pages = [(note ? note + ' ' : '') + `${st.who}: "What will it be? You have ${P.gold} gold."`];
+  openDialog(st.name, pages, null, null, [
+    ...st.items.map(([label, cost, give]) => ({ label: `${label} · ${cost} gold`, fn: () => {
+      if (P.gold < cost) return openStall(st, 'Not enough gold.');
+      P.gold -= cost; store.set('eldmere-gold', P.gold); give(); sfx.coin();
+      floats.push({ x: P.x, y: P.y - 60, text: '-' + cost + ' gold', c: '#F2C14E', life: 1.2, s: 1.2, vy: -30 });
+      openStall(st, `Bought: ${label}.`);
+    } })),
+    { label: 'Leave', fn: null }]);
 }
 let target = null;
 function nearest() {
@@ -222,6 +245,7 @@ function nearest() {
   const consider = (kind, item, x, y, reach) => { const d = Math.hypot(P.x - x, P.y - 6 - y); if (d < reach && d < bd) { bd = d; best = { kind, item, x, y }; } };
   WORLD.npcs.forEach((n, i) => { if (i === LOLO_I) consider('npc', n, LOLO.x, LOLO.y - 10, 38); else consider('npc', n, n.x * T + 12, n.y * T + 12, 36); });
   for (const s of WORLD.signs) consider('sign', s, s.x * T + 12, s.y * T + 12, 32);
+  for (const st of STALLS) consider('stall', st, st.x, st.y, 34);
   for (const en of WORLD.entrances) consider('door', en, en.x * T, en.y * T, en.r * T);
   for (const p of PEDS) consider('ped', p, p.x, p.y - 4, 30);
   for (const c of CHESTS) if (!chestState.open[c.i]) consider('chest', c, c.x, c.y - 6, 30);
@@ -247,6 +271,7 @@ function act() {
     return openDialog(it.name, it.line);
   }
   if (target.kind === 'sign') return openDialog('Signpost', it.text, null, ICONS.scroll);
+  if (target.kind === 'stall') return openStall(it);
   if (target.kind === 'chest') return openChest(it);
   if (target.kind === 'ped') {
     if (Q.i < 2 && !P.role) return openDialog(ROLES[it.role].wname, 'The weapon hums, but it does not answer you yet. Lolo Tomas should be here when you choose.', null, weaponIcon(ROLES[it.role].weapon, 24));
@@ -255,8 +280,9 @@ function act() {
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
     const crew = PARTY.code ? PARTY.members.length : 0;
-    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Gather a crew of up to 4 and go down as a ${ROLES[P.role].name}?`], null, null,
-      [{ label: 'Go down', fn: goDungeon }, { label: 'Not yet', fn: null }]);
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Go down now as a ${ROLES[P.role].name}, or gather a crew of up to 4 first?`], null, null,
+      crew > 1 ? [{ label: 'Go down', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]
+        : [{ label: 'Go down alone', fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
   openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
 }

@@ -35,7 +35,10 @@
       try {
         ctx = new AC();
         master = ctx.createGain();
-        master.connect(ctx.destination);
+        // a gentle limiter, so many sounds at once never crackle
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -10; limiter.knee.value = 8; limiter.ratio.value = 6; limiter.attack.value = 0.003; limiter.release.value = 0.15;
+        master.connect(limiter).connect(ctx.destination);
         applyVolume();
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noiseBuf.getChannelData(0);
@@ -200,7 +203,7 @@
 
   // Play one of the takes, a little higher or lower each time so repeats don't sound copied.
   // Returns false while the recording is still loading (the code-made sound plays instead).
-  function playSample(t, { files, vol = 0.6, rate = [0.94, 1.08], delay = 0 }) {
+  function playSample(t, { files, vol = 0.9, rate = [0.97, 1.03], delay = 0 }) {
     const buf = buffers.get(files[Math.floor(Math.random() * files.length)]);
     if (!buf) return false;
     const src = ctx.createBufferSource();
@@ -220,7 +223,7 @@
 
   const RECIPES = {
     click: (t) => tone(t, { type: 'triangle', f: 700, dur: 0.05, vol: 0.12 }),
-    swing: (t) => noise(t, { filter: 'bandpass', f: 1600, f2: 400, q: 2, dur: 0.13, vol: 0.28 }),
+    swing: (t) => { noise(t, { filter: 'bandpass', f: 900, f2: 2400, q: 0.9, dur: 0.09, vol: 0.16, attack: 0.03 }); noise(t, { filter: 'bandpass', f: 2400, f2: 700, q: 0.9, dur: 0.11, vol: 0.12, delay: 0.07 }); },
     arrow: (t) => { noise(t, { filter: 'highpass', f: 3000, dur: 0.07, vol: 0.12 }); tone(t, { type: 'triangle', f: 900, f2: 500, dur: 0.08, vol: 0.08 }); },
     bolt: (t) => { tone(t, { type: 'sine', f: 600, f2: 1300, dur: 0.16, vol: 0.14 }); tone(t, { type: 'square', f: 1300, f2: 900, dur: 0.06, vol: 0.04 }); },
     bash: (t) => { noise(t, { f: 700, dur: 0.16, vol: 0.4 }); tone(t, { f: 140, f2: 60, dur: 0.16, vol: 0.22 }); },
@@ -288,37 +291,36 @@
   // code-made sound on top (a whoosh behind a slice, a ping on a crit...).
   const H = (n, k) => Array.from({ length: n }, (_, i) => k + (i + 1));
   const SAMPLED = {
-    swing: { files: H(2, 'slice'), vol: 0.45, rate: [0.95, 1.15], layer: (t) => noise(t, { filter: 'bandpass', f: 1400, f2: 500, q: 1.5, dur: 0.12, vol: 0.12 }) },
-    sweep: { files: ['chop'], vol: 0.7, rate: [0.8, 0.9], layer: (t) => noise(t, { filter: 'bandpass', f: 1500, f2: 350, q: 1.2, dur: 0.28, vol: 0.2 }) },
-    wrench: { files: H(3, 'clink'), vol: 0.45, rate: [1.0, 1.2] },
-    bash: { files: H(2, 'plate'), vol: 0.8, rate: [0.85, 0.95], layer: take(H(2, 'thud'), { vol: 0.5 }) },
-    hit: { files: H(3, 'hit'), vol: 0.42, rate: [0.9, 1.15] },
-    crit: { files: H(2, 'crit'), vol: 0.75, rate: [0.95, 1.05], layer: take(['spike'], { vol: 0.35, rate: [1.3, 1.5] }) },
-    hurt: { files: H(2, 'hurt'), vol: 0.7, rate: [0.8, 0.92] },
-    kill: { files: H(3, 'kill'), vol: 0.6, rate: [0.9, 1.1] },
-    bossKill: { files: ['rumble'], vol: 1, rate: [0.8, 0.85], layer: take(H(3, 'boom'), { vol: 0.8, rate: [0.7, 0.8] }) },
-    downed: { files: H(3, 'kill'), vol: 0.7, rate: [0.7, 0.75], layer: (t) => tone(t, { type: 'sawtooth', f: 420, f2: 70, dur: 0.7, vol: 0.12 }) },
-    slimeSplit: { files: ['slime1'], vol: 0.55, rate: [1.1, 1.3] },
-    puff: { files: H(2, 'slime'), vol: 0.45, rate: [0.7, 0.8] },
-    bones: { files: H(3, 'bone'), vol: 0.5, rate: [1.3, 1.6] },
-    slam: { files: H(2, 'thud'), vol: 0.9, rate: [0.6, 0.7], layer: take(['rumble'], { vol: 0.6, rate: [1.1, 1.2] }) },
-    quake: { files: ['rumble'], vol: 0.9, rate: [0.95, 1.05], layer: take(H(3, 'stone'), { vol: 0.6, rate: [0.7, 0.8] }) },
-    meteor: { files: H(3, 'boom'), vol: 0.85, rate: [0.8, 0.95] },
-    mineBoom: { files: H(3, 'boom'), vol: 0.8, rate: [0.95, 1.1] },
-    rock: { files: H(3, 'stone'), vol: 0.35, rate: [1.3, 1.5] },
-    boulder: { files: H(3, 'stone'), vol: 0.7, rate: [0.6, 0.7], layer: take(['rumble'], { vol: 0.45, rate: [1.2, 1.3] }) },
-    crumble: { files: H(3, 'stone'), vol: 0.7, rate: [0.75, 0.85] },
-    spike: { files: ['spike'], vol: 0.45, rate: [1.0, 1.2] },
-    bridge: { files: H(2, 'thud'), vol: 0.5, rate: [0.9, 1.0] },
-    roll: { files: H(3, 'cloth'), vol: 0.6, rate: [1.0, 1.15] },
-    coin: { files: ['coins2'], vol: 0.5, rate: [1.0, 1.2] },
-    buy: { files: ['coins1'], vol: 0.6, rate: [1.0, 1.05], layer: (t) => notes(t, [N.G5, N.C6], { len: 0.08, gap: 0.07, vol: 0.06 }) },
-    turret: { files: ['latch'], vol: 0.6, rate: [0.9, 1.0] },
-    turretShot: { files: ['zap'], vol: 0.18, rate: [1.1, 1.3] },
-    mine: { files: ['click'], vol: 0.5, rate: [1.2, 1.3] },
-    tick: { files: ['tick'], vol: 0.6, rate: [1, 1] },
-    click: { files: H(2, 'select'), vol: 0.5, rate: [0.95, 1.05] },
-    step: { files: H(4, 'step'), vol: 0.14, rate: [0.9, 1.1] }
+    sweep: { files: ['chop'], vol: 0.8, rate: [0.84, 0.88], layer: (t) => noise(t, { filter: 'bandpass', f: 1500, f2: 350, q: 1.2, dur: 0.28, vol: 0.2 }) },
+    wrench: { files: H(3, 'clink'), vol: 0.72, rate: [1.06, 1.14] },
+    bash: { files: H(2, 'plate'), vol: 1.28, rate: [0.86, 0.94], layer: take(H(2, 'thud'), { vol: 0.8 }) },
+    hit: { files: H(3, 'hit'), vol: 0.67, rate: [0.98, 1.06] },
+    crit: { files: H(2, 'crit'), vol: 1.2, rate: [0.96, 1.04], layer: take(['spike'], { vol: 0.56, rate: [1.36, 1.44] }) },
+    hurt: { files: H(2, 'hurt'), vol: 1.12, rate: [0.82, 0.9] },
+    kill: { files: H(3, 'kill'), vol: 0.96, rate: [0.96, 1.04] },
+    bossKill: { files: ['rumble'], vol: 1.6, rate: [0.8, 0.85], layer: take(H(3, 'boom'), { vol: 1.28, rate: [0.71, 0.79] }) },
+    downed: { files: H(3, 'kill'), vol: 1.12, rate: [0.7, 0.75], layer: (t) => tone(t, { type: 'sawtooth', f: 420, f2: 70, dur: 0.7, vol: 0.19 }) },
+    slimeSplit: { files: ['slime1'], vol: 0.88, rate: [1.16, 1.24] },
+    puff: { files: H(2, 'slime'), vol: 0.72, rate: [0.71, 0.79] },
+    bones: { files: H(3, 'bone'), vol: 0.8, rate: [1.41, 1.49] },
+    slam: { files: H(2, 'thud'), vol: 1.44, rate: [0.61, 0.69], layer: take(['rumble'], { vol: 0.96, rate: [1.11, 1.19] }) },
+    quake: { files: ['rumble'], vol: 1.44, rate: [0.96, 1.04], layer: take(H(3, 'stone'), { vol: 0.96, rate: [0.71, 0.79] }) },
+    meteor: { files: H(3, 'boom'), vol: 1.36, rate: [0.83, 0.92] },
+    mineBoom: { files: H(3, 'boom'), vol: 1.28, rate: [0.98, 1.06] },
+    rock: { files: H(3, 'stone'), vol: 0.56, rate: [1.36, 1.44] },
+    boulder: { files: H(3, 'stone'), vol: 1.12, rate: [0.61, 0.69], layer: take(['rumble'], { vol: 0.72, rate: [1.21, 1.29] }) },
+    crumble: { files: H(3, 'stone'), vol: 1.12, rate: [0.76, 0.84] },
+    spike: { files: ['spike'], vol: 0.72, rate: [1.06, 1.14] },
+    bridge: { files: H(2, 'thud'), vol: 0.8, rate: [0.91, 0.99] },
+    roll: { files: H(3, 'cloth'), vol: 0.96, rate: [1.03, 1.11] },
+    coin: { files: ['coins2'], vol: 0.8, rate: [1.06, 1.14] },
+    buy: { files: ['coins1'], vol: 0.96, rate: [1.0, 1.05], layer: (t) => notes(t, [N.G5, N.C6], { len: 0.08, gap: 0.07, vol: 0.1 }) },
+    turret: { files: ['latch'], vol: 0.96, rate: [0.91, 0.99] },
+    turretShot: { files: ['zap'], vol: 0.29, rate: [1.16, 1.24] },
+    mine: { files: ['click'], vol: 0.8, rate: [1.21, 1.29] },
+    tick: { files: ['tick'], vol: 0.96, rate: [1.0, 1.0] },
+    click: { files: H(2, 'select'), vol: 0.8, rate: [0.96, 1.04] },
+    step: { files: H(4, 'step'), vol: 0.22, rate: [0.96, 1.04] }
   };
   Sound.names = Object.keys(RECIPES);
   Object.defineProperty(Sound, 'ctx', { get: () => ctx });

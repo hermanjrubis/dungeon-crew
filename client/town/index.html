@@ -271,12 +271,16 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #hud { width: 300px; min-width: 0 !important; box-sizing: border-box; }
 #hud .hinfo { flex: 1; min-width: 0; }
 #hud .hname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#clock { display: inline-block; min-width: 92px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 760px), (max-height: 500px) { #hud { width: 236px; max-width: 236px; } #clock { min-width: 80px; } }
+#hud .chips { flex-wrap: nowrap; white-space: nowrap; gap: 6px; }
+#clock { display: inline-block; white-space: nowrap; }
+@media (max-width: 760px), (max-height: 500px) { #hud { width: 236px; max-width: 236px; } }
 #lprev .actions { flex-wrap: wrap; gap: 6px !important; max-width: 200px; margin: 0 auto; }
 #lprev .actions button { padding-left: 10px !important; padding-right: 10px !important; min-width: 0 !important; flex: 1 1 auto; }
 #lprev #ldone { flex-basis: 100%; }
 #look button.ghost { background: #4A3D34 !important; color: #FFF0D6 !important; box-shadow: inset 0 -3px 0 #2A211C, 0 0 0 2px #120D0B !important; }
+#rolecards.one { grid-template-columns: minmax(0, 420px) !important; justify-content: center; }
+#c { cursor: url('../assets/ui/crosshair.png') 16 16, crosshair; }
+body.touch #c { cursor: default; }
 </style>
 </head>
 <body>
@@ -305,7 +309,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="bigmap" class="ui modal"><div class="panel frame"><h2>Map of Eldmere</h2><canvas id="bmc" width="576" height="384"></canvas><div class="legend" id="legend"></div><div class="actions"><button id="bmclose">Close</button></div></div></div>
 <div id="journal" class="ui modal"><div class="panel frame"><h2>Journal</h2><div id="jbody"></div><div class="actions"><button id="jclose" class="ghost">Close</button></div></div></div>
 <div id="party" class="ui modal"><div class="panel frame"><h2>Party</h2><div id="pbody"></div><p id="pmsg" role="alert"></p><div class="actions"><button id="pclose" class="ghost">Close</button></div></div></div>
-<div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub">Each weapon gives you a different attack, skill and special. Pick the one that calls to you. You can come back and switch anytime.</p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
+<div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub"></p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
 <button id="bA" class="btn">Hit</button><button id="bQs" class="btn"><canvas width="16" height="16"></canvas><small>Q</small></button><button id="bFs" class="btn"><canvas width="16" height="16"></canvas><small>F</small></button><button id="bE" class="btn">E</button><button id="bP" class="btn">Pot</button><button id="bY" class="btn">Party</button><button id="bC" class="btn">Look</button><button id="bM" class="btn">Map</button><button id="bH" class="btn">?</button><button id="bX" class="btn" aria-label="Full screen">Full</button>
 <script src="../shared/avatar.js"></script>
 <script src="../shared/skillicons.js"></script>
