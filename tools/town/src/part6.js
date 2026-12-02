@@ -334,7 +334,10 @@ function frame(now) {
 }
 
 (async () => {
-  [IM.ground, IM.overlay, IM.mini, IM.gloop, IM.sporecap, IM.bat, ATLAS, WEAP] = await Promise.all([SRC.ground, SRC.overlay, SRC.mini, SRC.gloop, SRC.sporecap, SRC.bat, 'data:image/png;base64,' + AV.atlas, 'data:image/png;base64,' + AV.weapons].map(load));
+  const srcs = [SRC.ground, SRC.overlay, SRC.mini, SRC.gloop, SRC.sporecap, SRC.bat, 'data:image/png;base64,' + AV.atlas, 'data:image/png;base64,' + AV.weapons];
+  let done = 0;
+  const bar = $('loadBar');
+  [IM.ground, IM.overlay, IM.mini, IM.gloop, IM.sporecap, IM.bat, ATLAS, WEAP] = await Promise.all(srcs.map((u) => load(u).then((i) => { done++; if (bar) bar.style.width = Math.round(done / srcs.length * 100) + '%'; return i; })));
   IM.king = IM.gloop;
   buildHero();
   IM.npcFrames = WORLD.npcs.map((n) => frameSet(NPC_LOOKS[n.name] || PRESETS.boy[0][1]));
@@ -349,6 +352,7 @@ function frame(now) {
     rows.forEach((r, j) => r.forEach(([lk, fc, f], i) => { const g = lk.gender || 'boy'; const img = composeAvatar({ gender: g, ...PRESETS[g][0][1], ...lk }, fc, f || 0); x.drawImage(img, i * 36 * sc, j * 50 * sc, 34 * sc, 48 * sc); }));
     return c.toDataURL(); }), setZoom: (z) => { zoom = z * dpr; }, P, mobs, loot, Q, LOLO, setClock: (m) => { clock = m; }, attack, skill, chooseRole, openLook, openRoles, act, look: () => LOOK, fx, shots, gadgets, teleport: (x, y) => { P.x = x; P.y = y; }, setQ: (i) => { Q.i = i; } };
   requestAnimationFrame(frame);
+  const ld = $('loading'); if (ld) ld.remove();
 })();
 }
 </script>

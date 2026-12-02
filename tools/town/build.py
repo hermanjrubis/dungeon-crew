@@ -31,7 +31,7 @@ if os.path.exists(os.path.join(GEN, 'world.json')):
     w.update(json.load(open(os.path.join(GEN, 'map_objects.json'))))
     json.dump(w, open(os.path.join(OUT, 'data', 'world.json'), 'w'), separators=(',', ':'))
     shutil.copy(os.path.join(GEN, 'avatar.json'), os.path.join(OUT, 'data', 'avatar.json'))
-    Image.open(os.path.join(GEN, 'ground.png')).convert('RGB').save(os.path.join(OUT, 'data', 'ground.webp'), 'WEBP', lossless=True, method=6)
+    Image.open(os.path.join(GEN, 'ground.png')).convert('RGB').quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB').save(os.path.join(OUT, 'data', 'ground.webp'), 'WEBP', lossless=True, method=6)   # 256 colors: half the size, looks the same
     Image.open(os.path.join(GEN, 'overlay.png')).save(os.path.join(OUT, 'data', 'overlay.webp'), 'WEBP', lossless=True, method=6)
     shutil.copy(os.path.join(GEN, 'minimap.png'), os.path.join(OUT, 'data', 'minimap.png'))
 
@@ -49,5 +49,5 @@ js = ("// Eldmere: the walk-around town and fields. Built by tools/town/build.py
       + js[len(OPEN):].rstrip()[: -len(CLOSE)].replace(SRC_OLD, SRC_NEW) + '})();\n')
 assert '__WORLD__' not in js and '__GROUND__' not in js
 open(os.path.join(OUT, 'town.js'), 'w').write(js)
-open(os.path.join(OUT, 'index.html'), 'w').write(head + '<script src="../shared/avatar.js"></script>\n<script src="town.js"></script>\n</body>\n</html>\n')
+open(os.path.join(OUT, 'index.html'), 'w').write(head + '<script src="../shared/avatar.js"></script>\n<script src="../shared/skillicons.js"></script>\n<script src="town.js"></script>\n</body>\n</html>\n')
 print('built client/town:', {f: os.path.getsize(os.path.join(OUT, 'data', f)) for f in sorted(os.listdir(os.path.join(OUT, 'data')))})

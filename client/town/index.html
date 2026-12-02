@@ -260,9 +260,14 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #skP em { top: 6px; left: auto; right: 4px; font-size: 17px !important; }
 .sk.ready { border-color: #7A6656 !important; box-shadow: inset 0 0 0 2px #120D0B !important; }
 .sk.ready canvas { filter: drop-shadow(0 0 4px rgba(242,179,61,.55)); }
+#loading { position: fixed; inset: 0; z-index: 100; background: #140E0B; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-family: 'Jersey 15', monospace; color: #D8C3A6; }
+#loading b { font: 34px/1 'Tiny5', monospace; color: #F2B33D; text-shadow: 3px 3px 0 #000; }
+#loading .track { width: min(320px, 70vw); height: 16px; border: 3px solid #4A3D34; background: #120D0B; box-shadow: inset 0 0 0 2px #2A211C; }
+#loading .track i { display: block; height: 100%; width: 4%; background: #F28A1E; box-shadow: inset 0 -3px 0 #A84C0C; transition: width .2s; }
 </style>
 </head>
 <body>
+<div id="loading" role="status" aria-live="polite"><b>Eldmere</b><div class="track"><i id="loadBar"></i></div><span>Loading the town...</span></div>
 <canvas id="c"></canvas>
 <div id="hud" class="ui frame"><div id="portrait"><canvas id="face" width="24" height="24"></canvas><div id="lvb"><span id="lv">1</span></div></div><div class="hinfo"><div class="hname" id="role">No weapon yet</div><div class="bar hp"><i id="hpbar" style="width:100%"></i><u id="shbar" style="width:0%"></u><em><span id="hpn">100</span> / <span id="hpm">100</span></em></div><div class="bar xp"><i id="xpbar" style="width:0%"></i></div><div class="chips"><span class="chip"><i class="ico coin"></i><span id="gold">0</span></span><span class="chip"><i class="ico potion"></i><span id="pots">2</span></span><span class="chip" id="shardchip" style="display:none" title="Heart Shards"><i class="ico shard"></i><span id="shards" style="color:#FF9AD0">0/6</span></span><span class="chip"><i class="ico sun" id="sunico"></i><span id="clock" style="color:#9AD7F0">Day 1</span></span></div></div></div>
 <div id="quest" class="ui frame"><div class="qh"><i class="ico scroll"></i><span>Quest</span><b id="qstep"></b></div><div id="qtext"></div><div id="qhint"></div><div class="qbar" id="qbarw"><i id="qbar"></i></div><div class="qnav"><i class="ico arrow" id="qarrow"></i><span id="qdist"></span><b id="qkey"></b></div></div>
@@ -290,6 +295,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub">Each weapon gives you a different attack, skill and special. Pick the one that calls to you. You can come back and switch anytime.</p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
 <button id="bA" class="btn">Hit</button><button id="bQs" class="btn"><canvas width="16" height="16"></canvas><small>Q</small></button><button id="bFs" class="btn"><canvas width="16" height="16"></canvas><small>F</small></button><button id="bE" class="btn">E</button><button id="bP" class="btn">Pot</button><button id="bY" class="btn">Party</button><button id="bC" class="btn">Look</button><button id="bM" class="btn">Map</button><button id="bH" class="btn">?</button><button id="bX" class="btn" aria-label="Full screen">Full</button>
 <script src="../shared/avatar.js"></script>
+<script src="../shared/skillicons.js"></script>
 <script src="town.js"></script>
 </body>
 </html>

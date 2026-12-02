@@ -6,7 +6,13 @@ const T = WORLD.tile, MW = WORLD.w, MH = WORLD.h, WPX = MW * T, WPY = MH * T;
 const $ = (id) => document.getElementById(id);
 const cv = $('c'), ctx = cv.getContext('2d');
 const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
-const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+// Load a picture. A failed one becomes an empty picture so the town still starts.
+const load = (src) => new Promise((ok) => {
+  const i = new Image();
+  i.onload = () => ok(i);
+  i.onerror = () => { const c = document.createElement('canvas'); c.width = c.height = 1; ok(c); };
+  i.src = src;
+});
 const isBlocked = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || WORLD.blocked[ty][tx] === '1';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -1925,7 +1931,10 @@ function frame(now) {
 }
 
 (async () => {
-  [IM.ground, IM.overlay, IM.mini, IM.gloop, IM.sporecap, IM.bat, ATLAS, WEAP] = await Promise.all([SRC.ground, SRC.overlay, SRC.mini, SRC.gloop, SRC.sporecap, SRC.bat, 'data:image/png;base64,' + AV.atlas, 'data:image/png;base64,' + AV.weapons].map(load));
+  const srcs = [SRC.ground, SRC.overlay, SRC.mini, SRC.gloop, SRC.sporecap, SRC.bat, 'data:image/png;base64,' + AV.atlas, 'data:image/png;base64,' + AV.weapons];
+  let done = 0;
+  const bar = $('loadBar');
+  [IM.ground, IM.overlay, IM.mini, IM.gloop, IM.sporecap, IM.bat, ATLAS, WEAP] = await Promise.all(srcs.map((u) => load(u).then((i) => { done++; if (bar) bar.style.width = Math.round(done / srcs.length * 100) + '%'; return i; })));
   IM.king = IM.gloop;
   buildHero();
   IM.npcFrames = WORLD.npcs.map((n) => frameSet(NPC_LOOKS[n.name] || PRESETS.boy[0][1]));
@@ -1940,5 +1949,6 @@ function frame(now) {
     rows.forEach((r, j) => r.forEach(([lk, fc, f], i) => { const g = lk.gender || 'boy'; const img = composeAvatar({ gender: g, ...PRESETS[g][0][1], ...lk }, fc, f || 0); x.drawImage(img, i * 36 * sc, j * 50 * sc, 34 * sc, 48 * sc); }));
     return c.toDataURL(); }), setZoom: (z) => { zoom = z * dpr; }, P, mobs, loot, Q, LOLO, setClock: (m) => { clock = m; }, attack, skill, chooseRole, openLook, openRoles, act, look: () => LOOK, fx, shots, gadgets, teleport: (x, y) => { P.x = x; P.y = y; }, setQ: (i) => { Q.i = i; } };
   requestAnimationFrame(frame);
+  const ld = $('loading'); if (ld) ld.remove();
 })();
 })();

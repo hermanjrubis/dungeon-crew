@@ -7,7 +7,13 @@ const T = WORLD.tile, MW = WORLD.w, MH = WORLD.h, WPX = MW * T, WPY = MH * T;
 const $ = (id) => document.getElementById(id);
 const cv = $('c'), ctx = cv.getContext('2d');
 const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
-const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+// Load a picture. A failed one becomes an empty picture so the town still starts.
+const load = (src) => new Promise((ok) => {
+  const i = new Image();
+  i.onload = () => ok(i);
+  i.onerror = () => { const c = document.createElement('canvas'); c.width = c.height = 1; ok(c); };
+  i.src = src;
+});
 const isBlocked = (tx, ty) => tx < 0 || ty < 0 || tx >= MW || ty >= MH || WORLD.blocked[ty][tx] === '1';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
