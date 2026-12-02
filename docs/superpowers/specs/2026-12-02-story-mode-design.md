@@ -1,6 +1,6 @@
-# Dungeon Crew: Ang Huling Buwan (design)
+# Dungeon Crew: Story mode and new look (design)
 
-Date: 2026-12-02 (rewritten the same night) · Deadline: around Dec 20 (school project) · Owner: Drei
+Date: 2026-12-02, updated 2026-12-03 · Deadline: around Dec 20 (school project) · Owner: Drei
 
 ## Why
 
@@ -8,15 +8,18 @@ The game today is a crew dungeon run plus the town of Eldmere. Drei wants two th
 1. A solo **Story mode** that feels like the big RPGs: a real story, tasks, challenges, rewards and boss fights, while **traveling to different places**. Multiplayer stays.
 2. It must **not look like every other pixel dungeon game**. Next to Rift Expedition (CrazyGames) ours looked the same: dark purple panels with gold borders, a stock pixel font, small hero sprites, synthesized beeps. It read as "AI generated." It needs its own identity and must be user friendly.
 
-Decisions (Dec 2): **Style A "Banig"** for the whole UI, and a **Filipino identity** for the story and world. We reuse the existing monsters, bosses and floors. Their names and story change; their art stays.
+Decisions:
+- **Look: "Iron & Fire"** (Dec 2, replacing Banig, which Drei turned down): pixel-art iron frames with gold rivets, forge-orange main buttons, Tiny5 titles, Jersey 15 text, warm night colors, no purple, no eyebrow tags. Centered main menu and a new logo. Done and live.
+- **Story world: undecided.** Drei is not sure yet between the Filipino retelling below ("Ang Huling Buwan") and keeping today's world (Eldmere, Hearthhold). We build with today's world and keep every name and line in a data file, so switching later is an edit, not a rebuild.
+- We reuse the existing monsters, bosses and floors. Their art stays.
 
 ## Goals
 
 - From the main menu: **Story (solo)** and **Play with friends** (today's crew run).
 - A complete story from start to ending: 6 chapters, 6 places, 6 bosses, joined by a world map.
-- A new look everywhere (menus, lobby, HUD, shop, town, dialogs): Banig panels, readable on a sideways phone.
-- **Detailed heroes:** the town's avatar (the one you design yourself) is your hero in the dungeon too, drawn bigger.
-- **Real sound effects:** recorded or crafted samples, not synthesized beeps.
+- A new look everywhere (menus, lobby, HUD, shop, town, dialogs): Iron & Fire, readable on a sideways phone. (Done.)
+- **Detailed heroes:** the town's avatar (the one you design yourself) is your hero in the dungeon too, drawn bigger. (Done.)
+- **Real sound effects:** recorded samples, not synthesized beeps. (Done: Kenney's CC0 packs.)
 - Story dungeons are explorable maps, not square rooms (see below).
 - Progress saved on the device.
 
@@ -28,20 +31,19 @@ Decisions (Dec 2): **Style A "Banig"** for the whole UI, and a **Filipino identi
 
 ## Anti-goals
 
-- Anything that still reads as the purple-and-gold "generic pixel RPG" look.
+- Anything that still reads as the purple-and-gold "generic pixel RPG" look, or uses eyebrow tags.
 - A story without an ending on demo day.
 - Bosses tuned for four players that one player can't beat.
 - Walls of text. Dialog is short lines, one at a time.
 - Breaking today's multiplayer.
 
-## The look: Style A "Banig"
+## The look: Iron & Fire (done)
 
-- **Panels:** cream capiz-paper inside (#F6EAD0), a woven banig border (diagonal weave of pandan green #2F6B4F and buri tan #C9974D), a dark green edge (#1E3B2C), small rounded corners and a drop shadow. Ink-brown text (#3B2416).
-- **Accents:** sun yellow (#F6C343), banig green (#2F6B4F), red (#C8392E) for health and danger, blue (#1F6FB2) for energy.
-- **Fonts:** Pixelify Sans for headings, Fredoka for body text. Both are easy to read at small sizes. Jersey 15 and Nunito (today's) go away.
-- **Buttons:** big, clearly labeled, cream with a dark edge; a red key badge (L, Q, Space, 1) on desktop, hidden on phones.
-- **User friendly:** every button has a word on it, not just an icon. Text is at least 13px on a phone. One main action per screen stands out. Tips appear where you need them, not in a wall at the start.
-- Mock: canvas board "Style A · Banig".
+- **Frames:** 9-slice pixel iron frames (client/assets/ui/panel.png) with gold rivets; iron buttons, forge-orange main buttons.
+- **Colors:** night #140E0B, iron #4A3D34, cream text #FFF0D6, gold #F2B33D, ember #F28A1E; red, teal and leaf for health, energy and good news. No purple.
+- **Fonts:** Tiny5 for titles, Jersey 15 for everything else.
+- **User friendly:** every button has a word on it; one main action per screen; no eyebrow tags; a quick guide the first time you play.
+- **Controls (done):** the same keys in town and dungeon: left click attack, right click or Q first skill, Space second skill, R potion, E interact. One action bar with skill pictures. Phones: twin sticks, drag-to-aim skills.
 
 ## Heroes: your avatar is your hero
 
@@ -55,7 +57,9 @@ Decisions (Dec 2): **Style A "Banig"** for the whole UI, and a **Filipino identi
 - Every action gets a fitting sound: footsteps per floor type, sword, arrow, spell, hits on slime, bone and stone, pickups, UI clicks, doors, boss roars, and a fanfare for chapter complete.
 - Music stays, retuned to the new places.
 
-## The story: Ang Huling Buwan (The Last Moon)
+## The story, Filipino version (one of two options): Ang Huling Buwan (The Last Moon)
+
+If Drei keeps today's world instead, the same six-chapter shape is used with Eldmere's places and names; only the data file changes.
 
 Long ago Bathala made seven moons for the sky. The **Bakunawa**, the great sea serpent, rose and swallowed six of them. The people banged pots and drums until it spat them out, but the moons broke into six **Mutya** (moon pearls) that fell across the islands. Creatures that swallowed a Mutya grew huge and cruel.
 
@@ -122,9 +126,9 @@ If you fall, you go back to the inn and keep your progress and gold.
 
 ## How it's built (decided)
 
-- **UI:** one shared Banig style sheet (panels, buttons, bars, fonts) used by the game page and the town page. Every screen is restyled to it.
+- **UI:** client/css/iron.css for the game page and the same rules in the town page. (Done.)
 - **Avatars in the dungeon:** the town's avatar renderer is moved into a shared file. The game draws each hero's frames from it into Phaser textures at load. Server hitboxes don't change.
-- **Sound:** a sample-based player (decoded audio buffers) replaces the synth. Sound files are committed to the repo, with their CC0 licenses noted.
+- **Sound:** recorded samples (client/assets/sfx, made by tools/sfx/build.py) with the code-made sounds as a fallback and for magic and music cues. (Done.)
 - **Story runs on the server:** one floor (or one ambush room), solo balance, story lines as events, and results sent back.
 - **Adventure maps:** rooms get any width and height; the client gets a following camera, a minimap and area names.
 - **Places:** the town engine loads a place (map data and images) instead of only Eldmere. New places are drawn by generator scripts that reuse Eldmere's tiles and helpers, with their own themes.
@@ -133,7 +137,8 @@ If you fall, you go back to the inn and keep your progress and gold.
 
 ## Schedule (honest)
 
-- **Dec 3-8: The new look and feel.** Banig UI on every screen, avatar heroes in the dungeon, real sound effects, the new names, Chapter 1 retold. The existing game stops looking like Rift.
+- **Dec 2-3: The new look and feel (done).** Iron & Fire UI, avatar heroes in the dungeon, camera and targeting, one control layout, phone twin sticks, weapon feel, real sound effects.
+- **Dec 4-8:** story data file (names and lines, either world), main menu modes, story save, story runs with solo balance, Chapter 1.
 - **Dec 9-15: Story mode core.** Main menu modes, story save, story runs, solo balance, world map, adventure maps for floors 1-3, Barrio Kabute and Baryo Minahan, Chapters 2-3, and the ending scene.
 - **Dec 16-18: Chapters 4-6** in a shorter form: smaller places, shorter quest chains, adventure maps for floors 4-6 (smaller ones if needed). Trials and road events.
 - **Dec 19 to the deadline:** playtesting, balance, phone checks. No new features.
