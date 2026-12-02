@@ -63,6 +63,17 @@ function roll(game, p, dt) {
 
 // ---------- attacks ----------
 
+// Every basic hit shoves a monster back a little, so hits feel solid. Bosses, flyers and
+// monsters mid-dive or underground don't budge.
+const KNOCKBACK = 14;
+function knock(game, e, dx, dy, dist = KNOCKBACK) {
+  if (e.hp <= 0 || e.boss || e.sky || e.invulnerable || e.type === 'dragon') return;
+  const len = Math.hypot(dx, dy) || 1;
+  const pos = tiles.moveWithCollision(game.room, e.x, e.y, (dx / len) * dist, (dy / len) * dist, e.r, {});
+  e.x = pos.x;
+  e.y = pos.y;
+}
+
 function basicAttack(game, p, hero) {
   const a = hero.attack;
   if (a.mana) {
@@ -74,7 +85,8 @@ function basicAttack(game, p, hero) {
   if (a.kind === 'swing') {
     p.swingAt = game.time;
     for (const e of game.enemies.slice()) {
-      if (inArc(p, e, a.range, a.arc)) game.damageEnemy(e, game.playerDamage(p), p.id, { melee: true });
+      if (!inArc(p, e, a.range, a.arc)) continue;
+      if (game.damageEnemy(e, game.playerDamage(p), p.id, { melee: true }) > 0) knock(game, e, e.x - p.x, e.y - p.y);
     }
   } else {
     shoot(game, p, a.kind, a.speed, a.ttl, game.playerDamage(p), a.r ? { r: a.r } : {});
@@ -264,7 +276,8 @@ function updateProjectiles(game, dt) {
       if (target) {
         if (pr.blast) finishProjectile(game, pr);
         else {
-          game.damageEnemy(target, pr.dmg, pr.ownerId);
+          const dealt = game.damageEnemy(target, pr.dmg, pr.ownerId);
+          if (dealt > 0 && game.players.has(pr.ownerId)) knock(game, target, pr.vx, pr.vy);
           removeProjectile(game, pr);
         }
         break;
@@ -393,4 +406,4 @@ function updateZones(game, dt) {
   game.zones = game.zones.filter((z) => z.until > game.time + EPS);
 }
 
-module.exports = { updatePlayer, updateProjectiles, updateZones, angleDiff };
+module.exports = { updatePlayer, updateProjectiles, updateZones, angleDiff, KNOCKBACK };

@@ -1046,7 +1046,8 @@
         }
         if (p.swingAt && p.swingAt !== s.lastSwing) {
           s.lastSwing = p.swingAt;
-          this.slashes.push({ x: pos.x, y: pos.y, aim: p.aim, life: 0.15 });
+          const atk = DC.data.HEROES[p.heroClass].attack;
+          this.slashes.push({ x: pos.x, y: pos.y, aim: p.aim, life: 0.18, max: 0.18, r: (atk.range || 60) + 6, arc: ((atk.arc || 90) * Math.PI) / 180, mine: isMe, flip: (s.swingN = (s.swingN || 0) + 1) % 2 });
         }
       }
 
@@ -1086,6 +1087,8 @@
         if (e.state === 'leap') lift = 18;
         if (e.sky) { lift = 28 + 4 * Math.sin(time / 200); sx *= 1.1; sy *= 1.1; }
         const faceLeft = e.facing !== undefined ? Math.abs(e.facing) > Math.PI / 2 : !!s.faceLeft;
+        const pop = Math.max(0, 1 - (time - (s.hitAt || -1e9)) / 130);
+        if (pop > 0 && !BIG[e.type]) { sx *= 1 + 0.16 * pop; sy *= 1 - 0.12 * pop; }
         if (s.sheet) {
           s.body.setPosition(pos.x, pos.y + oldFoot(s.key) - lift).setScale(2 * sx, 2 * sy).setFlipX(faceLeft);
           const hurt = (this.flashUntil.get(id) || 0) > time;
@@ -1238,14 +1241,21 @@
           // a little arrow pointing where it flies, with a pale streak behind it
           const cx = Math.cos(ang);
           const cy = Math.sin(ang);
-          g.lineStyle(2, 0xcfc8de, 0.35).lineBetween(pr.x - cx * 34, pr.y - cy * 34, pr.x, pr.y);
-          g.lineStyle(3, 0xe9e4d4, 1).lineBetween(pr.x - cx * 14, pr.y - cy * 14, pr.x + cx * 6, pr.y + cy * 6);
-          g.fillStyle(0xffffff).fillTriangle(pr.x + cx * 10, pr.y + cy * 10, pr.x - cy * 4, pr.y + cx * 4, pr.x + cy * 4, pr.y - cx * 4);
+          g.lineStyle(8, 0xbff08a, 0.12).lineBetween(pr.x - cx * 56, pr.y - cy * 56, pr.x, pr.y);
+          g.lineStyle(3, 0xe9ffd0, 0.45).lineBetween(pr.x - cx * 44, pr.y - cy * 44, pr.x, pr.y);
+          g.lineStyle(4, 0x120d0b, 1).lineBetween(pr.x - cx * 18, pr.y - cy * 18, pr.x + cx * 8, pr.y + cy * 8);
+          g.lineStyle(2, 0xe9e4d4, 1).lineBetween(pr.x - cx * 18, pr.y - cy * 18, pr.x + cx * 8, pr.y + cy * 8);
+          g.fillStyle(0x8ce05a).fillTriangle(pr.x - cx * 18, pr.y - cy * 18, pr.x - cx * 24 - cy * 5, pr.y - cy * 24 + cx * 5, pr.x - cx * 24 + cy * 5, pr.y - cy * 24 - cx * 5);
+          g.fillStyle(0xffffff).fillTriangle(pr.x + cx * 15, pr.y + cy * 15, pr.x + cx * 4 - cy * 6, pr.y + cy * 4 + cx * 6, pr.x + cx * 4 + cy * 6, pr.y + cy * 4 - cx * 6);
         } else if (pr.kind === 'rock') {
-          g.fillStyle(0x000000, 0.25).fillEllipse(pr.x, pr.y + 8, 14, 6);
-          g.fillStyle(0x7a6248).fillCircle(pr.x, pr.y, 8);
-          g.fillStyle(0xa58a6a).fillCircle(pr.x - 2, pr.y - 2, 4);
-          g.lineStyle(1, 0x3e2a19).strokeCircle(pr.x, pr.y, 8);
+          const rx = Math.cos(ang), ry = Math.sin(ang);
+          g.fillStyle(0x9a8a74, 0.18).fillCircle(pr.x - rx * 16, pr.y - ry * 16, 9).fillCircle(pr.x - rx * 28, pr.y - ry * 28, 6);
+          g.fillStyle(0x000000, 0.3).fillEllipse(pr.x, pr.y + 12, 20, 7);
+          g.fillStyle(0x120d0b).fillCircle(pr.x, pr.y, 12);
+          g.fillStyle(0x7a6248).fillCircle(pr.x, pr.y, 10);
+          g.fillStyle(0xa58a6a).fillCircle(pr.x - 3, pr.y - 3, 5);
+          g.fillStyle(0x5ec88a).fillRect(pr.x + 2, pr.y + 1, 3, 3);
+          if (Math.random() < 0.35) this.fx.burst(pr.x, pr.y + 6, 0x9a8a74, 1, 'dust');
         } else if (pr.kind === 'boulder') {
           const spin = (this.time.now / 80) % (Math.PI * 2);
           g.fillStyle(0x000000, 0.3).fillEllipse(pr.x, pr.y + 18, 40, 12);
@@ -1259,14 +1269,21 @@
           g.fillStyle(0xfff1b8).fillCircle(pr.x, pr.y, 3.5);
         } else if (pr.kind === 'orb') {
           // the Cleric's little orb of light
-          g.fillStyle(0xffe48a, 0.35).fillCircle(pr.x, pr.y, 12);
-          g.fillStyle(0xfff6c8).fillCircle(pr.x, pr.y, 6);
-          g.fillStyle(0xffffff).fillCircle(pr.x - 1, pr.y - 1, 2.5);
-          this.fx.burst(pr.x, pr.y, 0xffe48a, 1, 'trail');
+          const ox = Math.cos(ang), oy = Math.sin(ang);
+          g.lineStyle(12, 0xffe48a, 0.15).lineBetween(pr.x - ox * 36, pr.y - oy * 36, pr.x, pr.y);
+          g.fillStyle(0xffe48a, 0.35).fillCircle(pr.x, pr.y, 16);
+          g.fillStyle(0xfff6c8).fillCircle(pr.x, pr.y, 8);
+          g.fillStyle(0xffffff).fillCircle(pr.x - 2, pr.y - 2, 3.5);
+          this.fx.burst(pr.x, pr.y, 0xffe48a, 2, 'trail');
         } else if (pr.kind === 'bolt') {
-          g.fillStyle(0x6c9bf2, 0.35).fillCircle(pr.x, pr.y, 11);
-          g.fillStyle(0xb8d0ff).fillCircle(pr.x, pr.y, 5);
-          this.fx.burst(pr.x, pr.y, 0x6c9bf2, 1, 'trail');
+          // the Mage's fire bolt: a hot core with a flame tail
+          const bx = Math.cos(ang), by = Math.sin(ang);
+          g.lineStyle(14, 0xe5622b, 0.18).lineBetween(pr.x - bx * 40, pr.y - by * 40, pr.x, pr.y);
+          g.lineStyle(7, 0xf2a541, 0.45).lineBetween(pr.x - bx * 26, pr.y - by * 26, pr.x, pr.y);
+          g.fillStyle(0xe5622b, 0.45).fillCircle(pr.x, pr.y, 14);
+          g.fillStyle(0xf2a541).fillCircle(pr.x, pr.y, 8);
+          g.fillStyle(0xfff1b8).fillCircle(pr.x + bx * 2, pr.y + by * 2, 4);
+          this.fx.burst(pr.x, pr.y, 0xf2a541, 2, 'trail');
         } else if (pr.kind === 'shadowBolt') {
           g.fillStyle(0x5b2a6e, 0.5).fillCircle(pr.x, pr.y, 13);
           g.fillStyle(0xc77dff).fillCircle(pr.x, pr.y, 7);
@@ -1314,10 +1331,17 @@
       g.clear();
       this.slashes = this.slashes.filter((s) => (s.life -= dt) > 0);
       for (const s of this.slashes) {
-        g.lineStyle(5, 0xffffff, s.life / 0.15);
-        g.beginPath();
-        g.arc(s.x, s.y, 46, s.aim - 0.8, s.aim + 0.8);
-        g.strokePath();
+        // a crescent that sweeps across the swing (alternating sides, like a combo), fading as it goes
+        const k = 1 - s.life / s.max, half = s.arc / 2, dir = s.flip ? -1 : 1;
+        const head = s.aim + dir * (-half + s.arc * Math.min(1, k * 1.6));
+        const tail = s.aim + dir * (-half + s.arc * Math.max(0, k * 1.6 - 0.75));
+        const a0 = Math.min(head, tail), a1 = Math.max(head, tail), fade = Math.min(1, s.life / s.max * 1.6);
+        for (const [w, c, al, dr] of [[16, 0xf2b33d, 0.22, 0], [9, 0xffe8a8, 0.7, -2], [3, 0xffffff, 1, -4]]) {
+          g.lineStyle(w, c, al * fade);
+          g.beginPath();
+          g.arc(s.x, s.y, s.r + dr, a0, a1);
+          g.strokePath();
+        }
       }
       this.floaters = this.floaters.filter((f) => {
         f.life -= dt;
@@ -1424,6 +1448,9 @@
           }
           if (ev.armored) fx.burst(ev.x, ev.y, 0x8c84a3, 4, 'rubble', 'fx-square');
           this.flashUntil.set('e:' + ev.enemyId, now + (ev.crit ? 140 : 90));
+          const hitSprite = this.sprites.get('e:' + ev.enemyId);
+          if (hitSprite) hitSprite.hitAt = now;   // a little squash when hit
+          if (mine && !ev.crit) fx.shake(40, 0.0012);
           fx.burst(ev.x, ev.y, 0xfff1b8, 6, 'spark', 'fx-square');
           if (ev.final) fx.ring(ev.x, ev.y, { from: 10, to: 64, life: 0.22, color: 0xffffff, width: 5 });
         } else {

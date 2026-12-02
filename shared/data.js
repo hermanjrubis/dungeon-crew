@@ -20,21 +20,21 @@
     knight: {
       name: 'Knight', hp: 120, baseDmg: 10, speed: 150, mana: 0,
       starter: { name: 'Wooden Sword', bonus: 4 },
-      attack: { kind: 'swing', arc: 90, range: 64, cd: 0.5 },
+      attack: { kind: 'swing', arc: 100, range: 68, cd: 0.4 },
       q: { name: 'Shield Bash', cd: 6, arc: 120, range: 72, push: 96, stun: 1, dmg: 8 },
       space: { name: 'Taunt', cd: 12, range: 240, duration: 3 }
     },
     archer: {
       name: 'Archer', hp: 80, baseDmg: 7, speed: 210, mana: 0,
       starter: { name: 'Training Bow', bonus: 3 },
-      attack: { kind: 'arrow', speed: 600, ttl: 1.2, cd: 0.4 },
+      attack: { kind: 'arrow', speed: 600, ttl: 1.2, cd: 0.32 },
       q: { name: 'Arrow Rain', cd: 10, radius: 96, reach: 360, duration: 2, dmg: 5, every: 0.25 },
       space: { name: 'Dodge Roll', cd: 4, distance: 160, duration: 0.25 }
     },
     mage: {
       name: 'Mage', hp: 70, baseDmg: 13, speed: 180, mana: 100, manaRegen: 8,
       starter: { name: 'Apprentice Staff', bonus: 5 },
-      attack: { kind: 'bolt', speed: 480, ttl: 0.9, cd: 0.6, mana: 5 },
+      attack: { kind: 'bolt', speed: 480, ttl: 0.9, cd: 0.48, mana: 5 },
       q: { name: 'Fireball', cd: 3, mana: 20, speed: 420, ttl: 1.2, radius: 64, dmg: 24 },
       // Meteor Shower: fireballs rain down where you aim (each warns 0.5 s before it lands)
       space: { name: 'Meteor Shower', cd: 12, mana: 35, reach: 280, radius: 80, meteors: 6, every: 0.22, warn: 0.5, blast: 46, dmg: 26 }
@@ -43,7 +43,7 @@
     warden: {
       name: 'Stonewarden', hp: 170, baseDmg: 11, speed: 125, mana: 0, thickSkin: 0.7,
       starter: { name: 'Cracked Sling', bonus: 4 },
-      attack: { kind: 'rock', speed: 380, ttl: 0.75, cd: 0.7, r: 9 },
+      attack: { kind: 'rock', speed: 380, ttl: 0.75, cd: 0.56, r: 9 },
       q: { name: 'Boulder Toss', cd: 8, speed: 300, ttl: 2, r: 20, dmg: 22, push: 48, stun: 0.3 },
       space: { name: 'Quake Stomp', cd: 12, radius: 96, dmg: 14, stun: 1.2, bossSlow: 0.5, bossSlowTime: 2 }
     },
@@ -51,7 +51,7 @@
     engineer: {
       name: 'Engineer', hp: 95, baseDmg: 9, speed: 175, mana: 0, goldBonus: 0.1,
       starter: { name: 'Rusty Wrench', bonus: 3 },
-      attack: { kind: 'swing', arc: 80, range: 56, cd: 0.45 },
+      attack: { kind: 'swing', arc: 90, range: 60, cd: 0.36 },
       q: { name: 'Turret', cd: 6, max: 3, duration: 15, range: 390, every: 0.42, dmg: 14, speed: 560, ttl: 0.9 },
       space: { name: 'Mine', cd: 2.5, armTime: 0.5, trigger: 28, radius: 72, dmg: 30, duration: 25, max: 5 }
     },
@@ -59,7 +59,7 @@
     cleric: {
       name: 'Cleric', hp: 105, baseDmg: 8, speed: 175, mana: 110, manaRegen: 9, reviveMul: 2,
       starter: { name: 'Acolyte Rod', bonus: 3 },
-      attack: { kind: 'orb', speed: 440, ttl: 0.5, cd: 0.5 },
+      attack: { kind: 'orb', speed: 440, ttl: 0.5, cd: 0.4 },
       q: { name: 'Mending Light', cd: 6, mana: 25, radius: 170, heal: 32 },
       // Ultimate: light links to every ally nearby and keeps healing them
       space: { name: 'Moonlight Blessing', cd: 30, mana: 50, range: 340, duration: 6, every: 0.25, healPct: 0.025, healFlat: 2 }
