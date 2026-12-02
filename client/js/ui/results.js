@@ -83,8 +83,8 @@
     root.innerHTML = `
       ${confetti()}
       <div class="res-inner">
-        <p class="res-eyebrow">${esc(r.floorName)} · ${clock(r.time)}</p>
         <h1 class="res-title">FLOOR ${r.floorIndex + 1} CLEARED!</h1>
+        <p class="res-sub">${esc(r.floorName)} · ${clock(r.time)}</p>
         <div class="res-stars">${stars}</div>
         ${note ? `<p class="res-story">${esc(note)}</p>` : ''}
         ${r.starGold ? `<p class="res-stargold">+${r.starGold} gold each for the stars</p>` : ''}

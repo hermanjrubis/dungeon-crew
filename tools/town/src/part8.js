@@ -114,9 +114,9 @@ function drawPeerTags(now) {   // name tags (and waves) above everyone, after th
     const R = p.role ? ROLES[p.role] : null, y = Math.round(p.y - 54);
     ctx.font = '10px "Jersey 15", monospace';
     const label = p.name + (p.lv ? ' · Lv ' + p.lv : ''), w = Math.ceil(ctx.measureText(label).width) + 8;
-    ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - w / 2), y - 9, w, 12); ctx.globalAlpha = 1;
+    ctx.globalAlpha = .9; ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(p.x - w / 2), y - 9, w, 12); ctx.globalAlpha = 1;
     ctx.fillStyle = R ? R.hex : '#F4F0FF'; ctx.fillText(label, Math.round(p.x), y);
-    if (p.title) { ctx.font = '9px "Jersey 15", monospace'; const tw = Math.ceil(ctx.measureText(p.title).width) + 6; ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - tw / 2), y - 20, tw, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#FF9AD0'; ctx.fillText(p.title, Math.round(p.x), y - 12); }
+    if (p.title) { ctx.font = '9px "Jersey 15", monospace'; const tw = Math.ceil(ctx.measureText(p.title).width) + 6; ctx.globalAlpha = .9; ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(p.x - tw / 2), y - 20, tw, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#FF9AD0'; ctx.fillText(p.title, Math.round(p.x), y - 12); }
     if (p.wave > 0) drawBubble(p.x, y - (p.title ? 38 : 26) - Math.sin(p.wave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
   }
   if (myWave > 0) drawBubble(P.x, P.y - 70 - Math.sin(myWave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');

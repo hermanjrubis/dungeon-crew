@@ -1506,7 +1506,7 @@
   }
 
   // Floor and wall colors per floor (Floors 1-4 share the dungeon stone).
-  const STONE = { shades: [0x2a2438, 0x2b2539, 0x29233a, 0x2c263b], line: 0x241f30, speck: 0x332c45, crack: 0x221d2e, wall: 0x3d3452, wallTop: 0x4a4063, brick: 0x342c47, wallLine: 0x332b45 };
+  const STONE = { shades: [0x2d3835, 0x2e3936, 0x2d3a36, 0x2f3b37], line: 0x27302d, speck: 0x374541, crack: 0x252e2b, wall: 0x42524d, wallTop: 0x50635d, brick: 0x384743, wallLine: 0x374541 };   // the Sunken Cellar: damp mossy slate (no purple)
   const THEMES = [STONE, STONE, STONE, STONE,
     // Floor 5: the Rot Warrens — mossy mud and earthen walls
     { shades: [0x252c1f, 0x272e20, 0x24291d, 0x29301f], line: 0x1c2216, speck: 0x3e5a2a, crack: 0x1a1f14, wall: 0x3a2e24, wallTop: 0x4a3a2a, brick: 0x30261d, wallLine: 0x2a2018, pillarTop: 0x5a4632, pillarShine: 0x6e5a40 },

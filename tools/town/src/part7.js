@@ -4,7 +4,7 @@ function pix(w, h, fn) { const c = document.createElement('canvas'); c.width = w
 const R_ = (x, c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
 const DISC = (x, c, cx, cy, r) => { x.fillStyle = c; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * .6) x.fillRect(cx + i, cy + j, 1, 1); };
 const LINE = (x, c, x0, y0, x1, y1) => { x.fillStyle = c; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) x.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); };
-const O = '#14101C';
+const O = '#120D0B';
 const ICONS = {
   coin: pix(16, 16, (x) => { DISC(x, O, 8, 8, 7); DISC(x, '#F2C14E', 8, 8, 6); DISC(x, '#FFE68A', 7, 7, 3); R_(x, '#B8862E', 7, 5, 2, 7); R_(x, '#FFF6D0', 5, 4, 2, 2); }),
   potion: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 5); DISC(x, O, 8, 10, 6); R_(x, '#C9C2D8', 6, 1, 4, 4); R_(x, '#8A5A34', 6, 0, 4, 2); DISC(x, '#E58FB8', 8, 10, 5); DISC(x, '#F8C0D8', 6, 9, 2); R_(x, '#FFFFFF', 5, 8, 1, 2); }),
@@ -186,18 +186,18 @@ function drawBigMap(now) {
     if (z.name === 'Eldmere Fields') continue; const zx = ((z.x0 + z.x1) / 2 + 1) * T * sx, zy = ((z.y0 + z.y1) / 2 + 1) * T * sy;
     x.fillStyle = 'rgba(20,16,28,.9)'; x.fillText(z.name, zx + 1, zy + 1); x.fillText(z.name, zx - 1, zy + 1); x.fillStyle = '#F4F0FF'; x.fillText(z.name, zx, zy);
   }
-  for (const en of WORLD.entrances) { x.fillStyle = '#14101C'; x.fillRect(en.x * T * sx - 3, en.y * T * sy - 3, 6, 6); x.fillStyle = '#9AD7F0'; x.fillRect(en.x * T * sx - 2, en.y * T * sy - 2, 4, 4); }
+  for (const en of WORLD.entrances) { x.fillStyle = '#120D0B'; x.fillRect(en.x * T * sx - 3, en.y * T * sy - 3, 6, 6); x.fillStyle = '#9AD7F0'; x.fillRect(en.x * T * sx - 2, en.y * T * sy - 2, 4, 4); }
   let found = 0;
   for (const ch of CHESTS) {
     const open = chestState.open[ch.i]; if (open) found++;
     if (!chestState.seen[ch.i] && !open) continue;
     x.globalAlpha = open ? .45 : 1; x.drawImage(ICONS.chest, ch.x * sx - 8, ch.y * sy - 10, 16, 16); x.globalAlpha = 1;
   }
-  for (const m of mobs) if (m.type === 'king' && !m.dead) { x.fillStyle = '#14101C'; x.fillRect(m.x * sx - 5, m.y * sy - 5, 10, 8); x.fillStyle = '#F2C14E'; x.fillRect(m.x * sx - 4, m.y * sy - 4, 8, 6); x.fillStyle = '#E5534B'; x.fillRect(m.x * sx - 1, m.y * sy - 2, 2, 2); }
+  for (const m of mobs) if (m.type === 'king' && !m.dead) { x.fillStyle = '#120D0B'; x.fillRect(m.x * sx - 5, m.y * sy - 5, 10, 8); x.fillStyle = '#F2C14E'; x.fillRect(m.x * sx - 4, m.y * sy - 4, 8, 6); x.fillStyle = '#E5534B'; x.fillRect(m.x * sx - 1, m.y * sy - 2, 2, 2); }
   const qt = QUESTS[Q.i].target();
   if (qt) { x.strokeStyle = '#F2C14E'; x.lineWidth = 3; x.beginPath(); x.arc(qt.x * sx, qt.y * sy, 9 + Math.sin(now / 200) * 2, 0, 7); x.stroke(); }
-  for (const p of livePeers()) { x.fillStyle = '#14101C'; x.fillRect(p.x * sx - 6, p.y * sy - 6, 12, 12); x.fillStyle = '#9AD7F0'; x.fillRect(p.x * sx - 4, p.y * sy - 4, 8, 8); x.font = '15px "Jersey 15", monospace'; x.fillStyle = '#14101C'; x.fillText(p.name, p.x * sx + 1, p.y * sy - 9); x.fillStyle = '#9AD7F0'; x.fillText(p.name, p.x * sx, p.y * sy - 10); }
-  const a = FACE_A[P.face]; x.save(); x.translate(P.x * sx, P.y * sy); x.rotate(a); x.fillStyle = '#14101C'; x.beginPath(); x.moveTo(10, 0); x.lineTo(-7, -7); x.lineTo(-3, 0); x.lineTo(-7, 7); x.closePath(); x.fill();
+  for (const p of livePeers()) { x.fillStyle = '#120D0B'; x.fillRect(p.x * sx - 6, p.y * sy - 6, 12, 12); x.fillStyle = '#9AD7F0'; x.fillRect(p.x * sx - 4, p.y * sy - 4, 8, 8); x.font = '15px "Jersey 15", monospace'; x.fillStyle = '#120D0B'; x.fillText(p.name, p.x * sx + 1, p.y * sy - 9); x.fillStyle = '#9AD7F0'; x.fillText(p.name, p.x * sx, p.y * sy - 10); }
+  const a = FACE_A[P.face]; x.save(); x.translate(P.x * sx, P.y * sy); x.rotate(a); x.fillStyle = '#120D0B'; x.beginPath(); x.moveTo(10, 0); x.lineTo(-7, -7); x.lineTo(-3, 0); x.lineTo(-7, 7); x.closePath(); x.fill();
   x.fillStyle = '#F2C14E'; x.beginPath(); x.moveTo(8, 0); x.lineTo(-5, -5); x.lineTo(-2, 0); x.lineTo(-5, 5); x.closePath(); x.fill(); x.restore();
   $('legend').innerHTML = `<span><i class="ico chest"></i> Chests found: <b>${found} / ${CHESTS.length}</b></span><span>Deepest floor: <b>${delves.best || '-'}</b></span><span style="color:#F2C14E">◯ Quest</span><span style="color:#9AD7F0">■ Places to enter</span><span>${mobs.some((m) => m.type === 'king' && !m.dead) ? '<b style="color:#E5534B">♛ King Gloop is out!</b>' : ''}</span>`;
 }

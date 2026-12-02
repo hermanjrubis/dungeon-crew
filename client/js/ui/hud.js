@@ -51,7 +51,6 @@
       <div class="hud-banner hidden" data-r="banner"></div>
       <div class="hud-hurt" data-r="hurt"></div>
       <div class="stage-card" data-r="card" aria-live="polite">
-        <span class="stage-eyebrow" data-r="cardEyebrow"></span>
         <span class="stage-title" data-r="cardTitle"></span>
         <span class="stage-line"></span>
         <span class="stage-sub" data-r="cardSub"></span>
@@ -109,7 +108,6 @@
   }
 
   // Title card between stages. The server freezes the game while it's up.
-  const EYEBROWS = { start: 'Dungeon Crew', room: 'Next room', boss: 'Warning', reset: 'Oh no', floorclear: 'Victory' };
   let cardKey = '';
   function showCard(snap) {
     const t = snap.transition;
@@ -121,7 +119,6 @@
     const key = t.kind + t.until;
     if (key !== cardKey) {
       cardKey = key;
-      refs.cardEyebrow.textContent = EYEBROWS[t.kind] || '';
       refs.cardTitle.textContent = t.title;
       refs.cardSub.textContent = t.subtitle;
     }

@@ -23,7 +23,7 @@ function renderLook() {
   const v = (over) => ({ ...lk, ...over });
   if (lookCat === 'ready') {
     box.append(row(g === 'boy' ? 'Ready looks for boys' : 'Ready looks for girls', opts(PRESETS[g].map(([n, p], i) => iconBtn('preset', i, n, composeAvatar({ gender: g, ...p }, 'down', 0), JSON.stringify(p) === JSON.stringify(LOOK[g]), true)))));
-    const p = document.createElement('p'); p.style.cssText = 'color:#8E84A8;font-size:16px;margin:4px 0'; p.textContent = 'Pick one, then change any part in the other tabs.'; box.append(p);
+    const p = document.createElement('p'); p.style.cssText = 'color:#B39C80;font-size:16px;margin:4px 0'; p.textContent = 'Pick one, then change any part in the other tabs.'; box.append(p);
   }
   if (lookCat === 'hair') {
     const list = g === 'boy' ? AV.boyHair : AV.girlHair;

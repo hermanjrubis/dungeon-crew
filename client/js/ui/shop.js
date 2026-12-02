@@ -76,8 +76,8 @@
     root.innerHTML = `
       <div class="shop-top">
         <div>
-          <p class="eyebrow">Camp · after Floor ${floorNo}</p>
           <h1 class="screen-title">The Blacksmith</h1>
+          <p class="screen-sub">Camp after Floor ${floorNo}</p>
         </div>
         <div id="shop-timer" class="shop-timer" role="timer" aria-label="Time left in the shop">
           <span class="shop-timer-text"></span>
@@ -163,7 +163,6 @@
       </div>`).join('');
     root.innerHTML = `
       <div class="end-card">
-        <p class="eyebrow">Victory</p>
         <h1>Floor ${state.floorIndex + 1} cleared!</h1>
         <p class="lead">${esc(state.floorName)} is beaten. Floor ${state.floorIndex + 2} is coming soon.</p>
         <div class="end-team">${cards}</div>
@@ -197,7 +196,6 @@
     }).join('');
     root.innerHTML = `
       <div class="end-card victory">
-        <p class="eyebrow">Victory</p>
         <h1>${esc(cap(FINAL_BOSS[state.floorIndex] || 'The last boss'))} is defeated!</h1>
         <p class="lead">Your crew cleared all ${COUNT_WORDS[state.floorIndex] || state.floorIndex + 1} floors of the dungeon in ${mins}:${secs}.</p>
         <div class="end-team">${cards}</div>

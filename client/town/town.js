@@ -372,7 +372,7 @@ function renderLook() {
   const v = (over) => ({ ...lk, ...over });
   if (lookCat === 'ready') {
     box.append(row(g === 'boy' ? 'Ready looks for boys' : 'Ready looks for girls', opts(PRESETS[g].map(([n, p], i) => iconBtn('preset', i, n, composeAvatar({ gender: g, ...p }, 'down', 0), JSON.stringify(p) === JSON.stringify(LOOK[g]), true)))));
-    const p = document.createElement('p'); p.style.cssText = 'color:#8E84A8;font-size:16px;margin:4px 0'; p.textContent = 'Pick one, then change any part in the other tabs.'; box.append(p);
+    const p = document.createElement('p'); p.style.cssText = 'color:#B39C80;font-size:16px;margin:4px 0'; p.textContent = 'Pick one, then change any part in the other tabs.'; box.append(p);
   }
   if (lookCat === 'hair') {
     const list = g === 'boy' ? AV.boyHair : AV.girlHair;
@@ -943,7 +943,7 @@ function pix(w, h, fn) { const c = document.createElement('canvas'); c.width = w
 const R_ = (x, c, a, b, w, h) => { x.fillStyle = c; x.fillRect(a, b, w, h); };
 const DISC = (x, c, cx, cy, r) => { x.fillStyle = c; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + r * .6) x.fillRect(cx + i, cy + j, 1, 1); };
 const LINE = (x, c, x0, y0, x1, y1) => { x.fillStyle = c; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) x.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); };
-const O = '#14101C';
+const O = '#120D0B';
 const ICONS = {
   coin: pix(16, 16, (x) => { DISC(x, O, 8, 8, 7); DISC(x, '#F2C14E', 8, 8, 6); DISC(x, '#FFE68A', 7, 7, 3); R_(x, '#B8862E', 7, 5, 2, 7); R_(x, '#FFF6D0', 5, 4, 2, 2); }),
   potion: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 5); DISC(x, O, 8, 10, 6); R_(x, '#C9C2D8', 6, 1, 4, 4); R_(x, '#8A5A34', 6, 0, 4, 2); DISC(x, '#E58FB8', 8, 10, 5); DISC(x, '#F8C0D8', 6, 9, 2); R_(x, '#FFFFFF', 5, 8, 1, 2); }),
@@ -1125,18 +1125,18 @@ function drawBigMap(now) {
     if (z.name === 'Eldmere Fields') continue; const zx = ((z.x0 + z.x1) / 2 + 1) * T * sx, zy = ((z.y0 + z.y1) / 2 + 1) * T * sy;
     x.fillStyle = 'rgba(20,16,28,.9)'; x.fillText(z.name, zx + 1, zy + 1); x.fillText(z.name, zx - 1, zy + 1); x.fillStyle = '#F4F0FF'; x.fillText(z.name, zx, zy);
   }
-  for (const en of WORLD.entrances) { x.fillStyle = '#14101C'; x.fillRect(en.x * T * sx - 3, en.y * T * sy - 3, 6, 6); x.fillStyle = '#9AD7F0'; x.fillRect(en.x * T * sx - 2, en.y * T * sy - 2, 4, 4); }
+  for (const en of WORLD.entrances) { x.fillStyle = '#120D0B'; x.fillRect(en.x * T * sx - 3, en.y * T * sy - 3, 6, 6); x.fillStyle = '#9AD7F0'; x.fillRect(en.x * T * sx - 2, en.y * T * sy - 2, 4, 4); }
   let found = 0;
   for (const ch of CHESTS) {
     const open = chestState.open[ch.i]; if (open) found++;
     if (!chestState.seen[ch.i] && !open) continue;
     x.globalAlpha = open ? .45 : 1; x.drawImage(ICONS.chest, ch.x * sx - 8, ch.y * sy - 10, 16, 16); x.globalAlpha = 1;
   }
-  for (const m of mobs) if (m.type === 'king' && !m.dead) { x.fillStyle = '#14101C'; x.fillRect(m.x * sx - 5, m.y * sy - 5, 10, 8); x.fillStyle = '#F2C14E'; x.fillRect(m.x * sx - 4, m.y * sy - 4, 8, 6); x.fillStyle = '#E5534B'; x.fillRect(m.x * sx - 1, m.y * sy - 2, 2, 2); }
+  for (const m of mobs) if (m.type === 'king' && !m.dead) { x.fillStyle = '#120D0B'; x.fillRect(m.x * sx - 5, m.y * sy - 5, 10, 8); x.fillStyle = '#F2C14E'; x.fillRect(m.x * sx - 4, m.y * sy - 4, 8, 6); x.fillStyle = '#E5534B'; x.fillRect(m.x * sx - 1, m.y * sy - 2, 2, 2); }
   const qt = QUESTS[Q.i].target();
   if (qt) { x.strokeStyle = '#F2C14E'; x.lineWidth = 3; x.beginPath(); x.arc(qt.x * sx, qt.y * sy, 9 + Math.sin(now / 200) * 2, 0, 7); x.stroke(); }
-  for (const p of livePeers()) { x.fillStyle = '#14101C'; x.fillRect(p.x * sx - 6, p.y * sy - 6, 12, 12); x.fillStyle = '#9AD7F0'; x.fillRect(p.x * sx - 4, p.y * sy - 4, 8, 8); x.font = '15px "Jersey 15", monospace'; x.fillStyle = '#14101C'; x.fillText(p.name, p.x * sx + 1, p.y * sy - 9); x.fillStyle = '#9AD7F0'; x.fillText(p.name, p.x * sx, p.y * sy - 10); }
-  const a = FACE_A[P.face]; x.save(); x.translate(P.x * sx, P.y * sy); x.rotate(a); x.fillStyle = '#14101C'; x.beginPath(); x.moveTo(10, 0); x.lineTo(-7, -7); x.lineTo(-3, 0); x.lineTo(-7, 7); x.closePath(); x.fill();
+  for (const p of livePeers()) { x.fillStyle = '#120D0B'; x.fillRect(p.x * sx - 6, p.y * sy - 6, 12, 12); x.fillStyle = '#9AD7F0'; x.fillRect(p.x * sx - 4, p.y * sy - 4, 8, 8); x.font = '15px "Jersey 15", monospace'; x.fillStyle = '#120D0B'; x.fillText(p.name, p.x * sx + 1, p.y * sy - 9); x.fillStyle = '#9AD7F0'; x.fillText(p.name, p.x * sx, p.y * sy - 10); }
+  const a = FACE_A[P.face]; x.save(); x.translate(P.x * sx, P.y * sy); x.rotate(a); x.fillStyle = '#120D0B'; x.beginPath(); x.moveTo(10, 0); x.lineTo(-7, -7); x.lineTo(-3, 0); x.lineTo(-7, 7); x.closePath(); x.fill();
   x.fillStyle = '#F2C14E'; x.beginPath(); x.moveTo(8, 0); x.lineTo(-5, -5); x.lineTo(-2, 0); x.lineTo(-5, 5); x.closePath(); x.fill(); x.restore();
   $('legend').innerHTML = `<span><i class="ico chest"></i> Chests found: <b>${found} / ${CHESTS.length}</b></span><span>Deepest floor: <b>${delves.best || '-'}</b></span><span style="color:#F2C14E">◯ Quest</span><span style="color:#9AD7F0">■ Places to enter</span><span>${mobs.some((m) => m.type === 'king' && !m.dead) ? '<b style="color:#E5534B">♛ King Gloop is out!</b>' : ''}</span>`;
 }
@@ -1321,9 +1321,9 @@ function drawPeerTags(now) {   // name tags (and waves) above everyone, after th
     const R = p.role ? ROLES[p.role] : null, y = Math.round(p.y - 54);
     ctx.font = '10px "Jersey 15", monospace';
     const label = p.name + (p.lv ? ' · Lv ' + p.lv : ''), w = Math.ceil(ctx.measureText(label).width) + 8;
-    ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - w / 2), y - 9, w, 12); ctx.globalAlpha = 1;
+    ctx.globalAlpha = .9; ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(p.x - w / 2), y - 9, w, 12); ctx.globalAlpha = 1;
     ctx.fillStyle = R ? R.hex : '#F4F0FF'; ctx.fillText(label, Math.round(p.x), y);
-    if (p.title) { ctx.font = '9px "Jersey 15", monospace'; const tw = Math.ceil(ctx.measureText(p.title).width) + 6; ctx.globalAlpha = .9; ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(p.x - tw / 2), y - 20, tw, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#FF9AD0'; ctx.fillText(p.title, Math.round(p.x), y - 12); }
+    if (p.title) { ctx.font = '9px "Jersey 15", monospace'; const tw = Math.ceil(ctx.measureText(p.title).width) + 6; ctx.globalAlpha = .9; ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(p.x - tw / 2), y - 20, tw, 10); ctx.globalAlpha = 1; ctx.fillStyle = '#FF9AD0'; ctx.fillText(p.title, Math.round(p.x), y - 12); }
     if (p.wave > 0) drawBubble(p.x, y - (p.title ? 38 : 26) - Math.sin(p.wave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
   }
   if (myWave > 0) drawBubble(P.x, P.y - 70 - Math.sin(myWave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
@@ -1737,16 +1737,16 @@ function draw(now) {
   let cx = Math.round(cam.x), cy = Math.round(cam.y);
   if (shake.t > 0) { cx += Math.round(rnd(-shake.m, shake.m)); cy += Math.round(rnd(-shake.m, shake.m)); }
   ctx.setTransform(zoom, 0, 0, zoom, -cx * zoom, -cy * zoom); ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#0e0a14'; ctx.fillRect(cx, cy, vw, vh);
+  ctx.fillStyle = '#0C0806'; ctx.fillRect(cx, cy, vw, vh);
   ctx.drawImage(IM.ground, 0, 0);
   // things on the ground: water sparkles, loot, mines, shadows of falling meteors and boulders
   for (const p of parts) if (p.spark) { const a = Math.max(0, p.life / .7); ctx.fillStyle = `rgba(232,244,255,${a})`; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 1, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) + 2, 1, 1); }
   for (const l of loot) {
     const bob = l.t > .45 ? Math.sin(l.t * 5) * 1.5 : 0, x = Math.round(l.x), y = Math.round(l.y + bob);
     ctx.fillStyle = 'rgba(10,6,16,.3)'; ctx.fillRect(x - 3, Math.round(l.y) + 3, 7, 2);
-    if (l.kind === 'coin') { ctx.fillStyle = '#14101C'; ctx.fillRect(x - 3, y - 3, 7, 7); ctx.fillStyle = '#F2C14E'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#FFF2A8'; ctx.fillRect(x - 1, y - 2, 2, 2); }
-    else if (l.kind === 'heart') { ctx.fillStyle = '#14101C'; ctx.fillRect(x - 4, y - 3, 9, 6); ctx.fillRect(x - 2, y + 3, 5, 2); ctx.fillStyle = '#E5534B'; ctx.fillRect(x - 3, y - 2, 3, 3); ctx.fillRect(x + 1, y - 2, 3, 3); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x, y + 3, 1, 1); }
-    else { ctx.fillStyle = '#14101C'; ctx.fillRect(x - 3, y - 5, 7, 10); ctx.fillStyle = '#E58FB8'; ctx.fillRect(x - 2, y - 1, 5, 5); ctx.fillStyle = '#C9C2D8'; ctx.fillRect(x - 1, y - 4, 3, 3); }
+    if (l.kind === 'coin') { ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 3, y - 3, 7, 7); ctx.fillStyle = '#F2C14E'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#FFF2A8'; ctx.fillRect(x - 1, y - 2, 2, 2); }
+    else if (l.kind === 'heart') { ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 4, y - 3, 9, 6); ctx.fillRect(x - 2, y + 3, 5, 2); ctx.fillStyle = '#E5534B'; ctx.fillRect(x - 3, y - 2, 3, 3); ctx.fillRect(x + 1, y - 2, 3, 3); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x, y + 3, 1, 1); }
+    else { ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 3, y - 5, 7, 10); ctx.fillStyle = '#E58FB8'; ctx.fillRect(x - 2, y - 1, 5, 5); ctx.fillStyle = '#C9C2D8'; ctx.fillRect(x - 1, y - 4, 3, 3); }
   }
   drawTrail(now);
   for (const g of gadgets) if (g.kind === 'mine') drawGadget(g, now);
@@ -1785,7 +1785,7 @@ function draw(now) {
       ctx.restore(); ctx.globalAlpha = 1;
       if (m.type === 'king' && !m.dead) { const cy = Math.round(m.y - 31 + hy * 1.8), cx = Math.round(m.x); R_(ctx, O, cx - 7, cy - 1, 14, 7); R_(ctx, O, cx - 7, cy - 4, 3, 4); R_(ctx, O, cx - 2, cy - 5, 4, 5); R_(ctx, O, cx + 4, cy - 4, 3, 4); R_(ctx, '#F2C14E', cx - 6, cy, 12, 5); R_(ctx, '#F2C14E', cx - 6, cy - 3, 1, 3); R_(ctx, '#F2C14E', cx - 1, cy - 4, 2, 4); R_(ctx, '#F2C14E', cx + 5, cy - 3, 1, 3); R_(ctx, '#E5534B', cx - 1, cy + 1, 2, 2); R_(ctx, '#FFF2A8', cx - 5, cy, 3, 1); }
       if (m.stun > 0 && !m.dead) for (let k = 0; k < 3; k++) { const a = now / 150 + k * 2.09; ctx.fillStyle = k % 2 ? '#FFF2A8' : '#F2C14E'; ctx.fillRect(Math.round(m.x + Math.cos(a) * 7) - 1, Math.round(m.y - 30 + hy + Math.sin(a) * 2), 2, 2); }
-      if (!m.dead && (m.hp < KIND[m.type].hp || m.type === 'king')) { const sc = KIND[m.type].scale || 1, bw = Math.round(18 * sc), by = Math.round(m.y - (m.type === 'king' ? 44 : 35) + hy); ctx.fillStyle = '#14101C'; ctx.fillRect(Math.round(m.x) - bw / 2, by, bw, 4); ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(Math.round(m.x) - bw / 2 + 1, by + 1, Math.max(0, Math.round((bw - 2) * m.hp / KIND[m.type].hp)), 2); }
+      if (!m.dead && (m.hp < KIND[m.type].hp || m.type === 'king')) { const sc = KIND[m.type].scale || 1, bw = Math.round(18 * sc), by = Math.round(m.y - (m.type === 'king' ? 44 : 35) + hy); ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(m.x) - bw / 2, by, bw, 4); ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(Math.round(m.x) - bw / 2 + 1, by + 1, Math.max(0, Math.round((bw - 2) * m.hp / KIND[m.type].hp)), 2); }
       continue;
     }
     if (s.ped) { drawPedestal(s.ped, now); continue; }
@@ -1802,7 +1802,7 @@ function draw(now) {
     if (s.npc !== undefined) {
       const n = WORLD.npcs[s.npc], set = IM.npcFrames[s.npc];
       drawAvatar(set, NPC_LOOKS[n.name] ? NPC_LOOKS[n.name].gender : 'boy', s.x, s.y + (s.bob || 0), s.face, s.f);
-      if (s.quest) { const y = s.y - 60 + Math.round(Math.sin(now / 250) * 1.5); ctx.fillStyle = '#14101C'; ctx.fillRect(s.x - 2, y - 1, 5, 11); ctx.fillStyle = '#F2C14E'; ctx.fillRect(s.x - 1, y, 3, 6); ctx.fillRect(s.x - 1, y + 7, 3, 2); }
+      if (s.quest) { const y = s.y - 60 + Math.round(Math.sin(now / 250) * 1.5); ctx.fillStyle = '#120D0B'; ctx.fillRect(s.x - 2, y - 1, 5, 11); ctx.fillStyle = '#F2C14E'; ctx.fillRect(s.x - 1, y, 3, 6); ctx.fillRect(s.x - 1, y + 7, 3, 2); }
       continue;
     }
     // you
@@ -1903,10 +1903,10 @@ function draw(now) {
     const short = innerHeight <= 520, s = touch ? (short ? .55 : .75) : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? (short ? 50 : 66) : 14) * dpr;
     ctx.globalAlpha = .93; ctx.drawImage(IM.mini, mx, my, mw, mh); ctx.globalAlpha = 1;
     if (n > .05) { ctx.fillStyle = `rgba(12,14,46,${.5 * n})`; ctx.fillRect(mx, my, mw, mh); }
-    ctx.strokeStyle = '#5A4E78'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(mx, my, mw, mh);
+    ctx.strokeStyle = '#7A6656'; ctx.lineWidth = 3 * dpr; ctx.strokeRect(mx, my, mw, mh);
     ctx.strokeStyle = 'rgba(244,240,255,.8)'; ctx.lineWidth = dpr; ctx.strokeRect(mx + cx / WPX * mw, my + cy / WPY * mh, vw / WPX * mw, vh / WPY * mh);
     ctx.fillStyle = '#E5534B'; for (const m of mobs) if (!m.dead) { const k = m.type === 'king' ? 3 : 1; ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(mx + m.x / WPX * mw - dpr * k, my + m.y / WPY * mh - dpr * k, 2 * dpr * k, 2 * dpr * k); }
-    for (const p of livePeers()) { ctx.fillStyle = '#14101C'; ctx.fillRect(mx + p.x / WPX * mw - 3 * dpr, my + p.y / WPY * mh - 3 * dpr, 6 * dpr, 6 * dpr); ctx.fillStyle = '#9AD7F0'; ctx.fillRect(mx + p.x / WPX * mw - 2 * dpr, my + p.y / WPY * mh - 2 * dpr, 4 * dpr, 4 * dpr); }
+    for (const p of livePeers()) { ctx.fillStyle = '#120D0B'; ctx.fillRect(mx + p.x / WPX * mw - 3 * dpr, my + p.y / WPY * mh - 3 * dpr, 6 * dpr, 6 * dpr); ctx.fillStyle = '#9AD7F0'; ctx.fillRect(mx + p.x / WPX * mw - 2 * dpr, my + p.y / WPY * mh - 2 * dpr, 4 * dpr, 4 * dpr); }
     for (const c of CHESTS) if (chestState.seen[c.i] && !chestState.open[c.i]) { ctx.fillStyle = '#FFE68A'; ctx.fillRect(mx + c.x / WPX * mw - 2 * dpr, my + c.y / WPY * mh - 2 * dpr, 4 * dpr, 3 * dpr); }
     if (qt) { ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(mx + qt.x / WPX * mw, my + qt.y / WPY * mh, (4 + Math.sin(now / 200) * 1.5) * dpr, 0, 7); ctx.stroke(); }
     ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.arc(mx + P.x / WPX * mw, my + P.y / WPY * mh, 3.5 * dpr, 0, 7); ctx.fill();

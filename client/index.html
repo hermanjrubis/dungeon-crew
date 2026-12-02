@@ -14,18 +14,17 @@
   <meta name="apple-mobile-web-app-title" content="Dungeon Crew">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/iron.css">
 </head>
 <body>
 
   <!-- 1. Main menu -->
   <section id="menu" class="screen">
     <div class="menu-main">
-      <p class="eyebrow">Co-op · 1 to 4 players</p>
-      <h1 class="title">Dungeon<br>Crew</h1>
-      <p class="lead">Six floors. Six bosses. Bring your friends.</p>
+      <h1 class="logo"><img src="assets/ui/logo.png" width="576" height="243" alt="Dungeon Crew"></h1>
       <form id="menu-form" class="menu-form" autocomplete="off">
-        <label for="name-input">Your name</label>
-        <input id="name-input" type="text" maxlength="12" placeholder="Name">
+        <label for="name-input" class="sr-only">Your name</label>
+        <input id="name-input" type="text" maxlength="12" placeholder="Your name">
         <button id="town-btn" type="button" class="btn btn-primary btn-big">Explore Eldmere</button>
         <p id="menu-note" class="menu-note hidden" role="status"></p>
         <button id="create-btn" type="button" class="btn btn-outline btn-big">Create room</button>
@@ -34,22 +33,10 @@
           <input id="code-input" type="text" maxlength="4" placeholder="Room code" class="code-input">
           <button id="join-btn" type="submit" class="btn btn-outline">Join</button>
         </div>
+        <button id="menu-settings" type="button" class="btn btn-small btn-outline">Settings</button>
         <p id="menu-error" class="error" role="alert"></p>
       </form>
     </div>
-    <aside class="panel how-to">
-      <h2>Controls</h2>
-      <ul class="keys">
-        <li><kbd>W A S D</kbd><span>Move</span></li>
-        <li><kbd>Click</kbd><span>Attack</span></li>
-        <li><kbd>Q</kbd><span>Skill</span></li>
-        <li><kbd>Space</kbd><span>Big skill</span></li>
-        <li><kbd>E</kbd><span>Revive a friend (hold)</span></li>
-        <li><kbd>1</kbd><span>Drink a potion</span></li>
-        <li><kbd>2</kbd><span>Use a feather</span></li>
-      </ul>
-      <button id="menu-settings" type="button" class="btn btn-small btn-outline">Settings</button>
-    </aside>
   </section>
 
   <!-- 2. Lobby + character select -->

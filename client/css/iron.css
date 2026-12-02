@@ -1,0 +1,172 @@
+/* =====================================================================
+   "Iron & Fire" look (Dec 2026). Panels and buttons are real pixel art:
+   9-slice frames of hammered iron with gold rivets (assets/ui/panel.png),
+   forge-orange buttons (btn.png) and iron buttons (btn2.png). Tiny5 pixel
+   letters for titles and buttons, Jersey 15 for reading. No purple.
+   Loaded after style.css and wins over it.
+   Rule: no eyebrow tags (small uppercase labels above headings).
+   ===================================================================== */
+@font-face { font-family: 'Tiny5'; font-display: swap; src: url('../fonts/tiny5-latin-400-normal.woff2') format('woff2'); }
+
+:root {
+  --night: #140E0B; --night-2: #1E1612;
+  --iron-ink: #120D0B; --iron: #4A3D34; --iron-hi: #7A6656; --iron-fill: #241C18; --iron-well: #2A211C;
+  --cream: #FFF0D6; --sand: #D8C3A6; --dust: #B39C80;
+  --gold: #F2B33D; --ember: #F28A1E; --ember-dark: #A84C0C; --red: #E0442E; --teal: #3FC8D8; --leaf: #7BC95A;
+  --pixel-title: 'Tiny5', ui-monospace, monospace;
+  --pixel: 'Jersey 15', ui-monospace, monospace;
+  /* the old names, re-pointed */
+  --bg: var(--night); --panel: var(--iron-fill); --panel-dark: var(--iron-well);
+  --text: var(--cream); --text-2: var(--sand); --muted: var(--dust);
+  --line: var(--iron); --line-strong: var(--iron-hi);
+  --orange: var(--ember); --me: var(--gold);
+  --frame: url('../assets/ui/panel.png');
+  --frame-btn: url('../assets/ui/btn.png');
+  --frame-btn2: url('../assets/ui/btn2.png');
+}
+html, body { background-color: var(--night); color: var(--cream); font-family: var(--pixel); font-size: 20px; }
+.muted { color: var(--dust); }
+
+/* warm night behind the menu screens: dark stone with a forge glow from below */
+#menu, #lobby, #shop, #end {
+  background-color: var(--night);
+  background-image:
+    radial-gradient(ellipse at 50% 110%, rgba(242,138,30,.16), rgba(242,138,30,0) 55%),
+    radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(6,4,3,.8) 100%),
+    linear-gradient(#0D0907 2px, transparent 2px),
+    linear-gradient(90deg, #0D0907 2px, transparent 2px),
+    linear-gradient(90deg, #0D0907 2px, transparent 2px),
+    linear-gradient(#1E1612, #181210);
+  background-size: 100% 100%, 100% 100%, 96px 48px, 96px 96px, 96px 96px, 100% 100%;
+  background-position: 0 0, 0 0, 0 0, 0 0, 48px 48px, 0 0;
+}
+#game, #town { background: #0C0806; }
+
+/* ---------- panels: pixel iron frames ---------- */
+.panel, .hero-card, .item, .hud-box, .team-slot, .res-card, .pause-card, .end-card .panel, .stage-card, .settings-card, .chat-menu, .hud-down, .menu-note {
+  background: none !important;
+  border: 12px solid transparent !important;
+  border-image: var(--frame) 12 fill / 12px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: 0 5px 0 rgba(0,0,0,.45) !important;
+  clip-path: none !important;
+  image-rendering: pixelated;
+  color: var(--cream);
+}
+.hud-box, .chat-menu, .hud-down { box-shadow: 0 3px 0 rgba(0,0,0,.45) !important; }
+.menu-note { color: var(--cream) !important; font-size: 19px; }
+
+/* wells inside a panel */
+.skill, .stat-value, .item-icon, .set-icons span {
+  background: var(--iron-well) !important; border: none !important; border-radius: 0 !important;
+  box-shadow: inset 0 0 0 2px var(--iron-ink), inset 0 0 0 4px var(--iron) !important;
+}
+.hero-card img, .hud-me img, .item-icon img { background: var(--iron-well) !important; }
+.hero-card { cursor: pointer; }
+.hero-card.selected { border-image: var(--frame-btn) 12 fill / 12px stretch !important; color: #2A1404; }
+.hero-card.selected .muted, .hero-card.selected .hero-card-text { color: #4A2606 !important; }
+.hero-card.selected img { background: rgba(255,240,214,.35) !important; }
+.team-slot.empty { border: 3px dashed #4A3D34 !important; border-image: none !important; box-shadow: none !important; background: rgba(0,0,0,.25) !important; color: var(--dust); }
+
+/* bars: pixel tracks */
+.bar { background: var(--iron-ink) !important; border-radius: 0 !important; box-shadow: inset 0 0 0 2px var(--iron); }
+.bar.on { background: var(--gold) !important; box-shadow: inset 0 3px 0 rgba(255,255,255,.35); }
+.hud-bar, .set-bar span, .down-bar, .room-dots span { background: var(--iron-ink) !important; border-radius: 0 !important; box-shadow: 0 0 0 2px var(--iron); }
+.hud-bar { height: 14px; }
+.down-bar i { background: var(--leaf) !important; }
+
+/* ---------- buttons: forge orange and iron ---------- */
+.btn {
+  border: 12px solid transparent !important; border-image: var(--frame-btn2) 12 fill / 12px stretch !important;
+  border-radius: 0 !important; clip-path: none !important; box-shadow: 0 4px 0 rgba(0,0,0,.45) !important;
+  background: none !important; color: var(--cream) !important; image-rendering: pixelated;
+  font-family: var(--pixel-title); font-size: 18px; letter-spacing: .04em; text-transform: uppercase; text-shadow: none;
+  height: auto; min-height: 52px; padding: 2px 12px; line-height: 1;
+  transition: transform .05s, filter .1s;
+}
+.btn:hover:not(:disabled) { filter: brightness(1.12); }
+.btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.45) !important; }
+.btn:disabled { opacity: .45; filter: grayscale(.5); }
+.btn:focus-visible { outline: 3px solid var(--gold) !important; outline-offset: 3px; }
+.btn-primary { border-image: var(--frame-btn) 12 fill / 12px stretch !important; color: #2A1404 !important; }
+.btn-teal, .join-row .btn { color: var(--teal) !important; }
+.btn-danger { color: #FF8A6E !important; }
+.btn-danger.armed { border-image: var(--frame-btn) 12 fill / 12px stretch !important; color: #2A1404 !important; }
+.btn-big { font-size: 22px; min-height: 64px; }
+.btn-small { font-size: 15px; min-height: 42px; }
+
+/* text fields: dark wells with an iron rim */
+.menu-form input, .code-input {
+  border: 3px solid var(--iron-ink) !important; border-radius: 0 !important; clip-path: none !important;
+  background: #0E0A08 !important; color: var(--cream) !important; box-shadow: inset 0 0 0 2px var(--iron), inset 0 4px 0 rgba(0,0,0,.4) !important;
+  font-family: var(--pixel); font-size: 22px; height: 52px;
+}
+.menu-form input::placeholder, .code-input::placeholder { color: #7A6656; }
+kbd {
+  border-radius: 0 !important; border: 2px solid var(--iron-ink) !important; background: var(--iron) !important; color: var(--cream) !important;
+  box-shadow: inset 0 2px 0 var(--iron-hi), 0 2px 0 var(--iron-ink) !important; font-family: var(--pixel-title); font-size: 13px; letter-spacing: .06em;
+}
+
+/* ---------- titles ---------- */
+.screen-title, .res-title, .end-card h1, .stage-title {
+  font-family: var(--pixel-title); color: var(--gold); text-transform: uppercase; letter-spacing: .02em;
+  text-shadow: 3px 3px 0 var(--ember-dark), 6px 6px 0 #0A0605;
+}
+.screen-title { font-size: 44px; }
+.screen-sub, .res-sub { margin: 4px 0 0; color: var(--sand); font-size: 20px; }
+.how-to h2, .settings-card h2, .pause-card h2 { font-family: var(--pixel-title); font-size: 28px; color: var(--gold); text-transform: uppercase; text-shadow: 2px 2px 0 var(--iron-ink); }
+.code, .room-code { font-family: var(--pixel-title); color: var(--gold); }
+.hero-card-name, .skill-name, .item-name, .item-title { font-family: var(--pixel-title); text-transform: uppercase; font-size: 17px; letter-spacing: .02em; }
+.preview-name { font-family: var(--pixel-title); color: var(--gold); text-transform: uppercase; text-shadow: 2px 2px 0 var(--iron-ink); }
+.label { color: var(--gold) !important; font-family: var(--pixel); font-size: 20px; letter-spacing: 0; text-transform: none; }
+.eyebrow, .res-eyebrow, .stage-eyebrow { display: none !important; }   /* house rule: no eyebrow tags */
+.lead { color: var(--sand); }
+
+/* ---------- the main menu: centered, the logo on top ---------- */
+#menu { display: flex !important; flex-direction: column; align-items: center; justify-content: safe center; gap: 0; padding: 32px 20px 90px !important; }
+#menu .menu-main { width: min(470px, 92vw); max-width: none; display: flex; flex-direction: column; align-items: stretch; gap: 22px; }
+#menu .logo { margin: 0 auto; line-height: 0; }
+#menu .logo img { width: min(576px, 92vw); height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 28px rgba(242,140,40,.25)); animation: logo-float 4s ease-in-out infinite; }
+@keyframes logo-float { 50% { transform: translateY(-5px); filter: drop-shadow(0 0 40px rgba(242,140,40,.4)); } }
+@media (prefers-reduced-motion: reduce) { #menu .logo img { animation: none; } }
+#menu .menu-form { gap: 10px; }
+#menu-settings { margin-top: 4px; align-self: center; min-width: 180px; }
+
+/* ---------- in-game HUD ---------- */
+.hud-pause-btn {
+  background: none !important; border: 10px solid transparent !important; border-image: var(--frame-btn2) 12 fill / 10px stretch !important;
+  border-radius: 0 !important; box-shadow: 0 3px 0 rgba(0,0,0,.45) !important; color: var(--cream) !important; image-rendering: pixelated;
+}
+.hud-banner { font-family: var(--pixel-title); color: var(--cream); text-transform: uppercase; text-shadow: 3px 3px 0 var(--ember-dark), -2px -2px 0 #0A0605, 2px -2px 0 #0A0605, -2px 2px 0 #0A0605, 2px 2px 0 #0A0605; }
+.slot {
+  background: none !important; border: 7px solid transparent !important; border-image: var(--frame) 12 fill / 7px stretch !important;
+  border-radius: 0 !important; box-shadow: 0 3px 0 rgba(0,0,0,.45) !important; image-rendering: pixelated;
+}
+.chat-menu button { background: var(--iron-well) !important; color: var(--cream) !important; border: 2px solid var(--iron) !important; border-radius: 0 !important; }
+.chat-menu button:hover { border-color: var(--gold) !important; }
+.chat-menu .chat-head { color: var(--gold) !important; font-family: var(--pixel-title); text-transform: uppercase; }
+.chat-menu kbd { min-width: 22px; height: 22px; font-size: 11px; }
+.hud-down b { color: #FF8A6E !important; font-family: var(--pixel-title); text-transform: uppercase; }
+
+/* overlays and sticky bars */
+.pause-overlay, .settings-overlay { background: rgba(8,5,3,.74) !important; }
+.shop-bottom { background: linear-gradient(rgba(20,14,11,0), var(--night) 30%) !important; }
+#end .end-buttons { background: linear-gradient(rgba(20,14,11,0), var(--night) 35%) !important; }
+.trophy { background: rgba(242,179,61,.12) !important; border: 2px solid var(--gold) !important; border-radius: 0 !important; color: var(--cream) !important; }
+.badge-mvp { background: rgba(242,179,61,.15) !important; color: var(--gold) !important; border-color: var(--gold) !important; }
+.res-story { border-radius: 0 !important; }
+
+/* phone buttons in the dungeon: iron discs, the attack button glows like the forge */
+.tp-btn { background: rgba(36,28,24,.88) !important; border: 3px solid var(--iron-hi) !important; color: var(--cream) !important; box-shadow: 0 0 0 2px var(--iron-ink), 0 3px 0 rgba(0,0,0,.45) !important; }
+.tp-attack { background: rgba(242,138,30,.92) !important; border-color: #FFD68C !important; color: #2A1404 !important; }
+.tp-knob { background: var(--ember) !important; border: 3px solid #FFD68C !important; }
+.tp-base { border-color: rgba(255,240,214,.35) !important; }
+
+/* sideways phones: a smaller logo so the buttons fit */
+@media (max-height: 520px) {
+  #menu { padding: 12px 20px 16px !important; justify-content: flex-start; }
+  #menu .menu-main { gap: 10px; }
+  #menu .logo img { width: auto; height: 26vh; }
+  .btn-big { min-height: 50px; font-size: 18px; }
+  .menu-form input, .code-input { height: 44px; font-size: 19px; }
+}
