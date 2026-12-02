@@ -1,137 +1,145 @@
-# Story Mode: "The Heart of the Well" (design)
+# Dungeon Crew: Ang Huling Buwan (design)
 
-Date: 2026-12-02 · Deadline: around Dec 20 (school project) · Owner: Drei
+Date: 2026-12-02 (rewritten the same night) · Deadline: around Dec 20 (school project) · Owner: Drei
 
 ## Why
 
-The game today is one long crew run through six floors, plus the town of Eldmere with a prologue and Chapter 1. Drei wants it to feel like the big RPGs: a solo **Story mode** with a real story, tasks, challenges, rewards and big boss fights, where you **travel to different places**, not just one town. Multiplayer stays. We build Story mode out of what already exists: 6 floors, 14 monsters, 6 bosses, the Eldmere town engine and its avatar.
+The game today is a crew dungeon run plus the town of Eldmere. Drei wants two things:
+1. A solo **Story mode** that feels like the big RPGs: a real story, tasks, challenges, rewards and boss fights, while **traveling to different places**. Multiplayer stays.
+2. It must **not look like every other pixel dungeon game**. Next to Rift Expedition (CrazyGames) ours looked the same: dark purple panels with gold borders, a stock pixel font, small hero sprites, synthesized beeps. It read as "AI generated." It needs its own identity and must be user friendly.
+
+Decisions (Dec 2): **Style A "Banig"** for the whole UI, and a **Filipino identity** for the story and world. We reuse the existing monsters, bosses and floors. Their names and story change; their art stays.
 
 ## Goals
 
-- From the main menu: **Story (solo)** and **Play with friends** (today's crew run, unchanged).
-- A complete story from start to ending: 6 chapters, one per region, each ending in a boss.
-- Six walkable places joined by a **world map**; roads open as you beat bosses; things happen on the road.
-- In every place: people to talk to, main quests, side quests, a shop, an inn (save + rest) and a dungeon entrance.
-- Optional **trials** (challenges) per chapter, and **rewards**: gold, gear, titles, and a Shard Blessing per boss.
-- Works on a sideways phone as well as a laptop. Progress is saved.
+- From the main menu: **Story (solo)** and **Play with friends** (today's crew run).
+- A complete story from start to ending: 6 chapters, 6 places, 6 bosses, joined by a world map.
+- A new look everywhere (menus, lobby, HUD, shop, town, dialogs): Banig panels, readable on a sideways phone.
+- **Detailed heroes:** the town's avatar (the one you design yourself) is your hero in the dungeon too, drawn bigger.
+- **Real sound effects:** recorded or crafted samples, not synthesized beeps.
+- Story dungeons are explorable maps, not square rooms (see below).
+- Progress saved on the device.
 
 ## Non-goals (for this deadline)
 
-- Co-op story (story is solo; crews play "Play with friends").
-- New monster or boss art. New places reuse our tiles with a new color theme; new people reuse the avatar maker.
-- Voice acting, cutscene animation, accounts or cloud saves.
+- Co-op story. Friends play "Play with friends".
+- New monster or boss art. Monsters and bosses keep their sprites under their new names.
+- Voice acting, accounts, cloud saves.
 
-## Anti-goals (a failure even if it "works")
+## Anti-goals
 
+- Anything that still reads as the purple-and-gold "generic pixel RPG" look.
 - A story without an ending on demo day.
 - Bosses tuned for four players that one player can't beat.
-- Long walls of text. Dialog is short lines, one at a time, like today's.
+- Walls of text. Dialog is short lines, one at a time.
 - Breaking today's multiplayer.
 
-## Approach (picked: rough first, then polish)
+## The look: Style A "Banig"
 
-1. **Rough first, then polish (picked).** By about **Dec 9**, the whole story is playable start to end in short form: world map, six small villages, each floor as a story chapter, solo-tuned bosses and the ending. Dec 10-17: richer scenes, side quests, trials, road events, rewards. Dec 18 on: testing and fixes only.
-2. One region at a time, fully finished. Rejected: risks no ending by the deadline.
-3. Menu villages, no walking. Rejected: loses the "travel around" feel.
+- **Panels:** cream capiz-paper inside (#F6EAD0), a woven banig border (diagonal weave of pandan green #2F6B4F and buri tan #C9974D), a dark green edge (#1E3B2C), small rounded corners and a drop shadow. Ink-brown text (#3B2416).
+- **Accents:** sun yellow (#F6C343), banig green (#2F6B4F), red (#C8392E) for health and danger, blue (#1F6FB2) for energy.
+- **Fonts:** Pixelify Sans for headings, Fredoka for body text. Both are easy to read at small sizes. Jersey 15 and Nunito (today's) go away.
+- **Buttons:** big, clearly labeled, cream with a dark edge; a red key badge (L, Q, Space, 1) on desktop, hidden on phones.
+- **User friendly:** every button has a word on it, not just an icon. Text is at least 13px on a phone. One main action per screen stands out. Tips appear where you need them, not in a wall at the start.
+- Mock: canvas board "Style A · Banig".
 
-## The world
+## Heroes: your avatar is your hero
 
-| # | Place | Look | Dungeon (existing floor) | Boss | Shard Blessing (reward) |
+- The town's layered avatar (hair, eyes, skin, outfit, weapon) is drawn in the dungeon too, at 2× (about 1.7 tiles tall), with walk, attack and hurt poses. That is far more detail than today's 27px class sprites.
+- Your class still decides your weapon and skills. The look is yours.
+- Crew runs use the same avatars, so friends see each other's real look.
+
+## Sound
+
+- Replace the synthesized sound effects with **real samples**: CC0 packs (for example Kenney's RPG, impact and UI packs), trimmed and mixed, with a few variations per sound so repeats don't sound robotic.
+- Every action gets a fitting sound: footsteps per floor type, sword, arrow, spell, hits on slime, bone and stone, pickups, UI clicks, doors, boss roars, and a fanfare for chapter complete.
+- Music stays, retuned to the new places.
+
+## The story: Ang Huling Buwan (The Last Moon)
+
+Long ago Bathala made seven moons for the sky. The **Bakunawa**, the great sea serpent, rose and swallowed six of them. The people banged pots and drums until it spat them out, but the moons broke into six **Mutya** (moon pearls) that fell across the islands. Creatures that swallowed a Mutya grew huge and cruel.
+
+Now the last moon is fading. The Bakunawa is waking to finish its meal. **Lolo Tomas** in Sta. Luna knows the old story. If someone gathers the six Mutya and returns them to the sky, the moons will shine again and the Bakunawa will sleep for another thousand years. That someone is you.
+
+| # | Place | What it's like | Dungeon (floor) | Boss (new name · sprite) | Mutya and blessing |
 |---|---|---|---|---|---|
-| 1 | **Eldmere**, home village | today's town | Sunken Cellar | Gloop Mother | Gloop Heart: +15% max HP |
-| 2 | **Mossbrook**, forest village of giant-mushroom houses | green and purple, glowing caps | Fungal Caverns | Spore Queen | Spore Shard: potions heal 50% more |
-| 3 | **Cindervale**, smoky mining town of smiths | dark stone, orange light | Molten Forge | Hollow King | Ember Shard: +10% damage |
-| 4 | **Ashpeak Camp**, tents on a mountain trail | snow and gray rock | Dragon's Roost | Ashmaw | Sky Shard: dash and move 10% faster |
-| 5 | **Bogwater**, swamp fishing village on stilts | murky green water, boardwalks | Rot Warrens | Rothand Wyrm | Root Shard: heal a little on every kill |
-| 6 | **Glasswind**, desert town under crystal cliffs | sand and blue crystal | Crystal Wastes | Prismaurus | (the ending) |
+| 1 | **Sta. Luna** (today's Eldmere town) | Old pueblo: cobblestone plaza, simbahan, the Deepwell | Sunken Cellar | **Inang Burak** · Gloop Mother | Mutya ng Lupa: +15% max HP |
+| 2 | **Barrio Kabute** | Forest village of giant-mushroom houses (mock S3) | Fungal Caverns | **Diwata ng Kabute** · Spore Queen | Mutya ng Gubat: potions heal 50% more |
+| 3 | **Baryo Minahan** | Smoky mining town, blacksmiths | Molten Forge | **Datu Kalansay** · Hollow King | Mutya ng Apoy: +10% damage |
+| 4 | **Kampo Banahaw** | Mountain camp, cold mist, crystal caves | Crystal Wastes | **Buwayang Kristal** · Prismaurus | Mutya ng Bundok: dash and move 10% faster |
+| 5 | **Baryo Latian** | Stilt houses over a swamp, bangka boats | Rot Warrens | **Dakilang Ulupong** · Rothand Wyrm | Mutya ng Tubig: heal a little on every kill |
+| 6 | **Baybay Buhangin** | Fishing coast with sand dunes | Dragon's Roost | **Bakunawa** · Ashmaw | The sixth Mutya, and the ending |
 
-Eldmere stays the biggest place. The new villages are smaller: a plaza and a few streets, about a third of Eldmere.
+Chapters:
+1. **Sta. Luna: Ang Paggising (The Waking).** Today's prologue and Chapter 1, retold: Lolo Tomas, Guildmaster Maren, Sister Lio, the Deepwell. Inang Burak swallowed the first Mutya.
+2. **Barrio Kabute: Ang Diwatang Natutulog (The Sleeping Diwata).** The village is falling asleep from spores. The Diwata of the forest swallowed a Mutya and it poisoned her. You beat her, and she wakes up herself again and thanks you. She isn't evil, she was sick.
+3. **Baryo Minahan: Ang Datung Walang Laman (The Hollow Datu).** The forges go cold. The skeleton king is Datu Kalansay, Sta. Luna's lost chief, kept alive by a Mutya. Freeing him lets him rest. You learn the Bakunawa is stirring.
+4. **Kampo Banahaw: Kristal sa Ulap (Crystal in the Clouds).** Climbers vanish in the crystal caves. Buwayang Kristal, a crocodile turned to crystal, guards the Mutya.
+5. **Baryo Latian: Lason sa Tubig (Poison in the Water).** The rot comes up through the swamp and reaches the farms, even Sta. Luna's. The Ulupong is the Bakunawa's servant.
+6. **Baybay Buhangin: Ang Huling Buwan (The Last Moon).** The Bakunawa rises from the sea for the last moon. In the final fight the townsfolk bang pots and drums from the shore, like in the legend, which stuns it now and then. After the fight the seven moons return, and a **Pista ng Buwan** (moon festival) back in Sta. Luna is the ending and credits. Afterwards you can keep playing: side quests, trials, Hard rematches.
 
-## The story
+New monster names (sprites unchanged): Gloop → **Burak**, Mini Gloop → **Burak-burak**, Skitterbat → **Paniki**, Bone Archer → **Kalansay na Mamamana**, Sporecap → **Kabuteng Gala**, Rubble Golem → **Batong Higante**, Rotgrub → **Uod**, Acid Slug → **Linta**, Rot Hand → **Kamay ng Latian**, Crystal Crawler → **Alimangong Kristal**, Shard Wisp → **Santelmo**. Bosses as in the table. Crew runs use the new names too.
 
-Long ago a star fell on Starfall Hill and shattered into six **Heart Shards** that sank through the Deepwell into the deep places of the land. Monsters that swallowed a shard grew into the bosses. The shards are waking, and the land is getting sick. Lolo Tomas, Maren and the Guild send you to bring them back.
-
-1. **Eldmere: The Well Wakes.** Prologue and Chapter 1 as they are today (choose your weapon, slimes, the Guild, Sister Lio's herbs), ending with the Gloop Mother and the first shard. Maren sends you east.
-2. **Mossbrook: Spores on the Wind.** Mossbrook's people are falling asleep from spores. Help the herbalist make a cure from cavern ingredients, then end it at the source: the Spore Queen.
-3. **Cindervale: The Hollow Crown.** The smiths' forges are going cold. Old carvings and a smith's story reveal that the Hollow King was Eldmere's lost ruler, kept alive by a shard. Free him.
-4. **Ashpeak: The Dragon's Hoard.** Ashmaw guards its shard like an egg. The camp elder asks you to talk first. The fight still happens, but your choice (fight at once, or hear it out) changes its last words and the camp's thanks.
-5. **Bogwater: Rot Below.** The rot is coming up through the water and reaching the farms, even Farmer Tess's back home. Fix the fish traps and the boardwalks, find the Wyrm's nest and burn it out.
-6. **Glasswind: The Last Light.** Prismaurus is made of crystal that grew from the shards, and it wants the other five. Final battle, then back to Starfall Hill to relight the star over Eldmere. Ending scene and credits. Afterwards you can keep playing: side quests, trials, and boss rematches on Hard.
+Language: English for menus and instructions, so anyone can play. Townsfolk talk in light Taglish ("Ay, salamat, iho!"), and places and creatures keep their Filipino names.
 
 ## How a chapter plays
 
-1. **Arrive** in the village (first time: a short welcome scene).
-2. **Main quest** steps in town: talk to people, fetch things, small errands. The Journal (J) and the quest box show the step and an arrow, like today.
-3. **Dungeon:** enter that place's floor. It is the existing floor's rooms ending in its boss, played solo, with story lines when entering rooms and a scene before the boss.
-4. **Boss fight:** the boss gets an intro line, a line when it gets angry at low health, and a defeat line. Win, and you get the shard (Shard Blessing) plus loot.
-5. **Back in the village:** the people react, the chapter's ending scene plays, and the road to the next place opens on the world map.
-6. **Side quests and trials** stay open to finish any time.
+1. **Arrive** in the place (first time: a short welcome scene).
+2. **Main quest** steps in town: talk, fetch, small errands. The Journal and the quest box show the step and point the way.
+3. **Dungeon:** explore that place's floor (an adventure map, below). Story lines play as you enter areas, and a scene plays before the boss.
+4. **Boss fight:** an intro scene, a line when it gets angry at low health, a defeat line. Win to get the Mutya (blessing) and loot.
+5. **Back in town:** people react, the chapter-end scene plays, and the next road opens.
+6. **Side quests and trials** stay open.
 
-If you fall in the dungeon, you go back to the village inn and keep your progress and gold (no game over).
+If you fall, you go back to the inn and keep your progress and gold.
 
-## Story dungeons are adventures, not square rooms (Drei, Dec 2)
+## Story dungeons are adventures, not square rooms
 
-Story dungeons are **one big explorable map per floor**, not a row of same-size square rooms:
-- **Areas of different sizes and shapes:** a small entrance, a long low gallery, a huge cavern, a tall side grotto, dead ends. Walls follow the rock, they are not straight boxes.
-- **Winding paths** between areas: narrow ledges, tunnels, a bridge over a chasm, pools to walk around.
-- **The camera follows the hero.** A **minimap** shows what you have explored, with fog over what you haven't.
-- **Things to find:** chests in side areas, quest items (like Glowcaps), shortcuts, an optional elite.
-- Each area gets a name as you enter it ("The Great Cavern"), and some get a story line.
-- Monsters stand in groups in each area. Some areas close behind you until the group is beaten.
-- The **boss lair** is still its own arena, so the existing boss fights keep working.
-- Built from each floor's existing tiles, monsters and traps. Maps are hand-made as text grids (like today's rooms, just bigger and any shape), one per floor.
+- **One big explorable map per floor:** areas of different sizes and shapes (a small entrance, a long gallery, a huge cavern, a tall side grotto, dead ends), joined by winding tunnels, ledges and a bridge over a chasm.
+- **The camera follows the hero.** A minimap shows what you've explored, with fog over what you haven't.
+- **Things to find:** chests in side areas, quest items, shortcuts, an optional elite.
+- Areas get a name as you enter ("The Great Cavern"). Monsters stand in groups. Some areas close behind you until the group is beaten.
+- The boss lair stays its own arena, so the existing boss fights keep working.
+- Made from each floor's existing tiles, monsters and traps, hand-drawn as text grids (any size and shape).
 - Crew runs keep today's rooms.
-
-Mock: canvas boards S1-S7 ("Story mode mock"), including S4 for this.
 
 ## Travel and the road
 
-- **World map:** a painted map with the six places and the roads between them. Tap a place you have opened, and your hero walks the road there (a few seconds).
-- **Road events:** on some trips something happens on the way:
-  - **Ambush:** a short fight in one room of a nearby floor, with the region's monsters.
-  - **Traveling merchant:** a few rare items.
-  - **Lost traveler:** help them for a reward.
-  - **Treasure chest.**
-- You can go back to any place you have visited. Old places get new side quests as the story moves on.
+- **World map:** the island with the six places. Tap an opened place and your hero walks there.
+- **Road events:** an ambush (one fight with the region's monsters), a traveling merchant, a lost traveler, a treasure chest.
+- You can go back to visited places. They get new side quests as the story moves on.
 
-## Trials (challenges), 3 per chapter
+## Trials, rewards, solo balance, saving
 
-Examples, set per boss: beat the boss without potions; clear the floor in under N minutes; beat an elite on the floor; take less than N damage from the boss. Each trial gives a reward once (gold, a title, or a look for your hero). The Journal lists them with checkmarks.
-
-## Rewards
-
-- **Shard Blessings:** one per boss (table above). They last for the whole story and are shown in the Journal.
-- **Gear:** each region's shop sells the next weapon tier for your class, and bosses drop gear.
-- **Gold and potions:** as today.
-- **Titles:** shown over your name in town ("Gloopbane" already exists), for example "Queen's Bane" and "Dragon Friend".
-- **Hero looks:** a few unlockable looks from the avatar maker.
-
-## Solo balance
-
-Story runs are one player, so monsters and bosses in story runs have less health and hit a bit softer. Starting numbers: room monsters 60% health, bosses 50% health, 85% damage. We tune these by playing. Elites, crits and everything else stay.
-
-## Saving
-
-Story progress is saved on the device: current place, chapter, quest steps, flags and choices, Shard Blessings, trials, titles, gold and level. The inn saves; dying sends you back to the inn. One save slot, plus a "Start over" in Settings.
+- **3 trials per boss** (for example no potions, under a time, no sleep). Each gives a reward once: gold, a title or a look.
+- **Rewards:** a Mutya blessing per boss, gear (each place's shop sells the next weapon tier), gold, titles (for example "Gloopbane" becomes "Burak-slayer"), and new looks for your avatar.
+- **Solo balance:** story runs scale monsters to one player: room monsters 60% health, bosses 50% health, 85% damage, then tuned by playing.
+- **Saving:** on the device: place, chapter, quest steps, choices, blessings, trials, titles, gold, level. The inn saves. One slot plus "Start over".
 
 ## Multiplayer
 
-**Play with friends** stays exactly as today: rooms with codes, the six-floor crew run, Eldmere as a shared hub with parties. Story progress doesn't change crew runs, except that your hero's look carries over.
+"Play with friends" keeps today's rooms and crew run, with the new look, the avatars as heroes, the new names and the new sounds.
 
 ## How it's built (decided)
 
-- **Server:** a "story run" option for the existing dungeon game: one floor only (or one room for an ambush), solo balance, story lines sent as events, and the result (won, trials met, loot) sent back. The same server and the same rooms as crew runs.
-- **Town engine:** learns to load a **place** (map data and images per place) instead of only Eldmere. The new villages are drawn by new generator scripts that reuse Eldmere's tiles and helpers, each with a color theme.
-- **World map:** a new screen inside the town page.
-- **Story content** (quests, people, lines, trials) lives in data files per chapter, so lines are easy to edit.
-- Tests for the server parts (story run, balance, results), and a browser check of each place and boss on a sideways phone.
+- **UI:** one shared Banig style sheet (panels, buttons, bars, fonts) used by the game page and the town page. Every screen is restyled to it.
+- **Avatars in the dungeon:** the town's avatar renderer is moved into a shared file. The game draws each hero's frames from it into Phaser textures at load. Server hitboxes don't change.
+- **Sound:** a sample-based player (decoded audio buffers) replaces the synth. Sound files are committed to the repo, with their CC0 licenses noted.
+- **Story runs on the server:** one floor (or one ambush room), solo balance, story lines as events, and results sent back.
+- **Adventure maps:** rooms get any width and height; the client gets a following camera, a minimap and area names.
+- **Places:** the town engine loads a place (map data and images) instead of only Eldmere. New places are drawn by generator scripts that reuse Eldmere's tiles and helpers, with their own themes.
+- **Content** (quests, lines, trials, names) lives in data files, so text is easy to edit.
+- Tests for the server parts, and browser checks of each screen on a laptop and a sideways phone.
+
+## Schedule (honest)
+
+- **Dec 3-8: The new look and feel.** Banig UI on every screen, avatar heroes in the dungeon, real sound effects, the new names, Chapter 1 retold. The existing game stops looking like Rift.
+- **Dec 9-15: Story mode core.** Main menu modes, story save, story runs, solo balance, world map, adventure maps for floors 1-3, Barrio Kabute and Baryo Minahan, Chapters 2-3, and the ending scene.
+- **Dec 16-18: Chapters 4-6** in a shorter form: smaller places, shorter quest chains, adventure maps for floors 4-6 (smaller ones if needed). Trials and road events.
+- **Dec 19 to the deadline:** playtesting, balance, phone checks. No new features.
+
+If time runs short, Chapters 4-6 get simpler places and shorter quests, never cut. The story always reaches its ending.
 
 ## Left to the builder
 
-The exact village layouts, people's names and lines (within the story above), ambush room picks, trial targets, prices, and balance numbers after playtesting.
-
-## Schedule
-
-- **Dec 3-9:** menu modes, story save, story runs on the server, place loading, world map, the 5 new villages in simple form, the main story steps and the ending, solo balance. Playable start to end.
-- **Dec 10-17:** dialog and scenes, boss lines, side quests, trials, road events, Shard Blessings, titles, shops per region.
-- **Dec 18 to the deadline:** playtesting, balance, fixes, phone checks. No new features.
+Exact layouts, NPC names and lines within the story above, ambush picks, trial targets, prices, balance numbers after playtesting, and which CC0 sounds fit best.
