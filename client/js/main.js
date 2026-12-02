@@ -160,7 +160,7 @@
     Net.lock(true);
     for (let i = 0; i < 12; i++) {   // the lock is a separate message: try the start until the server has it
       await new Promise((r) => setTimeout(r, 150));
-      const go = await Net.start();
+      const go = await Net.start(Number.isInteger(d.floor) ? { storyFloor: d.floor } : {});
       if (go.ok) return;
     }
     App.show('lobby');

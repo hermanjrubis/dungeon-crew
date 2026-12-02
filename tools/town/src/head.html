@@ -268,10 +268,11 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #lnote b { color: #F2B33D; font-weight: normal; }
 #lnote.warn { color: #FF8A6A; }
 /* the top-left card keeps one size: the clock and the name don't push it around */
-#hud { width: 300px; min-width: 0 !important; box-sizing: border-box; }
+#hud { width: 322px; min-width: 0 !important; box-sizing: border-box; }
 #hud .hinfo { flex: 1; min-width: 0; }
 #hud .hname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#hud .chips { flex-wrap: nowrap; white-space: nowrap; gap: 6px; }
+#hud .chips { flex-wrap: nowrap; white-space: nowrap; gap: 5px; font-size: 16px; }
+#hud #clock { font-size: 15px; }
 #clock { display: inline-block; white-space: nowrap; }
 @media (max-width: 760px), (max-height: 500px) { #hud { width: 236px; max-width: 236px; } }
 #lprev .actions { flex-wrap: wrap; gap: 6px !important; max-width: 200px; margin: 0 auto; }

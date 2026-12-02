@@ -57,6 +57,7 @@ function killMob(m) {
   if (m.type === 'king') { dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']); fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: [255, 214, 120], w: 20 }); shakeIt(.4, 5); toast('King Gloop defeated!', 'Grab the loot before it disappears.'); }
   burst(m.x, m.y - 10, k.blood, 22, 150, .6, false); fx.push({ k: 'ring', x: m.x, y: m.y - 4, r0: 4, r1: 28, t: 0, life: .35, c: [255, 255, 255], w: 2 });
   gainXp(k.xp); errand('tkills'); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
+  if (Q.i === CH2 + 2 && m.type === 'sporecap') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 4) advance(); }
   tip('loot', 'Walk over coins, hearts and potions to pick them up.');
   const n = 1 + (Math.random() < .5 ? 1 : 0);
   for (let i = 0; i < n; i++) loot.push({ kind: 'coin', amt: Math.round(rnd(k.gold[0], k.gold[1])), x: m.x, y: m.y, vx: rnd(-50, 50), vy: rnd(-90, -50), t: 0 });

@@ -149,15 +149,22 @@ const QUESTS = [
   { prog: () => Math.min(1, Q.n / 30), hint: 'Defeat monsters, then walk over the coins they drop.', text: () => `Collect 30 gold (${Math.min(30, Q.n)}/30)`, target: () => nearestLoot() || nearestMob() || { x: 30 * T, y: 46 * T } },
   { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
-  { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town and choose Go down. Clear a floor with your crew, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town. Go down alone, or with friends, clear the floor, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
   // Chapter 1: The Gloop Mother (story, dialog and errands live in part9.js)
   { text: () => 'Report to Guildmaster Maren', hint: 'You came back from the Deepwell. Maren is in front of the Guild Hall and wants to hear about it.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { prog: () => Math.min(1, P.gold / SHARP_COST), text: () => P.gold >= SHARP_COST ? 'Get your weapon sharpened at the Forge' : `Save ${SHARP_COST} gold for Brannoc (${P.gold}/${SHARP_COST})`, hint: 'Brannoc\'s forge is east of the plaza, with the orange glow. Monsters drop gold.', key: 'talk', target: () => (P.gold >= SHARP_COST ? npcAt('Brannoc') : nearestLoot() || nearestMob() || npcAt('Brannoc')) },
   { prog: () => Q.n / 3, text: () => `Pick 3 glowing herbs (${Q.n}/3)`, hint: 'Green glowing herbs grow all around Eldmere. Walk over one to pick it.', target: () => nearestHerb() },
   { text: () => 'Bring the herbs to Sister Lio', hint: 'She is at the Moon Chapel, south-west of the plaza.', key: 'talk', target: () => npcAt('Sister Lio') },
-  { text: () => 'Defeat the Gloop Mother', hint: 'Go down the Deepwell and clear the Sunken Cellar. She waits in the last room. Bring a crew (P)!', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Defeat the Gloop Mother', hint: 'Press E at the Deepwell and choose Go down alone: the Sunken Cellar. She waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
   { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
-  { text: () => 'Chapter 2 is coming', hint: 'Chapter 1 done! Do Pip\'s daily errands, help Farmer Tess, and go deeper. Your Journal (J) has it all.', target: () => null },
+  // Chapter 2: The Spore Queen
+  { text: () => 'Talk to Guildmaster Maren', hint: 'The Guild has news about the next Heart Shard. Maren is in front of the Guild Hall.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { text: () => 'Visit Farmer Tess', hint: 'Her farm is east of town, over the river bridge.', key: 'talk', target: () => npcAt('Farmer Tess') },
+  { prog: () => Q.n / 4, text: () => `Defeat 4 sporecaps (${Q.n}/4)`, hint: 'Sporecaps are the walking mushrooms in Whisperwood, west of town. They come out more at night.', target: () => nearestMob('sporecap') || { x: 18 * T, y: 18 * T } },
+  { text: () => 'Bring the spores to Sister Lio', hint: 'She is at the Moon Chapel, south-west of the plaza.', key: 'talk', target: () => npcAt('Sister Lio') },
+  { text: () => 'Defeat the Spore Queen', hint: 'Press E at the Deepwell and choose Go down alone: you go straight to the Fungal Caverns. She waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  { text: () => 'Chapter 3 is coming', hint: 'Two shards home! The road crew is clearing the East Road. Do Pip\'s errands and go deeper with friends meanwhile.', target: () => null },
 ];
 let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
 if (Q.i === 2 && P.role) Q.i = 3;
@@ -166,7 +173,9 @@ function advance() {
   Q.i = Math.min(QUESTS.length - 1, Q.i + 1); Q.n = 0; store.set('eldmere-quest2', Q);
   $('quest').classList.add('flash'); setTimeout(() => $('quest').classList.remove('flash'), 900); sfx.level();
   if (Q.i === CH1) return chapterCard('Prologue complete', 'Chapter 1 · The Gloop Mother', 'Something stirs at the bottom of the Deepwell.', () => questBanner('New quest'));
-  if (Q.i === CH1_END) return chapterCard('Chapter 1 complete', story.title || 'Well done', 'One Heart Shard is home. Five Fallen still hold the rest.', () => toast('New: title ' + (story.title || ''), 'Your crewmates see it over your head in town.'));
+  if (Q.i === CH1_END) return chapterCard('Chapter 1 complete', story.title || 'Well done', 'One Heart Shard is home. Five Fallen still hold the rest.', () =>
+    chapterCard('Chapter 2', 'The Spore Queen', 'Spores are drifting up from below, and the farm is the first to feel it.', () => questBanner('New quest')));
+  if (Q.i === CH2_END) return chapterCard('Chapter 2 complete', story.title || 'Well done', 'Two Heart Shards are home. The East Road is next.', () => toast('New: title ' + (story.title || ''), 'Your crewmates see it over your head in town.'));
   questBanner('New quest');
 }
 function nearestMob(type, from = P) { let b = null, bd = 1e9; for (const m of mobs) if (!m.dead && (!type || m.type === type)) { const d = Math.hypot(m.x - from.x, m.y - from.y); if (d < bd) { bd = d; b = m; } } return b; }
@@ -219,9 +228,12 @@ function heroColor() {
 }
 const embedded = window.parent !== window;
 function toParent(msg) { if (embedded) window.parent.postMessage(msg, location.origin); }
+// Going down alone is a story run: the floor of the Fallen you are hunting now.
+function storyFloor() { return Q.i <= SHARD_Q ? 0 : Q.i <= SHARD2_Q ? 1 : Math.min(5, story.shards); }
+const FLOOR_NAMES = ['Sunken Cellar', 'Fungal Caverns', 'Molten Forge', "Dragon's Roost", 'Rot Warrens', 'Crystal Wastes'];
 function goDungeon(solo) {
   if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to go down with a crew.');
-  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo });
+  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo, floor: solo ? storyFloor() : undefined });
 }
 // The two market stalls sell things you can use right away.
 const STALLS = [
@@ -280,9 +292,9 @@ function act() {
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
     const crew = PARTY.code ? PARTY.members.length : 0;
-    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Go down now as a ${ROLES[P.role].name}, or gather a crew of up to 4 first?`], null, null,
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
       crew > 1 ? [{ label: 'Go down', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]
-        : [{ label: 'Go down alone', fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+        : [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
   openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
 }

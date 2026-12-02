@@ -45,10 +45,12 @@ const ELITE = { hp: 2, gold: 3, xp: 2, swiftSpeed: 1.45, toughTaken: 0.6, blastR
 const CHAT_GAP = 1;   // seconds between quick-chat phrases
 const CRIT_CHANCE = 0.1, CRIT_MUL = 1.5;   // 1 hit in 10 deals half again as much
 const ANGRY_TIME = 2;
+// Story runs are played alone: room monsters and bosses are softer than in a crew run.
+const SOLO = { hp: 0.7, dmg: 0.85, bossHp: 0.6 };
 
 class Game {
   // `rooms` (a list of hand-made room rows) makes a one-floor game, used by tests.
-  constructor(players, { floors = FLOORS, rooms = null, rng = Math.random, seed = null, transitions = true } = {}) {
+  constructor(players, { floors = FLOORS, rooms = null, rng = Math.random, seed = null, transitions = true, story = null } = {}) {
     this.rng = rng;
     this.seed = seed === null ? Math.floor(Math.random() * 2 ** 31) : seed;
     this.transitionsOn = transitions;
@@ -67,7 +69,10 @@ class Game {
     this.players = new Map();
     this.startCount = players.length; // boss HP is scaled by the starting team size
     for (const info of players) this.players.set(info.id, this.makePlayer(info));
-    this.startFloor(0);
+    // A story run: one floor (the chapter's), alone, then back to Eldmere.
+    this.story = story;
+    this.endsAfterFloor = !!story;
+    this.startFloor(story ? Math.max(0, Math.min(this.floors.length - 1, story.floor | 0)) : 0);
   }
 
   // Build this floor's rooms (random ones get a fresh layout) and enter room 1.
@@ -502,8 +507,10 @@ class Game {
     const boss = m.boss ? this.bossPower() : { hp: 1, dmg: 1 };
     let hp = m.hp > 1 ? Math.round(m.hp * power.hp * boss.hp) : m.hp;
     if (m.hpPerExtraPlayer) hp = Math.round(hp * (1 + m.hpPerExtraPlayer * (this.startCount - 1)));
+    let dmg = Math.round(m.dmg * power.dmg * boss.dmg);
+    if (this.story) { hp = Math.max(1, Math.round(hp * (m.boss ? SOLO.bossHp : SOLO.hp))); dmg = Math.max(1, Math.round(dmg * SOLO.dmg)); }
     const e = {
-      id: this.nextId++, type, x, y, r: m.r, hp, maxHp: hp, dmg: Math.round(m.dmg * power.dmg * boss.dmg), speed: m.speed,
+      id: this.nextId++, type, x, y, r: m.r, hp, maxHp: hp, dmg, speed: m.speed,
       flying: !!m.flying, boss: !!m.boss, state: 'idle', stateUntil: 0, targetId: null,
       noReward: !!opts.noReward, invulnerable: false, stunUntil: 0, hitAt: {}, slows: {},
       timers: {}
@@ -664,7 +671,8 @@ class Game {
         this.payEveryone(this.lastResults.starGold, 'stargold');
         this.event({ type: 'floorresults', results: this.lastResults });
         if (this.transitionsOn) {
-          if (this.floor.shop) this.showCard('floorclear', `Floor ${this.floorIndex + 1} cleared!`, 'Heading to the camp shop…');
+          if (this.endsAfterFloor) this.showCard('floorclear', `${this.floor.name} cleared!`, 'Heading back to Eldmere…');
+          else if (this.floor.shop) this.showCard('floorclear', `Floor ${this.floorIndex + 1} cleared!`, 'Heading to the camp shop…');
           else this.showCard('floorclear', 'Victory!', 'The dungeon is cleared!');
           this.shopAt = this.transition.until;
         } else {
@@ -683,7 +691,7 @@ class Game {
 
   // After a floor: its camp shop, or the end of the run if it has none.
   openShopOrFinish() {
-    if (this.floor.shop) this.enterShop();
+    if (this.floor.shop && !this.endsAfterFloor) this.enterShop();
     else {
       this.phase = 'done';
       this.event({ type: 'phase', phase: 'done' });
@@ -759,4 +767,4 @@ class Game {
   }
 }
 
-module.exports = { Game, sanitizeInput, REVIVE_TIME, CRIT_CHANCE, CRIT_MUL, ELITE_KINDS, ELITE };
+module.exports = { Game, sanitizeInput, REVIVE_TIME, CRIT_CHANCE, CRIT_MUL, ELITE_KINDS, ELITE, SOLO };

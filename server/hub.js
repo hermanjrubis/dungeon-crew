@@ -40,7 +40,7 @@ function createHub({ debug = {} } = {}) {
 
   function startGame(room) {
     const players = [...room.players.values()].map(({ id, name, heroClass, color }) => ({ id, name, heroClass, color }));
-    const game = new Game(players);
+    const game = new Game(players, room.story ? { story: room.story } : {});
     room.game = game;
     room.passes = new Map(players.map((p) => [p.id, makePass()]));
     if (debug.floor) {
@@ -107,7 +107,7 @@ function createHub({ debug = {} } = {}) {
       if (room) sendLobby(room);
     },
     'lobby:start': (id, p, reply) => {
-      const res = lobby.start(id);
+      const res = lobby.start(id, p && Number.isInteger(p.storyFloor) ? { storyFloor: p.storyFloor } : {});
       reply(res);
       if (res.ok) startGame(lobby.roomOf(id));
     },

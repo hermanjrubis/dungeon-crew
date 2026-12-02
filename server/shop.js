@@ -81,10 +81,11 @@ function shopState(game) {
     floorIndex: game.floorIndex,
     floorName: game.floor.name,
     nextFloorName: next ? next.name : null,
-    final: !game.floor.shop && !next, // the whole dungeon is cleared
+    final: !game.story && !game.floor.shop && !next, // the whole dungeon is cleared
+    story: !!game.story,                               // a story run: one floor, then back to Eldmere
     timeLeft: game.phase === 'shop' ? Math.max(0, Math.round((game.shopEndsAt - game.time) * 10) / 10) : 0,
     results: game.lastResults || null,
-    run: !game.floor.shop && !next ? game.runResults() : null,
+    run: !game.story && !game.floor.shop && !next ? game.runResults() : null,
     time: Math.round(game.time),
     players: [...game.players.values()].map((p) => ({
       id: p.id, name: p.name, heroClass: p.heroClass, color: p.color,

@@ -2,6 +2,7 @@
 // lock-in and starting the game. It knows nothing about the dungeon itself.
 const { cleanLook } = require('./town');
 const { CLASSES, COLORS } = require('../shared/data');
+const { FLOORS } = require('../shared/rooms');
 
 const MAX_PLAYERS = 4;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they look like 1 and 0
@@ -104,11 +105,19 @@ class Lobby {
     room.players.get(socketId).locked = !!locked;
   }
 
-  start(socketId) {
+  // opts.storyFloor: a story run (alone, one floor of the Deepwell) instead of a crew run.
+  start(socketId, opts = {}) {
     const room = this.roomOf(socketId);
     if (!room || room.phase !== 'lobby') return { ok: false, error: 'Not in a lobby' };
     if (room.hostId !== socketId) return { ok: false, error: 'Only the host can start' };
     if ([...room.players.values()].some((p) => !p.locked)) return { ok: false, error: 'Everyone must lock in' };
+    room.story = null;
+    if (opts && opts.storyFloor !== undefined) {
+      const f = opts.storyFloor;
+      if (!Number.isInteger(f) || f < 0 || f >= FLOORS.length) return { ok: false, error: 'Unknown floor' };
+      if (room.players.size !== 1) return { ok: false, error: 'Story runs are played alone' };
+      room.story = { floor: f };
+    }
     room.phase = 'playing';
     return { ok: true };
   }

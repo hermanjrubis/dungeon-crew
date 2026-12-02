@@ -151,7 +151,27 @@
     });
   }
 
+  // A story run is over: the chapter's floor is cleared. Eldmere is where the story goes on.
+  function renderStoryEnd(state) {
+    const root = document.getElementById('end');
+    const boss = FINAL_BOSS[state.floorIndex];
+    root.innerHTML = `
+      <div class="end-card victory">
+        <h1>${esc(state.floorName)} cleared!</h1>
+        <p class="lead">${boss ? esc(cap(boss)) + ' is defeated. ' : ''}Take the news back to Eldmere: the story goes on there.</p>
+        <div class="end-buttons">
+          <button type="button" id="end-town" class="btn btn-primary btn-big">Back to Eldmere</button>
+          <button type="button" id="end-menu" class="btn btn-big">Back to menu</button>
+        </div>
+      </div>
+      ${Results.confetti(60)}`;
+    root.querySelector('#end-menu').addEventListener('click', () => { Net.forgetRun(); location.href = location.pathname; });
+    root.querySelector('#end-town').addEventListener('click', () => { Net.forgetRun(); location.href = location.pathname + '?to=eldmere'; });
+    if (window.Sound) Sound.play('victory');
+  }
+
   function renderEnd(state) {
+    if (state.story) { renderStoryEnd(state); return; }
     if (state.final) { renderVictory(state); return; }
     const root = document.getElementById('end');
     const cards = state.players.map((p) => `

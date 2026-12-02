@@ -65,7 +65,7 @@
     pick: (choice) => ask('lobby:pick', choice),
     look: (look) => ask('lobby:look', { look }),
     lock: (locked) => emit('lobby:lock', { locked }),
-    start: () => ask('lobby:start', {}),
+    start: (opts) => ask('lobby:start', opts || {}),
     again: () => ask('room:again', {}),
     lockRoom: (locked) => ask('room:lock', { locked }),
     sendInput: (input) => emit('input', input),
