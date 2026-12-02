@@ -53,12 +53,12 @@ function updateGift(dt) {
   if (G.t - dt <= 0) { fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: 1.6, c: R.c, w: 26 }); P.face = 'down'; }
   if (G.t > 1.1 && !G.landed) {
     G.landed = true; shakeIt(.25, 3); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 80, t: 0, life: .4, c: R.c }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 6, r1: 90, t: 0, life: .5, c: R.c, w: 4, flat: true });
-    burst(P.x, P.y - 20, R.hex, 40, 180, .8); sfx.level(); toast('You got the ' + R.wname + '!', `You are now a ${R.name}. Space: ${R.sk[0]} · Q: ${R.sk[1]} · F: ${R.sk[2]}`);
+    burst(P.x, P.y - 20, R.hex, 40, 180, .8); sfx.level(); toast('You got the ' + R.wname + '!', `You are now a ${R.name}. Click: ${R.sk[0]} · Q or right click: ${R.sk[1]} · Space: ${R.sk[2]}`);
   }
   if (G.t > 1.9) {
     P.gift = null;
     if (G.first && Q.i === 2) openDialog('Lolo Tomas', [`The Circle has answered! The ${R.wname} chose you as much as you chose it.`, 'Now go and test it. Slimes are bothering the fields south of town. Defeat three of them for me.',
-      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Space or click attacks, Q and F are your skills. You can come back here to switch weapons anytime.'], () => advance());
+      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Click attacks, right click or Q is your skill, Space is your special. You can come back here to switch weapons anytime.'], () => advance());
     else tip('switch', `Switched to ${R.name}. Q: ${R.sk[1]}, F: ${R.sk[2]}.`, true);
   }
 }
@@ -209,7 +209,7 @@ function update(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1); }
   target = busy() ? null : nearest();
   if (started) tip('move', touch ? 'Follow the gold arrow to your quest. Tap E near people to talk.' : 'Follow the gold arrow to your quest. Press E near people to talk.');
-  { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Press Space, or click to aim.'); }
+  { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Click to attack where you aim.'); }
   if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Press Q and F for your skills. The bar at the bottom shows the cooldowns.');
   if (P.hp < P.max * .4 && P.pots > 0) tip('potion', touch ? 'Low HP: tap Pot to drink a potion.' : 'Low HP: press R to drink a potion.');
   if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');

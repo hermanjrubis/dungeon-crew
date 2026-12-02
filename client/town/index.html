@@ -249,6 +249,17 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #portrait { border-color: #F2B33D !important; background: radial-gradient(#4A3D34, #1E1612 75%) !important; }
 #dface, #lookc { background: radial-gradient(#4A3D34, #1E1612 75%) !important; }
 .btn { border-color: #7A6656 !important; background-color: rgba(36,28,24,.9) !important; color: #FFF0D6 !important; box-shadow: 0 0 0 2px #120D0B, 0 3px 0 rgba(0,0,0,.45) !important; }
+/* the action bar: one iron bar, the same keys as the dungeon */
+#skills { gap: 6px !important; padding: 12px 8px 6px; border: 12px solid transparent; border-image: url(../assets/ui/panel.png) 12 fill / 12px stretch; image-rendering: pixelated; bottom: 8px !important; }
+.sk { width: 78px !important; height: 72px !important; background: #2A211C !important; border: 2px solid #4A3D34 !important; box-shadow: inset 0 0 0 2px #120D0B !important; overflow: visible !important; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px; }
+.sk b { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 0 5px; height: 20px; line-height: 18px; font-size: 15px !important; color: #FFF0D6 !important; background: #120D0B !important; border: 2px solid #7A6656; z-index: 2; }
+.sk canvas { margin: 0 auto 4px !important; }
+.sk span { padding: 0 !important; font-size: 15px !important; color: #D8C3A6; white-space: nowrap; max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+.sk i { z-index: 1; }
+.sk em { top: 20px; bottom: auto !important; font-size: 22px !important; color: #FFF0D6 !important; text-shadow: 2px 2px 0 #000; z-index: 2; }
+#skP em { top: 6px; left: auto; right: 4px; font-size: 17px !important; }
+.sk.ready { border-color: #7A6656 !important; box-shadow: inset 0 0 0 2px #120D0B !important; }
+.sk.ready canvas { filter: drop-shadow(0 0 4px rgba(242,179,61,.55)); }
 </style>
 </head>
 <body>
@@ -259,7 +270,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="tip" class="ui frame"></div>
 <div id="helpcard" class="ui frame"><h2>How to play</h2><table>
 <tr><td>Walk</td><td>WASD or arrows &middot; drag on a phone</td></tr><tr><td>Run</td><td>Shift &middot; drag farther</td></tr>
-<tr><td>Attack</td><td>Space, or click to aim at the cursor &middot; Hit button</td></tr><tr><td>Skill</td><td>Q &middot; Q button</td></tr><tr><td>Special</td><td>F &middot; F button</td></tr>
+<tr><td>Attack</td><td>Left click, aims at the cursor &middot; Hit button</td></tr><tr><td>Skill</td><td>Right click or Q &middot; Q button</td></tr><tr><td>Special</td><td>Space &middot; F button</td></tr>
 <tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Journal</td><td>J &middot; tap the quest box</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Full screen</td><td>Full button &middot; on iPhone: Share, then Add to Home Screen</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
 <p>Esc closes panels. <button id="hmenu" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Back to main menu</button> <button id="hset" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Settings</button></p><p>Your weapon decides your attacks. Lolo Tomas will take you to the Circle of Callings to choose one, and you can switch there anytime. The town is safe: monsters never come in.</p><button id="hclose">Got it</button></div>
 <div id="zone" class="ui frame"></div>
@@ -267,7 +278,7 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 <div id="dialog" class="ui frame"><canvas id="dface" width="24" height="24"></canvas><div class="dt"><b></b><p></p><div id="dchoice"></div><i></i></div></div>
 <div id="toast" class="ui frame"></div>
 <div id="intro" class="ui frame"><h1>Eldmere</h1><p>You wake up in Hearthhold. The Deepwell glowed last night, and monsters are stirring in the wild. Old Lolo Tomas is waiting for you by the well.</p><p id="introKeys">Move to start &middot; press C to change your look &middot; H for help.</p></div>
-<div id="skills" class="ui"><div class="sk" id="skA"><b>Space</b><canvas width="16" height="16"></canvas><span>Attack</span><i></i></div><div class="sk" id="skQ"><b>Q</b><canvas width="16" height="16"></canvas><span>Skill</span><i></i><em></em></div><div class="sk" id="skF"><b>F</b><canvas width="16" height="16"></canvas><span>Special</span><i></i><em></em></div><div class="sk" id="skP"><b>R</b><canvas width="16" height="16"></canvas><span>Potion</span><em id="skPn"></em></div></div>
+<div id="skills" class="ui"><div class="sk" id="skA"><b aria-label="Left click"><svg width="12" height="17" viewBox="0 0 7 10" style="display:inline-block;vertical-align:-3px"><path d="M1 0h5v1h1v8h-1v1h-5v-1h-1v-8h1z" fill="#120D0B"/><path d="M1 1h5v8h-5z" fill="#D8C3A6"/><path d="M1 1h2v3h-2z" fill="#F28A1E"/><path d="M3 1h1v3h-1z" fill="#7A6656"/></svg></b><canvas width="16" height="16"></canvas><span>Attack</span><i></i></div><div class="sk" id="skQ"><b aria-label="Right click or Q"><svg width="12" height="17" viewBox="0 0 7 10" style="display:inline-block;vertical-align:-3px"><path d="M1 0h5v1h1v8h-1v1h-5v-1h-1v-8h1z" fill="#120D0B"/><path d="M1 1h5v8h-5z" fill="#D8C3A6"/><path d="M4 1h2v3h-2z" fill="#F28A1E"/><path d="M3 1h1v3h-1z" fill="#7A6656"/></svg> Q</b><canvas width="16" height="16"></canvas><span>Skill</span><i></i><em></em></div><div class="sk" id="skF"><b>Space</b><canvas width="16" height="16"></canvas><span>Special</span><i></i><em></em></div><div class="sk" id="skP"><b>R</b><canvas width="16" height="16"></canvas><span>Potion</span><em id="skPn"></em></div></div>
 <div id="look" class="ui modal"><div class="panel frame">
   <div class="lhead"><h2>Your hero</h2><div class="tabs" id="gtabs"><button data-g="boy"><canvas width="22" height="22"></canvas>Boy</button><button data-g="girl"><canvas width="22" height="22"></canvas>Girl</button></div></div>
   <div id="lprev"><canvas id="lookc" width="34" height="48"></canvas><div><small>Turns and walks so you can see every side</small><div class="actions" style="justify-content:center"><button id="lrand" class="ghost">Random</button><button id="ldone">Done</button></div></div></div>

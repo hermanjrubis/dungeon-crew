@@ -35,12 +35,13 @@
         <div class="room-dots" data-r="roomDots"></div>
         <span class="hud-gold"><img class="px-icon" src="${DC.icons.iconUrl('coin')}" width="22" height="22" alt="gold"><span data-r="gold"></span></span>
       </div>
-      <div class="hud-box hud-hotbar">
-        <div class="slot"><span class="key">Click</span><span data-r="atkName"></span><span class="cd hidden" data-r="atkCd"></span></div>
-        <div class="slot"><span class="key">Q</span><span data-r="qName"></span><span class="cd hidden" data-r="qCd"></span></div>
-        <div class="slot"><span class="key">Space</span><span data-r="spName"></span><span class="cd hidden" data-r="spCd"></span></div>
-        <div class="slot"><span class="key">1</span><img class="px-icon" src="${DC.icons.iconUrl('potion')}" width="32" height="32" alt="Potion"><span class="count" data-r="potions"></span></div>
-        <div class="slot"><span class="key">2</span><img class="px-icon" src="${DC.icons.iconUrl('feather')}" width="32" height="32" alt="Feather"><span class="count" data-r="feathers"></span></div>
+      <div class="hud-box hud-hotbar" aria-label="Action bar">
+        <div class="act"><canvas data-r="atkIco" width="16" height="16"></canvas><span class="act-key">${MOUSE.l}</span><span class="act-name" data-r="atkName"></span><i class="act-cd" data-r="atkCd"></i><b class="act-num" data-r="atkNum"></b></div>
+        <div class="act"><canvas data-r="qIco" width="16" height="16"></canvas><span class="act-key">${MOUSE.r}<kbd>Q</kbd></span><span class="act-name" data-r="qName"></span><i class="act-cd" data-r="qCd"></i><b class="act-num" data-r="qNum"></b></div>
+        <div class="act"><canvas data-r="spIco" width="16" height="16"></canvas><span class="act-key"><kbd class="wide">Space</kbd></span><span class="act-name" data-r="spName"></span><i class="act-cd" data-r="spCd"></i><b class="act-num" data-r="spNum"></b></div>
+        <span class="act-sep" aria-hidden="true"></span>
+        <div class="act act-item"><img class="px-icon" src="${DC.icons.iconUrl('potion')}" width="32" height="32" alt="Potion"><span class="act-key"><kbd>R</kbd></span><span class="act-name">Potion</span><span class="count" data-r="potions"></span></div>
+        <div class="act act-item"><img class="px-icon" src="${DC.icons.iconUrl('feather')}" width="32" height="32" alt="Feather"><span class="act-key"><kbd>2</kbd></span><span class="act-name">Feather</span><span class="count" data-r="feathers"></span></div>
       </div>
       <div class="hud-box hud-help">Hold <b>E</b> by a fallen friend to revive</div>
       <div class="hud-down hidden" data-r="down" role="status">
@@ -62,13 +63,14 @@
           <button type="button" class="btn btn-primary btn-big" data-r="resumeBtn">Resume</button>
           <ul class="keys">
             <li><kbd>W A S D</kbd><span>Move</span></li>
-            <li><kbd>Click</kbd><span>Attack toward the mouse</span></li>
-            <li><kbd>Q</kbd><span>Main skill</span></li>
+            <li><kbd>Left click</kbd><span>Attack where you aim (hold to keep swinging)</span></li>
+            <li><kbd>Right click · Q</kbd><span>First skill</span></li>
             <li><kbd>Space</kbd><span>Second skill</span></li>
             <li><kbd>E</kbd><span>Hold next to a downed friend to revive</span></li>
-            <li><kbd>1 · 2</kbd><span>Health Potion · Revive Feather</span></li>
+            <li><kbd>R · 2</kbd><span>Health Potion · Revive Feather</span></li>
             <li><kbd>Esc</kbd><span>Pause / resume</span></li>
           </ul>
+          <button type="button" class="btn btn-outline" data-r="guideBtn">Quick guide</button>
           <div data-r="soundCtl"></div>
           <button type="button" class="btn btn-outline" data-r="leaveBtn">Leave game</button>
         </div>
@@ -77,6 +79,7 @@
     if (window.Sound) Sound.mountControls(refs.soundCtl);
     refs.pauseBtn.addEventListener('click', () => Net.pause(true));
     refs.resumeBtn.addEventListener('click', () => Net.pause(false));
+    refs.guideBtn.addEventListener('click', () => Guide.open(false));
     refs.leaveBtn.addEventListener('click', () => {
       if (confirm('Leave this game? Your team keeps playing without you.')) { Net.forgetRun(); location.href = location.pathname; }
     });
@@ -142,10 +145,35 @@
     if (text) text.textContent = `${Math.round(value)}/${max}`;
   }
 
-  function cooldown(node, seconds) {
-    node.classList.toggle('hidden', !(seconds > 0.05));
-    node.textContent = seconds >= 1 ? Math.ceil(seconds) : seconds.toFixed(1);
+  // A little mouse with the left or right button lit, for the action bar keys.
+  const mouseSvg = (side) => `<svg class="mouse" width="14" height="20" viewBox="0 0 7 10" aria-label="${side === 'l' ? 'Left click' : 'Right click'}"><path d="M1 0h5v1h1v8h-1v1h-5v-1h-1v-8h1z" fill="#120D0B"/><path d="M1 1h5v8h-5z" fill="#D8C3A6"/><path d="${side === 'l' ? 'M1 1h2v3h-2z' : 'M4 1h2v3h-2z'}" fill="#F28A1E"/><path d="M3 1h1v3h-1z" fill="#7A6656"/></svg>`;
+  const MOUSE = { l: mouseSvg('l'), r: mouseSvg('r') };
+
+  // Cooldowns sweep away like a clock, with the seconds left on top.
+  function sweep(node, num, seconds, full) {
+    const on = seconds > 0.05;
+    node.style.setProperty('--p', on ? Math.min(100, (seconds / Math.max(0.1, full)) * 100) : 0);
+    num.textContent = !on || full < 1.2 ? '' : seconds >= 1 ? Math.ceil(seconds) : seconds.toFixed(1);
+    node.parentNode.classList.toggle('ready', !on);
   }
+
+  // The skill pictures: the class weapon for the attack, the town's skill icons for the rest.
+  let iconsFor = '', guideChecked = false;
+  function paintIcons(heroClass) {
+    if (iconsFor === heroClass || !window.DC || !DC.skillIcons) return;
+    const paint = (canvas, src) => { const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, 16, 16); if (src) x.drawImage(src, 0, 0, 16, 16); };
+    const sc = window.GameView && GameView.scene && GameView.scene();
+    const AV = sc && sc.cache.json.get('avatar');
+    if (!AV || !sc.textures.exists('av-weap')) return;   // the weapon pictures are still loading
+    const wi = AV.wpiv[DC.avatar.CLASS_WEAPON[heroClass] || 'sword'][0];
+    const weap = DC.skillIcons.pix(16, 16, (x) => x.drawImage(sc.textures.get('av-weap').getSourceImage(), wi * 24 + 4, 4, 16, 16, 0, 0, 16, 16));
+    paint(refs.atkIco, weap);
+    paint(refs.qIco, DC.skillIcons.skillIcon(heroClass, 'q'));
+    paint(refs.spIco, DC.skillIcons.skillIcon(heroClass, 'f'));
+    iconsFor = heroClass;
+  }
+
+
 
   window.Hud = {
     update(snap, meId) {
@@ -153,7 +181,8 @@
       lastSnap = snap;
       showCard(snap);
       const wasPaused = !refs.pause.classList.contains('hidden');
-      refs.pause.classList.toggle('hidden', !snap.paused);
+      refs.pause.classList.toggle('hidden', !snap.paused || (window.Guide && Guide.isOpen()));
+      if (!guideChecked && window.Guide) { guideChecked = true; Guide.maybeShow(snap); }
       refs.pausedBy.textContent = snap.pausedBy ? `${snap.pausedBy} paused the game for everyone. Anyone can resume.` : '';
       if (snap.paused && !wasPaused) refs.resumeBtn.focus();
       const me = snap.players.find((p) => p.id === meId);
@@ -189,9 +218,10 @@
       refs.atkName.textContent = { knight: 'Sword', archer: 'Arrow', mage: 'Bolt', warden: 'Rock', engineer: 'Wrench', cleric: 'Light' }[me.heroClass] || 'Attack';
       refs.qName.textContent = hero.q.name;
       refs.spName.textContent = hero.space.name;
-      cooldown(refs.atkCd, me.cd.attack);
-      cooldown(refs.qCd, me.cd.q);
-      cooldown(refs.spCd, me.cd.space);
+      sweep(refs.atkCd, refs.atkNum, me.cd.attack, hero.attack.cd);
+      sweep(refs.qCd, refs.qNum, me.cd.q, hero.q.cd);
+      sweep(refs.spCd, refs.spNum, me.cd.space, hero.space.cd);
+      paintIcons(me.heroClass);
       refs.potions.textContent = me.potions;
       refs.feathers.textContent = me.feathers;
       refs.down.classList.toggle('hidden', !me.downed);

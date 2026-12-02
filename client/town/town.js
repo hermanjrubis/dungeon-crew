@@ -404,7 +404,7 @@ function renderRoles() {
     const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
     const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
     const ul = document.createElement('ul');
-    for (const [k, n, d] of [['Space', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['F', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
+    for (const [k, n, d] of [['Click', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['Space', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
     b.append(ic, nm, sm, ul); box.append(b);
   }
   $('rchoose').textContent = roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name;
@@ -438,9 +438,9 @@ addEventListener('keydown', (e) => {
   if (journalOpen) { if (k === 'escape' || k === 'j') closeJournal(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
-  else if (k === ' ' || k === 'j') attack();
-  if (k === 'q') skill('q');
-  if (k === 'f') skill('f');
+  // the same keys as the dungeon: click attacks, right click or Q is skill 1, Space (or F) is skill 2
+  else if (k === ' ' || k === 'f') { if (!e.repeat) skill('f', mouseAim()); }
+  if (k === 'q' && !e.repeat) skill('q', mouseAim());
   if (k === 'r' || k === '1') drink();
   if (k === 'c') openLook();
   if (k === 'm') openBigMap();
@@ -462,7 +462,16 @@ $('hmenu').addEventListener('click', () => { toggleHelp(); embedded ? toParent({
 $('dialog').addEventListener('click', () => nextDialog());
 tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap()); tap('bY', () => openParty());
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
-cv.addEventListener('mousedown', (e) => { unlock(); if (dialog) return nextDialog(); const w = toWorld(e.clientX, e.clientY); attack(Math.atan2(w.y - (P.y - 18), w.x - P.x)); });
+// Where the mouse points, so keyboard skills aim there too (null until the mouse is used).
+let mouseAt = null;
+const mouseAim = () => { if (!mouseAt) return undefined; const w = toWorld(mouseAt.x, mouseAt.y); return Math.atan2(w.y - (P.y - 18), w.x - P.x); };
+cv.addEventListener('mousemove', (e) => { mouseAt = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('mousedown', (e) => {
+  unlock(); mouseAt = { x: e.clientX, y: e.clientY };
+  if (dialog) return nextDialog();
+  if (e.button === 2) skill('q', mouseAim()); else if (e.button === 0) attack(mouseAim());
+});
 cv.addEventListener('touchstart', (e) => { unlock(); const t = e.changedTouches[0]; joy = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 }; if (dialog) nextDialog(); }, { passive: true });
 cv.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (joy && t.identifier === joy.id) { joy.dx = t.clientX - joy.x0; joy.dy = t.clientY - joy.y0; } }, { passive: true });
 cv.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (joy && t.identifier === joy.id) joy = null; }, { passive: true });
@@ -603,11 +612,11 @@ function attack(aimA) {
 }
 
 // ---------------- skills (Q) and specials (F)
-function skill(slot) {
+function skill(slot, aimA) {
   if (busy() || P.gift) return;
   if (!P.role) { tip('noskill', 'Skills unlock when you get a weapon from Lolo Tomas.', true); return; }
   if (P.cds[slot] > 0 || P.roll || P.dash) return;
-  const R = ROLES[P.role], a = autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
+  const R = ROLES[P.role], a = aimA ?? autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
   const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
   shout(R.sk[q ? 1 : 2] + '!');
   switch (P.role + (q ? 'Q' : 'F')) {
@@ -739,12 +748,12 @@ function updateGift(dt) {
   if (G.t - dt <= 0) { fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: 1.6, c: R.c, w: 26 }); P.face = 'down'; }
   if (G.t > 1.1 && !G.landed) {
     G.landed = true; shakeIt(.25, 3); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 80, t: 0, life: .4, c: R.c }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 6, r1: 90, t: 0, life: .5, c: R.c, w: 4, flat: true });
-    burst(P.x, P.y - 20, R.hex, 40, 180, .8); sfx.level(); toast('You got the ' + R.wname + '!', `You are now a ${R.name}. Space: ${R.sk[0]} · Q: ${R.sk[1]} · F: ${R.sk[2]}`);
+    burst(P.x, P.y - 20, R.hex, 40, 180, .8); sfx.level(); toast('You got the ' + R.wname + '!', `You are now a ${R.name}. Click: ${R.sk[0]} · Q or right click: ${R.sk[1]} · Space: ${R.sk[2]}`);
   }
   if (G.t > 1.9) {
     P.gift = null;
     if (G.first && Q.i === 2) openDialog('Lolo Tomas', [`The Circle has answered! The ${R.wname} chose you as much as you chose it.`, 'Now go and test it. Slimes are bothering the fields south of town. Defeat three of them for me.',
-      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Space or click attacks, Q and F are your skills. You can come back here to switch weapons anytime.'], () => advance());
+      touch ? 'Tap Hit to attack, and Q and F for your skills. You can come back here to switch weapons anytime.' : 'Click attacks, right click or Q is your skill, Space is your special. You can come back here to switch weapons anytime.'], () => advance());
     else tip('switch', `Switched to ${R.name}. Q: ${R.sk[1]}, F: ${R.sk[2]}.`, true);
   }
 }
@@ -895,7 +904,7 @@ function update(dt) {
   for (let i = fx.length - 1; i >= 0; i--) { fx[i].t += dt; if (fx[i].t >= fx[i].life) fx.splice(i, 1); }
   target = busy() ? null : nearest();
   if (started) tip('move', touch ? 'Follow the gold arrow to your quest. Tap E near people to talk.' : 'Follow the gold arrow to your quest. Press E near people to talk.');
-  { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Press Space, or click to aim.'); }
+  { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Click to attack where you aim.'); }
   if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Press Q and F for your skills. The bar at the bottom shows the cooldowns.');
   if (P.hp < P.max * .4 && P.pots > 0) tip('potion', touch ? 'Low HP: tap Pot to drink a potion.' : 'Low HP: press R to drink a potion.');
   if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');
@@ -932,23 +941,7 @@ const ICONS = {
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
 function skillIcon(role, slot) {
   const R = ROLES[role]; if (slot === 'a') return weaponIcon(R.weapon, 16);
-  const key = role + slot, C = R.hex;
-  return pix(16, 16, (x) => {
-    switch (key) {
-      case 'knightq': R_(x, O, 3, 1, 10, 10); R_(x, O, 4, 11, 8, 2); R_(x, O, 6, 13, 4, 2); R_(x, '#F2C14E', 4, 2, 8, 8); R_(x, '#F2C14E', 5, 10, 6, 2); R_(x, '#F2C14E', 7, 12, 2, 2); R_(x, '#B8402E', 7, 3, 2, 8); R_(x, '#B8402E', 5, 5, 6, 2); R_(x, '#FFF2A8', 4, 2, 2, 2); break;
-      case 'knightf': DISC(x, '#7A2A2A', 8, 8, 7); DISC(x, '#FF7A50', 8, 8, 4); DISC(x, '#FFE0A0', 8, 8, 2); for (const [a, b] of [[7, 0], [7, 14], [0, 7], [14, 7]]) R_(x, '#FF7A50', a, b, 2, 2); break;
-      case 'archerq': for (let i = 0; i < 3; i++) { LINE(x, '#E8D8B0', 2 + i * 4, 1, 5 + i * 4, 9); R_(x, C, 5 + i * 4, 9, 2, 3); R_(x, '#FFFFFF', 5 + i * 4, 11, 1, 2); } R_(x, '#3E6A2E', 0, 14, 16, 2); break;
-      case 'archerf': for (let a = 0; a < 5.2; a += .25) R_(x, C, Math.round(8 + Math.cos(a) * 5), Math.round(8 + Math.sin(a) * 5), 2, 2); R_(x, '#FFFFFF', 11, 2, 3, 2); R_(x, '#FFFFFF', 12, 4, 2, 2); break;
-      case 'mageq': for (let i = 0; i < 5; i++) DISC(x, ['#8A2A10', '#E0581E', '#FF8A2A', '#FFB84A', '#FFE6A0'][i], 6 - i, 10 - i, 1); DISC(x, '#8A2A10', 10, 6, 5); DISC(x, '#FF8A2A', 10, 6, 4); DISC(x, '#FFE6A0', 9, 5, 2); break;
-      case 'magef': for (const [cx, cy, r] of [[5, 5, 3], [11, 10, 4]]) { LINE(x, '#FF8A2A', cx + 2, cy - 2, cx + 6, cy - 6); DISC(x, '#5A3A2A', cx, cy, r); DISC(x, '#E0581E', cx - 1, cy - 1, r - 2); } break;
-      case 'wardenq': DISC(x, O, 9, 8, 6); DISC(x, '#8A8498', 9, 8, 5); DISC(x, '#B8B2C8', 8, 6, 2); R_(x, '#5EC88A', 9, 9, 2, 2); for (const y of [5, 8, 11]) R_(x, '#C8C0B0', 0, y, 3, 1); break;
-      case 'wardenf': R_(x, '#5A4A3A', 0, 12, 16, 4); LINE(x, O, 3, 12, 6, 15); LINE(x, O, 6, 12, 9, 14); LINE(x, O, 11, 12, 13, 15); for (const r of [3, 5, 7]) for (let a = 3.3; a < 6.1; a += .3) R_(x, C, Math.round(8 + Math.cos(a) * r), Math.round(11 + Math.sin(a) * r * .8), 1, 1); break;
-      case 'engineerq': R_(x, O, 2, 11, 12, 5); R_(x, '#5A5868', 3, 12, 10, 3); R_(x, O, 4, 4, 8, 8); R_(x, '#C8A04A', 5, 5, 6, 6); R_(x, '#E8C878', 5, 5, 2, 6); R_(x, O, 10, 6, 6, 3); R_(x, '#8A8498', 11, 7, 5, 1); R_(x, '#8CE05A', 7, 7, 2, 2); break;
-      case 'engineerf': DISC(x, O, 8, 10, 6); DISC(x, '#5A5868', 8, 10, 5); DISC(x, '#8A8498', 7, 9, 2); R_(x, '#FF5A3A', 7, 6, 2, 2); R_(x, '#FFD45E', 7, 2, 2, 3); R_(x, '#FFD45E', 4, 3, 1, 2); R_(x, '#FFD45E', 11, 3, 1, 2); break;
-      case 'clericq': DISC(x, '#2E6A3E', 8, 8, 7); DISC(x, '#F4F0FF', 8, 8, 6); R_(x, '#3EC86A', 6, 3, 4, 10); R_(x, '#3EC86A', 3, 6, 10, 4); break;
-      case 'clericf': DISC(x, '#F6E7A6', 7, 8, 6); x.globalCompositeOperation = 'destination-out'; DISC(x, '#000', 10, 6, 5); x.globalCompositeOperation = 'source-over'; R_(x, '#BDE6FF', 12, 10, 2, 2); R_(x, '#FFFFFF', 13, 3, 1, 3); R_(x, '#FFFFFF', 12, 4, 3, 1); break;
-    }
-  });
+  return DC.skillIcons.skillIcon(role, slot, R.hex);
 }
 function paintIcon(canvas, src) { const x = canvas.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, canvas.width, canvas.height); if (src) x.drawImage(src, 0, 0, canvas.width, canvas.height); }
 function refreshPortrait() {

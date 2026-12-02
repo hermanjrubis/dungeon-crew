@@ -118,11 +118,11 @@ function attack(aimA) {
 }
 
 // ---------------- skills (Q) and specials (F)
-function skill(slot) {
+function skill(slot, aimA) {
   if (busy() || P.gift) return;
   if (!P.role) { tip('noskill', 'Skills unlock when you get a weapon from Lolo Tomas.', true); return; }
   if (P.cds[slot] > 0 || P.roll || P.dash) return;
-  const R = ROLES[P.role], a = autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
+  const R = ROLES[P.role], a = aimA ?? autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
   const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
   shout(R.sk[q ? 1 : 2] + '!');
   switch (P.role + (q ? 'Q' : 'F')) {

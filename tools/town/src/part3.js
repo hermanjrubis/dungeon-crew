@@ -79,7 +79,7 @@ function renderRoles() {
     const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
     const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
     const ul = document.createElement('ul');
-    for (const [k, n, d] of [['Space', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['F', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
+    for (const [k, n, d] of [['Click', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['Space', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
     b.append(ic, nm, sm, ul); box.append(b);
   }
   $('rchoose').textContent = roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name;
@@ -113,9 +113,9 @@ addEventListener('keydown', (e) => {
   if (journalOpen) { if (k === 'escape' || k === 'j') closeJournal(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
-  else if (k === ' ' || k === 'j') attack();
-  if (k === 'q') skill('q');
-  if (k === 'f') skill('f');
+  // the same keys as the dungeon: click attacks, right click or Q is skill 1, Space (or F) is skill 2
+  else if (k === ' ' || k === 'f') { if (!e.repeat) skill('f', mouseAim()); }
+  if (k === 'q' && !e.repeat) skill('q', mouseAim());
   if (k === 'r' || k === '1') drink();
   if (k === 'c') openLook();
   if (k === 'm') openBigMap();
@@ -137,7 +137,16 @@ $('hmenu').addEventListener('click', () => { toggleHelp(); embedded ? toParent({
 $('dialog').addEventListener('click', () => nextDialog());
 tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap()); tap('bY', () => openParty());
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
-cv.addEventListener('mousedown', (e) => { unlock(); if (dialog) return nextDialog(); const w = toWorld(e.clientX, e.clientY); attack(Math.atan2(w.y - (P.y - 18), w.x - P.x)); });
+// Where the mouse points, so keyboard skills aim there too (null until the mouse is used).
+let mouseAt = null;
+const mouseAim = () => { if (!mouseAt) return undefined; const w = toWorld(mouseAt.x, mouseAt.y); return Math.atan2(w.y - (P.y - 18), w.x - P.x); };
+cv.addEventListener('mousemove', (e) => { mouseAt = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('mousedown', (e) => {
+  unlock(); mouseAt = { x: e.clientX, y: e.clientY };
+  if (dialog) return nextDialog();
+  if (e.button === 2) skill('q', mouseAim()); else if (e.button === 0) attack(mouseAim());
+});
 cv.addEventListener('touchstart', (e) => { unlock(); const t = e.changedTouches[0]; joy = { id: t.identifier, x0: t.clientX, y0: t.clientY, dx: 0, dy: 0 }; if (dialog) nextDialog(); }, { passive: true });
 cv.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) if (joy && t.identifier === joy.id) { joy.dx = t.clientX - joy.x0; joy.dy = t.clientY - joy.y0; } }, { passive: true });
 cv.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (joy && t.identifier === joy.id) joy = null; }, { passive: true });

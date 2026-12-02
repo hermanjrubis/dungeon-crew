@@ -226,8 +226,11 @@
       this.ghostAt = new Map();    // sprite id -> time of the last afterimage
       this.lastShot = new Map();   // projectile id -> previous position
 
-      this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,Q,SPACE,E,ONE,TWO');
+      this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,Q,SPACE,F,E,R,ONE,TWO');
       this.input.mouse.disableContextMenu();
+      this.taps = new Set();
+      window.addEventListener('keydown', (e) => { if (App.screen === 'game') this.taps.add(e.code); });
+      this.game.canvas.addEventListener('mousedown', (e) => { if (e.button === 2) this.taps.add('Mouse2'); });
       this.sendTimer = this.time.addEvent({ delay: 50, loop: true, callback: () => this.sendInput() });
     }
 
@@ -243,12 +246,13 @@
         down: k.S.isDown || k.DOWN.isDown || !!stick.down,
         left: k.A.isDown || k.LEFT.isDown || !!stick.left,
         right: k.D.isDown || k.RIGHT.isDown || !!stick.right,
-        attack: p.isDown || !!held.attack,
-        q: this.skillKey('q', k.Q.isDown || !!held.q),
-        space: this.skillKey('space', k.SPACE.isDown || !!held.space),
+        // the same keys in town and dungeon: left click attacks, right click or Q is skill 1, Space (or F) is skill 2
+        attack: (p.isDown && !p.rightButtonDown()) || !!held.attack,
+        q: this.skillKey('q', this.hit(k.Q, 'KeyQ') || (p.isDown && p.rightButtonDown()) || this.taps.has('Mouse2') || !!held.q),
+        space: this.skillKey('space', this.hit(k.SPACE, 'Space') || this.hit(k.F, 'KeyF') || !!held.space),
         dist: Math.round(aim.dist),
         interact: k.E.isDown || !!held.interact,
-        use1: k.ONE.isDown || !!held.use1,
+        use1: this.hit(k.ONE, 'Digit1') || this.hit(k.R, 'KeyR') || !!held.use1,
         use2: k.TWO.isDown || !!held.use2,
         aim: aim.angle
       };
@@ -394,9 +398,13 @@
     // Every input gets a number. We remember where we predicted we were when
     // we sent it, so the server's (delayed) position can be compared with
     // where we were back then, not where we are now.
+    // Held now, or tapped since the last input went out (a quick tap can fall between two sends).
+    hit(key, code) { return key.isDown || this.taps.has(code); }
+
     sendInput() {
       if (App.screen !== 'game') return;
       const input = this.currentInput();
+      this.taps.clear();
       this.seq = (this.seq || 0) + 1;
       input.seq = this.seq;
       if (this.me) {

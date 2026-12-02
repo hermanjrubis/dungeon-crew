@@ -174,3 +174,43 @@ kbd {
 /* the aiming cursor in fights: a pixel crosshair */
 #game-canvas canvas { cursor: url('../assets/ui/crosshair.png') 16 16, crosshair; }
 body.touch #game-canvas canvas { cursor: default; }
+
+/* the action bar: one iron bar, the same keys in town and dungeon */
+.hud-hotbar { display: flex !important; align-items: flex-end; gap: 6px !important; padding: 6px 8px !important; }
+.act { position: relative; width: 78px; height: 72px; background: var(--iron-well); border: 2px solid var(--iron); box-shadow: inset 0 0 0 2px var(--iron-ink); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 3px; }
+.act canvas, .act img.px-icon { width: 32px; height: 32px; image-rendering: pixelated; margin-bottom: 4px; }
+.act-name { font-family: 'Jersey 15', monospace; font-size: 15px; line-height: 1; color: var(--sand); max-width: 74px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-key { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; align-items: center; z-index: 2; }
+.act-key kbd { display: inline-block; min-width: 20px; height: 20px; padding: 0 4px; background: var(--iron-ink); color: var(--cream); border: 2px solid var(--iron-hi); border-radius: 0; font: 15px/16px 'Jersey 15', monospace; text-align: center; box-shadow: none; }
+.act-key .mouse { display: block; filter: drop-shadow(0 0 0 #120D0B); }
+.act-cd { position: absolute; inset: 0; background: conic-gradient(rgba(8,5,3,.8) calc(var(--p, 0) * 1%), transparent 0); pointer-events: none; }
+.act-num { position: absolute; top: 18px; left: 0; right: 0; text-align: center; font: 24px/1 'Tiny5', monospace; color: var(--cream); text-shadow: 2px 2px 0 #000; pointer-events: none; }
+.act.ready:not(.act-item) { border-color: var(--iron-hi); }
+.act.ready:not(.act-item) canvas { filter: drop-shadow(0 0 4px rgba(242,179,61,.55)); }
+.act .count { position: absolute; right: 4px; top: 8px; font: 18px/1 'Tiny5', monospace; color: var(--cream); text-shadow: 2px 2px 0 #000; }
+.act-sep { width: 2px; align-self: stretch; margin: 6px 2px 0; background: var(--iron); }
+
+/* keys everywhere: dark iron caps */
+kbd { background: var(--iron-ink) !important; border: 2px solid var(--iron-hi) !important; color: var(--cream) !important; box-shadow: 0 2px 0 rgba(0,0,0,.5) !important; border-radius: 0 !important; }
+
+/* the quick guide */
+.guide-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(8,5,3,.72); padding: 16px; }
+.guide-card { width: 620px; max-width: 100%; max-height: 100%; overflow: auto; border: 12px solid transparent; border-image: var(--frame) 12 fill / 12px stretch; image-rendering: pixelated; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; color: var(--cream); }
+.guide-card h2 { margin: 0; text-align: center; font: 34px/1 'Tiny5', monospace; color: var(--gold); text-shadow: 3px 3px 0 #000; }
+.g-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+.g-row { display: flex; gap: 12px; align-items: center; background: var(--iron-well); border: 2px solid var(--iron); padding: 8px 10px; }
+.g-row b { display: block; font: 21px/1.05 'Jersey 15', monospace; color: var(--gold); font-weight: normal; }
+.g-row span { display: block; font: 17px/1.15 'Jersey 15', monospace; color: var(--sand); }
+.g-pic { flex: 0 0 74px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.g-pic kbd { min-width: 24px; height: 26px; padding: 0 5px; font: 18px/22px 'Jersey 15', monospace; text-align: center; }
+.g-pic kbd.wide { padding: 0 8px; }
+.g-wasd { display: grid; grid-template-columns: repeat(3, 24px); gap: 2px; }
+.g-wasd kbd { min-width: 0; padding: 0; }
+.g-stick { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(255,240,214,.5); position: relative; }
+.g-stick::after { content: ''; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -2px; border-radius: 50%; background: var(--ember); border: 2px solid #FFD68C; }
+.g-stick.aim::after { background: var(--red); }
+.g-skill { width: 40px; height: 40px; border-radius: 50%; background: rgba(36,28,24,.9); border: 3px solid var(--iron-hi); box-shadow: 14px -8px 0 -8px var(--gold); }
+.g-skill.pot { background: #7a2a3a; }
+.g-tip { margin: 0; text-align: center; font: 17px/1.2 'Jersey 15', monospace; color: var(--dust); }
+.guide-card .btn-big { align-self: center; min-width: 220px; }
+@media (max-width: 640px), (max-height: 520px) { .g-rows { grid-template-columns: 1fr; } .guide-card h2 { font-size: 26px; } }
