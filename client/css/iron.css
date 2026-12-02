@@ -240,3 +240,28 @@ kbd { background: var(--iron-ink) !important; border: 2px solid var(--iron-hi) !
 body.touch .hud-hotbar { display: none !important; }
 .tp-btn .tp-name { display: none; }
 .tp-use .tp-name { display: block; position: static; transform: none; font-size: 16px; color: var(--gold); }
+
+/* ===== phones (Dec 3 scan): big thumb buttons, a real joystick, a clear HP and XP card ===== */
+.keys-touch { display: none; }
+body.touch .keys:not(.keys-touch) { display: none; }
+body.touch .keys-touch { display: block; }
+body.touch .tp-attack { width: 96px !important; height: 96px !important; right: 20px !important; bottom: 20px !important; }
+body.touch .tp-q { width: 70px !important; height: 70px !important; right: 132px !important; bottom: 14px !important; }
+body.touch .tp-space { width: 70px !important; height: 70px !important; right: 116px !important; bottom: 102px !important; }
+body.touch .tp-use { width: 60px !important; height: 60px !important; right: 32px !important; bottom: 132px !important; }
+body.touch .tp-small { width: 56px !important; height: 56px !important; } body.touch .tp-small img { width: 32px !important; height: 32px !important; }
+body.touch .tp-pot { right: 218px !important; bottom: 16px !important; } body.touch .tp-fea { right: 218px !important; bottom: 82px !important; }
+body.touch .tp-btn { background: rgba(26,19,15,.82); border: 3px solid var(--iron-hi); box-shadow: inset 0 0 0 2px var(--iron-ink), 0 4px 0 rgba(0,0,0,.45); }
+body.touch .tp-attack { background: rgba(168,76,12,.88); border-color: var(--gold); }
+body.touch .tp-ico { width: 34px; height: 34px; } body.touch .tp-attack .tp-ico { width: 44px; height: 44px; }
+/* the joystick: an iron ring with arrows, and a gold knob */
+body.touch .tp-base { left: 112px !important; top: calc(100% - 112px) !important; width: 150px !important; height: 150px !important; margin: -75px 0 0 -75px !important;
+  border: 4px solid rgba(122,102,86,.85); background: radial-gradient(circle, rgba(26,19,15,.55) 0 58%, rgba(26,19,15,.35) 60%); box-shadow: inset 0 0 0 3px rgba(18,13,11,.8); opacity: .7; }
+body.touch .tp-base { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 150'%3E%3Cg fill='%23F2B33D' fill-opacity='.85'%3E%3Cpath d='M75 10l9 11H66z'/%3E%3Cpath d='M75 140l9-11H66z'/%3E%3Cpath d='M10 75l11-9v18z'/%3E%3Cpath d='M140 75l-11-9v18z'/%3E%3C/g%3E%3C/svg%3E"), radial-gradient(circle, rgba(26,19,15,.55) 0 58%, rgba(26,19,15,.35) 60%) !important; background-size: 100% 100%, auto !important; }
+body.touch .tp-knob { width: 64px !important; height: 64px !important; margin: -32px 0 0 -32px !important; background: radial-gradient(circle at 40% 35%, #FFD68C, #F28A1E 60%, #A84C0C) !important; border: 3px solid #120D0B !important; box-shadow: 0 0 0 2px #F2B33D, 0 4px 0 rgba(0,0,0,.45) !important; }
+/* my card: bigger HP, mana and XP bars with their numbers */
+body.touch .hud-me { width: 250px !important; gap: 10px !important; } body.touch .hud-me img { width: 44px !important; height: 44px !important; }
+body.touch .hud-bar.hp { height: 18px !important; } body.touch .hud-bar.mana { height: 12px !important; } body.touch .hud-bar.xp { height: 12px !important; }
+body.touch .hud-bar > b { font-size: 13px !important; top: 0 !important; line-height: 18px; }
+body.touch .hud-bar.mana > b, body.touch .hud-bar.xp > b { line-height: 12px; font-size: 11px !important; }
+.hud-bar.xp > b { position: absolute; right: 4px; top: -2px; font-size: 10px; color: var(--cream); text-shadow: 1px 1px 0 #000; }

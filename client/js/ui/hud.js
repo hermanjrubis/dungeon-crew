@@ -16,7 +16,7 @@
           <span><b data-r="meName"></b> <span class="muted" data-r="meLevel"></span></span>
           <div class="hud-bar hp"><i data-r="hpFill"></i><b data-r="hpText"></b></div>
           <div class="hud-bar mana" data-r="manaBar"><i data-r="manaFill"></i><b data-r="manaText"></b></div>
-          <div class="hud-bar xp"><i data-r="xpFill"></i></div>
+          <div class="hud-bar xp"><i data-r="xpFill"></i><b data-r="xpText"></b></div>
         </div>
       </div>
       <div class="hud-box hud-team" data-r="team"></div>
@@ -43,7 +43,7 @@
         <div class="act act-item"><img class="px-icon" src="${DC.icons.iconUrl('potion')}" width="32" height="32" alt="Potion"><span class="act-key"><kbd>R</kbd></span><span class="act-name">Potion</span><span class="count" data-r="potions"></span></div>
         <div class="act act-item"><img class="px-icon" src="${DC.icons.iconUrl('feather')}" width="32" height="32" alt="Feather"><span class="act-key"><kbd>2</kbd></span><span class="act-name">Feather</span><span class="count" data-r="feathers"></span></div>
       </div>
-      <div class="hud-box hud-help">Hold <b>E</b> by a fallen friend to revive</div>
+      <div class="hud-box hud-help" data-r="reviveHelp">Hold <b>E</b> by a fallen friend to revive</div>
       <div class="hud-down hidden" data-r="down" role="status">
         <b>You're down!</b> <span class="muted" data-r="downWho"></span>
         <div class="down-bar"><i data-r="downFill"></i></div>
@@ -69,6 +69,12 @@
             <li><kbd>E</kbd><span>Hold next to a downed friend to revive</span></li>
             <li><kbd>R · 2</kbd><span>Health Potion · Revive Feather</span></li>
             <li><kbd>Esc</kbd><span>Pause / resume</span></li>
+          </ul>
+          <ul class="keys keys-touch">
+            <li><kbd>Left thumb</kbd><span>Move</span></li>
+            <li><kbd>Big button</kbd><span>Hold to attack the nearest monster, drag to aim</span></li>
+            <li><kbd>Skill buttons</kbd><span>Drag toward a spot and let go; a quick tap casts at the nearest monster</span></li>
+            <li><kbd>Use</kbd><span>Hold next to a fallen friend to revive them</span></li>
           </ul>
           <button type="button" class="btn btn-outline" data-r="guideBtn">Quick guide</button>
           <div data-r="soundCtl"></div>
@@ -216,9 +222,11 @@
       const lo = LEVELS[me.level - 1];
       const hi = LEVELS[me.level];
       refs.xpFill.style.width = hi === undefined ? '100%' : ((me.xp - lo) / (hi - lo)) * 100 + '%';
+      refs.xpText.textContent = hi === undefined ? 'XP max' : `XP ${me.xp - lo}/${hi - lo}`;
 
       const mates = snap.players.filter((p) => p.id !== meId);
       refs.team.classList.toggle('hidden', mates.length === 0);
+      refs.reviveHelp.classList.toggle('hidden', mates.length === 0);   // nobody to revive when you play alone
       refs.team.innerHTML = mates.map((p) => `
         <div class="hud-mate">
           <span class="team-dot" style="background:${COLORS[p.color]};width:16px;height:16px"></span>

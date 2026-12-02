@@ -1049,6 +1049,7 @@ function update(dt) {
   if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');
   tipT -= dt; $('tip').style.display = tipT > 0 && !busy() && toastT <= 0 && qbT <= 0 ? 'block' : 'none';
   $('lv').textContent = P.lv; $('xpbar').style.width = Math.min(100, P.xp / xpNext(P.lv) * 100) + '%';
+  { const xt = `XP ${Math.floor(P.xp)} / ${xpNext(P.lv)}`; if ($('xpt').textContent !== xt) $('xpt').textContent = xt; }
   const z = zoneAt();
   if (z && z.name !== zoneName) { zoneName = z.name; zoneTimer = 2.6; $('zone').innerHTML = ''; const a = document.createTextNode(z.name), s = document.createElement('small'); s.textContent = z.name === 'Hearthhold' ? 'Safe town' : z.name === 'Starfall Hill' ? 'Circle of Callings' : 'Eldmere'; $('zone').append(a, s); }
   zoneTimer -= dt; $('zone').classList.toggle('on', zoneTimer > 0 && !(touch && (tipT > 0 || toastT > 0)));
@@ -1312,6 +1313,33 @@ function drawBeacon(now) {   // a soft gold light pillar over the goal, visible 
     drawGlow([255, 214, 120], x, y - 4, 22, .6, false);
     ctx.globalAlpha = .7; ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 1.5; const r = 12 + (now / 40) % 14; ctx.globalAlpha = 1 - ((now / 40) % 14) / 14; ctx.beginPath(); ctx.ellipse(x, y, r, r * .45, 0, 0, 7); ctx.stroke();
   });
+}
+
+// the left-thumb joystick: rests bottom-left (so you know where to put your thumb), follows your thumb when you touch
+function drawJoy() {
+  const R = 64, k = dpr;
+  const x0 = joy ? joy.x0 : 110, y0 = joy ? joy.y0 : innerHeight - 110;
+  ctx.save(); ctx.globalAlpha = joy ? 1 : 0.55;
+  ctx.fillStyle = 'rgba(26,19,15,.5)'; ctx.beginPath(); ctx.arc(x0 * k, y0 * k, R * k, 0, 7); ctx.fill();
+  ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(18,13,11,.9)'; ctx.beginPath(); ctx.arc(x0 * k, y0 * k, R * k, 0, 7); ctx.stroke();
+  ctx.lineWidth = 2 * k; ctx.strokeStyle = 'rgba(122,102,86,.95)'; ctx.beginPath(); ctx.arc(x0 * k, y0 * k, (R - 3) * k, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(242,179,61,.8)';
+  for (let a = 0; a < 4; a++) {
+    const t = a * Math.PI / 2, cx = x0 + Math.cos(t) * (R - 14), cy = y0 + Math.sin(t) * (R - 14);
+    ctx.beginPath();
+    ctx.moveTo((cx + Math.cos(t) * 7) * k, (cy + Math.sin(t) * 7) * k);
+    ctx.lineTo((cx + Math.cos(t + 2.2) * 6) * k, (cy + Math.sin(t + 2.2) * 6) * k);
+    ctx.lineTo((cx + Math.cos(t - 2.2) * 6) * k, (cy + Math.sin(t - 2.2) * 6) * k);
+    ctx.fill();
+  }
+  let kx = x0, ky = y0;
+  if (joy) { const m = Math.min(R - 20, Math.hypot(joy.dx, joy.dy)), a = Math.atan2(joy.dy, joy.dx); kx += Math.cos(a) * m; ky += Math.sin(a) * m; }
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(kx * k, (ky + 4) * k, 28 * k, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient((kx - 8) * k, (ky - 10) * k, 2 * k, kx * k, ky * k, 28 * k);
+  g.addColorStop(0, '#FFD68C'); g.addColorStop(0.6, '#F28A1E'); g.addColorStop(1, '#A84C0C');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(kx * k, ky * k, 28 * k, 0, 7); ctx.fill();
+  ctx.lineWidth = 3 * k; ctx.strokeStyle = '#120D0B'; ctx.stroke();
+  ctx.restore();
 }
 
 // ---------------- parties: crewmates walking around Eldmere with you (the game page relays, see client/js/main.js)
@@ -2069,11 +2097,8 @@ function draw(now) {
     if (qt) { ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(mx + qt.x / WPX * mw, my + qt.y / WPY * mh, (4 + Math.sin(now / 200) * 1.5) * dpr, 0, 7); ctx.stroke(); }
     ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.arc(mx + P.x / WPX * mw, my + P.y / WPY * mh, 3.5 * dpr, 0, 7); ctx.fill();
   }
-  if (joy) {
-    ctx.strokeStyle = 'rgba(244,240,255,.35)'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(joy.x0 * dpr, joy.y0 * dpr, 46 * dpr, 0, 7); ctx.stroke();
-    const m = Math.min(46, Math.hypot(joy.dx, joy.dy)), a = Math.atan2(joy.dy, joy.dx);
-    ctx.fillStyle = 'rgba(242,193,78,.6)'; ctx.beginPath(); ctx.arc((joy.x0 + Math.cos(a) * m) * dpr, (joy.y0 + Math.sin(a) * m) * dpr, 18 * dpr, 0, 7); ctx.fill();
-  }
+  if (touch && started && !dialog && !lookOpen && !rolesOpen) drawJoy();
+
 }
 
 function frame(now) {

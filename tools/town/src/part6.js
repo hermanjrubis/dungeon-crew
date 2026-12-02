@@ -329,11 +329,8 @@ function draw(now) {
     if (qt) { ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(mx + qt.x / WPX * mw, my + qt.y / WPY * mh, (4 + Math.sin(now / 200) * 1.5) * dpr, 0, 7); ctx.stroke(); }
     ctx.fillStyle = '#F2C14E'; ctx.beginPath(); ctx.arc(mx + P.x / WPX * mw, my + P.y / WPY * mh, 3.5 * dpr, 0, 7); ctx.fill();
   }
-  if (joy) {
-    ctx.strokeStyle = 'rgba(244,240,255,.35)'; ctx.lineWidth = 3 * dpr; ctx.beginPath(); ctx.arc(joy.x0 * dpr, joy.y0 * dpr, 46 * dpr, 0, 7); ctx.stroke();
-    const m = Math.min(46, Math.hypot(joy.dx, joy.dy)), a = Math.atan2(joy.dy, joy.dx);
-    ctx.fillStyle = 'rgba(242,193,78,.6)'; ctx.beginPath(); ctx.arc((joy.x0 + Math.cos(a) * m) * dpr, (joy.y0 + Math.sin(a) * m) * dpr, 18 * dpr, 0, 7); ctx.fill();
-  }
+  if (touch && started && !dialog && !lookOpen && !rolesOpen) drawJoy();
+
 }
 
 function frame(now) {
@@ -373,3 +370,4 @@ function frame(now) {
 </script>
 </body>
 </html>
+

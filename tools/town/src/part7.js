@@ -250,3 +250,30 @@ function drawBeacon(now) {   // a soft gold light pillar over the goal, visible 
     ctx.globalAlpha = .7; ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 1.5; const r = 12 + (now / 40) % 14; ctx.globalAlpha = 1 - ((now / 40) % 14) / 14; ctx.beginPath(); ctx.ellipse(x, y, r, r * .45, 0, 0, 7); ctx.stroke();
   });
 }
+
+// the left-thumb joystick: rests bottom-left (so you know where to put your thumb), follows your thumb when you touch
+function drawJoy() {
+  const R = 64, k = dpr;
+  const x0 = joy ? joy.x0 : 110, y0 = joy ? joy.y0 : innerHeight - 110;
+  ctx.save(); ctx.globalAlpha = joy ? 1 : 0.55;
+  ctx.fillStyle = 'rgba(26,19,15,.5)'; ctx.beginPath(); ctx.arc(x0 * k, y0 * k, R * k, 0, 7); ctx.fill();
+  ctx.lineWidth = 4 * k; ctx.strokeStyle = 'rgba(18,13,11,.9)'; ctx.beginPath(); ctx.arc(x0 * k, y0 * k, R * k, 0, 7); ctx.stroke();
+  ctx.lineWidth = 2 * k; ctx.strokeStyle = 'rgba(122,102,86,.95)'; ctx.beginPath(); ctx.arc(x0 * k, y0 * k, (R - 3) * k, 0, 7); ctx.stroke();
+  ctx.fillStyle = 'rgba(242,179,61,.8)';
+  for (let a = 0; a < 4; a++) {
+    const t = a * Math.PI / 2, cx = x0 + Math.cos(t) * (R - 14), cy = y0 + Math.sin(t) * (R - 14);
+    ctx.beginPath();
+    ctx.moveTo((cx + Math.cos(t) * 7) * k, (cy + Math.sin(t) * 7) * k);
+    ctx.lineTo((cx + Math.cos(t + 2.2) * 6) * k, (cy + Math.sin(t + 2.2) * 6) * k);
+    ctx.lineTo((cx + Math.cos(t - 2.2) * 6) * k, (cy + Math.sin(t - 2.2) * 6) * k);
+    ctx.fill();
+  }
+  let kx = x0, ky = y0;
+  if (joy) { const m = Math.min(R - 20, Math.hypot(joy.dx, joy.dy)), a = Math.atan2(joy.dy, joy.dx); kx += Math.cos(a) * m; ky += Math.sin(a) * m; }
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(kx * k, (ky + 4) * k, 28 * k, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient((kx - 8) * k, (ky - 10) * k, 2 * k, kx * k, ky * k, 28 * k);
+  g.addColorStop(0, '#FFD68C'); g.addColorStop(0.6, '#F28A1E'); g.addColorStop(1, '#A84C0C');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(kx * k, ky * k, 28 * k, 0, 7); ctx.fill();
+  ctx.lineWidth = 3 * k; ctx.strokeStyle = '#120D0B'; ctx.stroke();
+  ctx.restore();
+}

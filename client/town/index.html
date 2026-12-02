@@ -282,12 +282,33 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #rolecards.one { grid-template-columns: minmax(0, 420px) !important; justify-content: center; }
 #c { cursor: url('../assets/ui/crosshair.png') 16 16, crosshair; }
 body.touch #c { cursor: default; }
+
+/* ===== Dec 3 scan: a clear HP and XP card, thumb-size buttons and a real joystick on phones ===== */
+#hud .bar.hp { height: 18px !important; } #hud .bar.hp em { font-size: 15px !important; line-height: 18px !important; }
+#hud .bar.xp { height: 12px !important; margin-top: 0 !important; } #hud .bar.xp em { font-size: 11px !important; line-height: 12px !important; }
+@media (pointer: coarse) {
+  #hud { width: 290px !important; max-width: 290px !important; } #hud .chips { font-size: 14px !important; gap: 4px !important; } #hud #clock { font-size: 13px !important; }
+  #hud .bar.hp { height: 18px !important; } #hud .bar.xp { height: 12px !important; }
+  #tip { left: 196px !important; transform: none !important; bottom: 10px !important; max-width: calc(100vw - 500px) !important; text-align: left; }
+  #bA { right: 20px !important; bottom: 20px !important; width: 96px !important; height: 96px !important; font-size: 24px !important; }
+  #bQs { right: 132px !important; bottom: 14px !important; width: 70px !important; height: 70px !important; }
+  #bFs { right: 116px !important; bottom: 100px !important; width: 70px !important; height: 70px !important; }
+  #bE { right: 30px !important; bottom: 130px !important; width: 64px !important; height: 64px !important; font-size: 22px !important; }
+  #bP { right: 216px !important; bottom: 18px !important; width: 58px !important; height: 58px !important; font-size: 18px !important; }
+  .btn canvas { width: 32px !important; height: 32px !important; }
+  .btn { background-color: rgba(26,19,15,.82); box-shadow: inset 0 0 0 2px #120D0B, 0 4px 0 rgba(0,0,0,.45); }
+  #bA { background-color: rgba(168,76,12,.88); }
+  #bC, #bM, #bH { width: 48px !important; height: 48px !important; top: 10px !important; font-size: 17px !important; }
+  #bC { right: 10px !important; } #bM { right: 64px !important; } #bH { right: 118px !important; }
+  #bY { top: 10px !important; right: 172px !important; height: 48px !important; width: 58px !important; }
+  #bX { top: 10px !important; right: 236px !important; width: 48px !important; height: 48px !important; }
+}
 </style>
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite"><b>Eldmere</b><div class="track"><i id="loadBar"></i></div><span>Loading the town...</span></div>
 <canvas id="c"></canvas>
-<div id="hud" class="ui frame"><div id="portrait"><canvas id="face" width="24" height="24"></canvas><div id="lvb"><span id="lv">1</span></div></div><div class="hinfo"><div class="hname" id="role">No weapon yet</div><div class="bar hp"><i id="hpbar" style="width:100%"></i><u id="shbar" style="width:0%"></u><em><span id="hpn">100</span> / <span id="hpm">100</span></em></div><div class="bar xp"><i id="xpbar" style="width:0%"></i></div><div class="chips"><span class="chip"><i class="ico coin"></i><span id="gold">0</span></span><span class="chip"><i class="ico potion"></i><span id="pots">2</span></span><span class="chip" id="shardchip" style="display:none" title="Heart Shards"><i class="ico shard"></i><span id="shards" style="color:#FF9AD0">0/6</span></span><span class="chip"><i class="ico sun" id="sunico"></i><span id="clock" style="color:#9AD7F0">Day 1</span></span></div></div></div>
+<div id="hud" class="ui frame"><div id="portrait"><canvas id="face" width="24" height="24"></canvas><div id="lvb"><span id="lv">1</span></div></div><div class="hinfo"><div class="hname" id="role">No weapon yet</div><div class="bar hp"><i id="hpbar" style="width:100%"></i><u id="shbar" style="width:0%"></u><em><span id="hpn">100</span> / <span id="hpm">100</span></em></div><div class="bar xp"><i id="xpbar" style="width:0%"></i><em id="xpt">XP 0 / 50</em></div><div class="chips"><span class="chip"><i class="ico coin"></i><span id="gold">0</span></span><span class="chip"><i class="ico potion"></i><span id="pots">2</span></span><span class="chip" id="shardchip" style="display:none" title="Heart Shards"><i class="ico shard"></i><span id="shards" style="color:#FF9AD0">0/6</span></span><span class="chip"><i class="ico sun" id="sunico"></i><span id="clock" style="color:#9AD7F0">Day 1</span></span></div></div></div>
 <div id="quest" class="ui frame"><div class="qh"><i class="ico scroll"></i><span>Quest</span><b id="qstep"></b></div><div id="qtext"></div><div id="qhint"></div><div class="qbar" id="qbarw"><i id="qbar"></i></div><div class="qnav"><i class="ico arrow" id="qarrow"></i><span id="qdist"></span><b id="qkey"></b></div></div>
 <div id="qbanner" class="ui"><small id="qbl">New quest</small><div id="qbt"></div><p id="qbh"></p></div><div id="vig" class="ui"></div><button id="pchip" class="ui frame"></button>
 <div id="tip" class="ui frame"></div>

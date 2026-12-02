@@ -224,6 +224,7 @@ function update(dt) {
   if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');
   tipT -= dt; $('tip').style.display = tipT > 0 && !busy() && toastT <= 0 && qbT <= 0 ? 'block' : 'none';
   $('lv').textContent = P.lv; $('xpbar').style.width = Math.min(100, P.xp / xpNext(P.lv) * 100) + '%';
+  { const xt = `XP ${Math.floor(P.xp)} / ${xpNext(P.lv)}`; if ($('xpt').textContent !== xt) $('xpt').textContent = xt; }
   const z = zoneAt();
   if (z && z.name !== zoneName) { zoneName = z.name; zoneTimer = 2.6; $('zone').innerHTML = ''; const a = document.createTextNode(z.name), s = document.createElement('small'); s.textContent = z.name === 'Hearthhold' ? 'Safe town' : z.name === 'Starfall Hill' ? 'Circle of Callings' : 'Eldmere'; $('zone').append(a, s); }
   zoneTimer -= dt; $('zone').classList.toggle('on', zoneTimer > 0 && !(touch && (tipT > 0 || toastT > 0)));
