@@ -5,6 +5,7 @@ const tiles = require('../shared/tiles');
 const data = require('../shared/data');
 const { FLOORS } = require('../shared/rooms');
 const { buildRoom } = require('./layout');
+const { buildCave } = require('./adventure');
 const { makeRng } = require('./rng');
 const loot = require('./loot');
 
@@ -45,6 +46,8 @@ const ELITE = { hp: 2, gold: 3, xp: 2, swiftSpeed: 1.45, toughTaken: 0.6, blastR
 const CHAT_GAP = 1;   // seconds between quick-chat phrases
 const CRIT_CHANCE = 0.1, CRIT_MUL = 1.5;   // 1 hit in 10 deals half again as much
 const ANGRY_TIME = 2;
+const WAKE_RANGE = 7;   // tiles: a sleeping cave monster wakes when a hero is this close
+const WAKE_PACK = 4;    // ...and wakes the others this close to it
 // Story runs are played alone: room monsters and bosses are softer than in a crew run.
 // By floor: the first floors are gentle (you are learning), the deep ones get close to a crew run.
 const SOLO = { hp: [0.6, 0.65, 0.7, 0.7, 0.75, 0.75], dmg: [0.5, 0.6, 0.7, 0.75, 0.8, 0.85], bossHp: [0.5, 0.55, 0.6, 0.6, 0.65, 0.65] };
@@ -92,6 +95,14 @@ class Game {
       if (r.layout) return { rows: r.layout, dark: r.dark ? [r.dark] : [], torches: (r.torches || []).map((t) => ({ ...t })), bridge: r.bridge || null, core: r.core || null };
       return buildRoom(r.recipe, makeRng(this.seed + index * 1000 + k));
     });
+    // A story run explores one big cave in place of the floor's normal rooms, then the boss lair.
+    if (this.story) {
+      const recipes = this.floor.rooms.filter((r) => r.recipe).map((r) => r.recipe);
+      if (recipes.length) {
+        const cave = buildCave(recipes, makeRng(this.seed + index * 1000 + 999));
+        this.layouts = [cave, ...this.layouts.filter((l, k) => !this.floor.rooms[k].recipe)];
+      }
+    }
     this.roomIndex = 0;
     this.phase = 'playing';
     this.floorStart = this.time;
@@ -101,6 +112,7 @@ class Game {
   }
 
   roomName(i) {
+    if (this.layouts && this.layouts[i] && this.layouts[i].cave) return `The ${this.floor.name} Caves`;
     return (this.floor.roomNames && this.floor.roomNames[i]) || '';
   }
 
@@ -134,6 +146,8 @@ class Game {
   loadRoom() {
     const layout = this.layouts[this.roomIndex];
     this.room = tiles.parseRoom(layout.rows);
+    this.room.cave = !!layout.cave;
+    this.flows = new Map();   // cave paths to each player (see ai.js)
     this.dark = layout.dark;
     this.torches = layout.torches.map((t) => ({ x: t.tx * tiles.TILE + tiles.TILE / 2, y: t.ty * tiles.TILE + tiles.TILE / 2, lit: false }));
     this.allDark = false;
@@ -151,6 +165,7 @@ class Game {
     for (const s of this.room.spawns) this.spawnEnemy(s.type, s.x, s.y);
     this.spawnCrowd();
     this.rollElites();
+    if (this.room.cave) for (const e of this.enemies) if (!e.boss) e.asleep = true;
     for (const p of this.players.values()) {
       p.x = this.room.entry.x;
       p.y = this.room.entry.y;
@@ -481,6 +496,20 @@ class Game {
     }
   }
 
+  // In a cave, monsters wait where they are until a hero comes close (or hurts
+  // them); then they and the ones right next to them come for you.
+  wakeMonsters() {
+    if (!this.room.cave) return;
+    const T = tiles.TILE, alive = this.alivePlayers();
+    for (const e of this.enemies) {
+      if (!e.asleep) continue;
+      if (e.hp < e.maxHp || alive.some((p) => Math.hypot(p.x - e.x, p.y - e.y) <= WAKE_RANGE * T)) {
+        e.asleep = false;
+        for (const o of this.enemies) if (o.asleep && Math.hypot(o.x - e.x, o.y - e.y) <= WAKE_PACK * T) o.asleep = false;
+      }
+    }
+  }
+
   canBeElite(e) { return !!e && !e.boss && !e.noReward && !e.summonedBy && !e.elite && e.maxHp > 1; }
 
   makeElite(e, kind) {
@@ -660,8 +689,9 @@ class Game {
     hazards.updateHazards(this, dt);
     forge.update(this, dt);
     this.updateBurning(dt);
+    this.wakeMonsters();
     for (const e of this.enemies.slice()) {
-      if (this.enemies.includes(e)) enemies.updateEnemy(this, e, dt);
+      if (this.enemies.includes(e) && !e.asleep) enemies.updateEnemy(this, e, dt);
     }
     this.updateTeamwork(dt);
     loot.update(this);
@@ -733,6 +763,7 @@ class Game {
       room: {
         key: `${this.floorIndex}:${this.roomIndex}`,
         rows: this.layouts[this.roomIndex].rows,
+        cave: !!this.room.cave,
         dark: this.dark,
         torches: this.torches.map((t) => ({ x: t.x, y: t.y, lit: t.lit }))
       },

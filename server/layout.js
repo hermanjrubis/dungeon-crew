@@ -161,4 +161,4 @@ function buildRoom(recipe, rng) {
   };
 }
 
-module.exports = { buildRoom, reachable, MONSTER_LETTERS };
+module.exports = { buildRoom, tryBuild, reachable, MONSTER_LETTERS };

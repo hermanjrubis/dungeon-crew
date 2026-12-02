@@ -450,6 +450,7 @@
         // The server picked this room's layout; build it from the rows it sent.
         this.roomKey = snap.room.key;
         this.room = parseRoom(snap.room.rows);
+        this.room.cave = !!snap.room.cave;
         for (const c of this.corpses) { this.tweens.killTweensOf(c); c.destroy(); }
         this.corpses = [];
         this.gone.clear();
@@ -563,9 +564,15 @@
       const room = this.room;
       // Pixel tiles go on a texture under the trap drawings; without them we fall back to plain shapes.
       const tkey = 'terrain-' + (Math.min(snap.floorIndex, 5) + 1);
-      const art = DC.terrain && this.textures.exists(tkey) ? this.terrainCanvas(room) : null;
+      // The pixel tiles only change with the room or when floor breaks; spikes and doors
+      // (drawn on top) change often, so the tile texture is kept and only redrawn when needed.
+      const artKey = [snap.floorIndex, snap.room.key, snap.broken.join(',')].join('|');
+      const fresh = artKey !== this.artKey;
+      const art = DC.terrain && this.textures.exists(tkey) ? this.terrainCanvas(room, fresh) : null;
+      if (art) this.artKey = artKey;
       const F = DC.terrain && DC.terrain.FRAME;
-      const stamp = (frame, tx, ty) => art.drawFrame(tkey, frame, tx * TILE, ty * TILE);
+      if (art && fresh) art.beginDraw();
+      const stamp = (frame, tx, ty) => { if (fresh) art.batchDrawFrame(tkey, frame, tx * TILE, ty * TILE); };
       const broken = new Set(snap.broken);
       const cracking = new Set(snap.cracking);
       // What's on a tile; cracked floor that broke counts as a pit.
@@ -573,7 +580,14 @@
         if (ty < 0 || ty >= room.h || tx < 0 || tx >= room.w) return 'w';
         return broken.has(ty * room.w + tx) ? 'p' : room.grid[ty][tx];
       };
-      const isBorder = (tx, ty) => tx === 0 || ty === 0 || tx === room.w - 1 || ty === room.h - 1;
+      // In a story cave every wall is cave wall (not a pillar); wall deep inside the rock is just dark.
+      const isBorder = room.cave ? (tx, ty) => at(tx, ty) === 'w' || at(tx, ty) === 'j'
+        : (tx, ty) => tx === 0 || ty === 0 || tx === room.w - 1 || ty === room.h - 1;
+      const deep = (tx, ty) => {
+        if (!room.cave) return false;
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) if (at(tx + x, ty + y) !== 'w') return false;
+        return true;
+      };
 
       // 1) floor under everything except outer walls and pits
       for (let ty = 0; ty < room.h; ty++) {
@@ -594,7 +608,8 @@
           const ch = at(tx, ty);
           const x = tx * TILE;
           const y = ty * TILE;
-          if (ch === 'w' && isBorder(tx, ty)) { if (art) stamp(F.wall, tx, ty); else drawWall(g, x, y, tx, ty); }
+          if (ch === 'w' && deep(tx, ty)) g.fillStyle(0x0c0907, 1).fillRect(x, y, TILE, TILE);
+          else if (ch === 'w' && isBorder(tx, ty)) { if (art) stamp(F.wall, tx, ty); else drawWall(g, x, y, tx, ty); }
           else if (ch === 'j') { if (art) stamp(F.wall, tx, ty); else drawWall(g, x, y, tx, ty); drawNozzle(g, x, y, tx, ty, room); }
           else if (ch === 'v') drawVent(g, x, y);
           else if (ch === 'r') drawPlatform(g, x, y, tx, ty);
@@ -615,6 +630,7 @@
           if (at(tx, ty + 1) !== 'w') g.fillStyle(0x000000, 0.35).fillRect(tx * TILE + 2, ty * TILE + TILE, TILE - 4, 8);
         }
       }
+      if (art && fresh) art.endDraw();
     }
 
     // ---------- loot on the floor ----------
@@ -675,14 +691,14 @@
     }
 
     // One texture the size of the room for the pixel tiles, kept under the trap layer.
-    terrainCanvas(room) {
+    terrainCanvas(room, fresh = true) {
       const w = room.w * TILE, h = room.h * TILE;
       if (!this.tileArt || this.tileArt.width !== w || this.tileArt.height !== h) {
         if (this.tileArt) this.tileArt.destroy();
         this.tileArt = this.add.renderTexture(0, 0, w, h).setOrigin(0, 0);
         this.children.moveBelow(this.tileArt, this.tileLayer);
       }
-      this.tileArt.clear();
+      if (fresh) this.tileArt.clear();
       return this.tileArt;
     }
 
