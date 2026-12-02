@@ -359,6 +359,7 @@ function frame(now) {
   for (const b of $('gtabs').children) { const c = b.querySelector('canvas'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(composeAvatar({ gender: b.dataset.g, ...PRESETS[b.dataset.g][0][1] }, 'down', 0), 4, 0, 26, 26, 0, 0, 22, 22); }
   { const w = want(); for (let i = 0; i < w.gloop; i++) spawnMob('gloop'); for (let i = 0; i < w.sporecap; i++) spawnMob('sporecap'); }
   updateSkillUI(true);
+  if (Q.i > 0) startGame();   // the welcome card is for new players only
   claimRewards();
   window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;

@@ -219,7 +219,7 @@ function update(dt) {
   target = busy() ? null : nearest();
   if (started) tip('move', touch ? 'Follow the gold arrow to your quest. Tap E near people to talk.' : 'Follow the gold arrow to your quest. Press E near people to talk.');
   { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Click to attack where you aim.'); }
-  if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Press Q and F for your skills. The bar at the bottom shows the cooldowns.');
+  if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Right click or Q, and Space, are your skills. The bar at the bottom shows the cooldowns.');
   if (P.hp < P.max * .4 && P.pots > 0) tip('potion', touch ? 'Low HP: tap Pot to drink a potion.' : 'Low HP: press R to drink a potion.');
   if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');
   tipT -= dt; $('tip').style.display = tipT > 0 && !busy() && toastT <= 0 && qbT <= 0 ? 'block' : 'none';

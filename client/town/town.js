@@ -244,7 +244,7 @@ const QUESTS = [
   { prog: () => Math.min(1, Q.n / 30), hint: 'Defeat monsters, then walk over the coins they drop.', text: () => `Collect 30 gold (${Math.min(30, Q.n)}/30)`, target: () => nearestLoot() || nearestMob() || { x: 30 * T, y: 46 * T } },
   { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
-  { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town. Go down alone, or with friends, clear the floor, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Look down the Deepwell', hint: 'Walk to the big well in the middle of town and press E to look down.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
   // Chapter 1: The Gloop Mother (story, dialog and errands live in part9.js)
   { text: () => 'Report to Guildmaster Maren', hint: 'You came back from the Deepwell. Maren is in front of the Guild Hall and wants to hear about it.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { prog: () => Math.min(1, P.gold / SHARP_COST), text: () => P.gold >= SHARP_COST ? 'Get your weapon sharpened at the Forge' : `Save ${SHARP_COST} gold for Brannoc (${P.gold}/${SHARP_COST})`, hint: 'Brannoc\'s forge is east of the plaza, with the orange glow. Monsters drop gold.', key: 'talk', target: () => (P.gold >= SHARP_COST ? npcAt('Brannoc') : nearestLoot() || nearestMob() || npcAt('Brannoc')) },
@@ -383,6 +383,11 @@ function act() {
   if (target.kind === 'ped') {
     if (Q.i < 2 && !P.role) return openDialog(ROLES[it.role].wname, 'The weapon hums, but it does not answer you yet. Lolo Tomas should be here when you choose.', null, weaponIcon(ROLES[it.role].weapon, 24));
     return openRoles(it.role);
+  }
+  if (it.title === 'The Deepwell' && Q.i === DEEPWELL_Q) {   // the end of the prologue: a look down, not a fight yet
+    return openDialog('The Deepwell', ['You lean over the edge. Far below, something huge and purple shifts in the dark water... and looks back up at you.',
+      'Lolo Tomas (pulling you back): Not yet, apo! That is the Gloop Mother, one of the Fallen. Nobody goes down there unready.',
+      'Lolo Tomas: Go and tell Maren what you saw. She will know what to do.'], () => advance(), null);
   }
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
@@ -1039,7 +1044,7 @@ function update(dt) {
   target = busy() ? null : nearest();
   if (started) tip('move', touch ? 'Follow the gold arrow to your quest. Tap E near people to talk.' : 'Follow the gold arrow to your quest. Press E near people to talk.');
   { const m = nearestMob(); if (m && Math.hypot(m.x - P.x, m.y - P.y) < 110 && !inTown(P.x, P.y)) tip('attack', touch ? 'Monster nearby! Tap Hit to attack.' : 'Monster nearby! Click to attack where you aim.'); }
-  if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Press Q and F for your skills. The bar at the bottom shows the cooldowns.');
+  if (P.role && Q.i >= 3) tip('skills', touch ? 'Tap Q and F for your skills. The ring shows the cooldown.' : 'Right click or Q, and Space, are your skills. The bar at the bottom shows the cooldowns.');
   if (P.hp < P.max * .4 && P.pots > 0) tip('potion', touch ? 'Low HP: tap Pot to drink a potion.' : 'Low HP: press R to drink a potion.');
   if (night() > .6) tip('night', 'Night has fallen. Bats come out, and the lamps keep you safe in town.');
   tipT -= dt; $('tip').style.display = tipT > 0 && !busy() && toastT <= 0 && qbT <= 0 ? 'block' : 'none';
@@ -1437,7 +1442,7 @@ const CH1 = 8, SHARD_Q = 12, CH1_END = 14;   // quest steps: prologue 0-7, Chapt
 const CH2 = 14, SHARD2_Q = 18, CH2_END = 20;  // Chapter 2 is 14-19, step 20 waits for Chapter 3
 const SHARP_COST = 40;
 const FALLEN = ['Gloop Mother', 'Spore Queen', 'Hollow King', 'Ember Dragon', 'Rot Wyrm', 'Prismaurus'];
-const PROLOGUE_STEPS = ['Talk to Lolo Tomas', 'Follow Lolo Tomas', 'Choose your weapon', 'Defeat 3 slimes', 'Collect 30 gold', 'Report to Guildmaster Maren', 'Find the Mossy Grotto', 'Go down the Deepwell'];
+const PROLOGUE_STEPS = ['Talk to Lolo Tomas', 'Follow Lolo Tomas', 'Choose your weapon', 'Defeat 3 slimes', 'Collect 30 gold', 'Report to Guildmaster Maren', 'Find the Mossy Grotto', 'Look down the Deepwell'];
 const CH1_STEPS = ['Report to Guildmaster Maren', 'Sharpen your weapon at the Forge', 'Pick 3 glowing herbs', 'Bring the herbs to Sister Lio', 'Defeat the Gloop Mother', 'Bring the Heart Shard to Maren'];
 const CH2_STEPS = ['Talk to Guildmaster Maren', 'Visit Farmer Tess', 'Defeat 4 sporecaps', 'Bring the spores to Sister Lio', 'Defeat the Spore Queen', 'Bring the Heart Shard to Maren'];
 const story = store.get('eldmere-story', { shards: 0, title: null, sharp: false, tess: 0, pipMet: false });
@@ -1474,7 +1479,7 @@ function npcHasNews(name) {
 function storyTalk(name) {
   const w = P.role ? ROLES[P.role].wname : 'weapon';
   if (name === 'Guildmaster Maren') {
-    if (Q.i === CH1) return say(name, ['You came back from the Deepwell in one piece. Good. Sit down, Delver, and listen.',
+    if (Q.i === CH1) return say(name, ['You saw something in the Deepwell? Lolo told me. Sit down, Delver, and listen.',
       'Long ago the Heart of Eldmere kept this valley warm and safe. Then it shattered into six Heart Shards, and six monsters swallowed them. We call them the Fallen.',
       'The first is the Gloop Mother. She nests at the bottom of the Sunken Cellar, and every slime in our fields is one of her children.',
       'Do not go down unready. Brannoc will sharpen your weapon, and Sister Lio knows her herbs. Then bring me that shard.'], () => advance());
@@ -2094,6 +2099,7 @@ function frame(now) {
   for (const b of $('gtabs').children) { const c = b.querySelector('canvas'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(composeAvatar({ gender: b.dataset.g, ...PRESETS[b.dataset.g][0][1] }, 'down', 0), 4, 0, 26, 26, 0, 0, 22, 22); }
   { const w = want(); for (let i = 0; i < w.gloop; i++) spawnMob('gloop'); for (let i = 0; i < w.sporecap; i++) spawnMob('sporecap'); }
   updateSkillUI(true);
+  if (Q.i > 0) startGame();   // the welcome card is for new players only
   claimRewards();
   window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;

@@ -46,7 +46,8 @@ const CHAT_GAP = 1;   // seconds between quick-chat phrases
 const CRIT_CHANCE = 0.1, CRIT_MUL = 1.5;   // 1 hit in 10 deals half again as much
 const ANGRY_TIME = 2;
 // Story runs are played alone: room monsters and bosses are softer than in a crew run.
-const SOLO = { hp: 0.7, dmg: 0.85, bossHp: 0.6 };
+// By floor: the first floors are gentle (you are learning), the deep ones get close to a crew run.
+const SOLO = { hp: [0.6, 0.65, 0.7, 0.7, 0.75, 0.75], dmg: [0.5, 0.6, 0.7, 0.75, 0.8, 0.85], bossHp: [0.5, 0.55, 0.6, 0.6, 0.65, 0.65] };
 
 class Game {
   // `rooms` (a list of hand-made room rows) makes a one-floor game, used by tests.
@@ -72,6 +73,14 @@ class Game {
     // A story run: one floor (the chapter's), alone, then back to Eldmere.
     this.story = story;
     this.endsAfterFloor = !!story;
+    // your Eldmere level comes with you: the hero starts the run that strong
+    if (story && story.level > 1) {
+      const lv = Math.min(data.LEVELS.length, Math.floor(story.level));
+      for (const p of this.players.values()) {
+        p.level = lv; p.xp = data.LEVELS[lv - 1];
+        p.maxHp += data.LEVEL_HP * (lv - 1); p.hp = p.maxHp;
+      }
+    }
     this.startFloor(story ? Math.max(0, Math.min(this.floors.length - 1, story.floor | 0)) : 0);
   }
 
@@ -508,7 +517,10 @@ class Game {
     let hp = m.hp > 1 ? Math.round(m.hp * power.hp * boss.hp) : m.hp;
     if (m.hpPerExtraPlayer) hp = Math.round(hp * (1 + m.hpPerExtraPlayer * (this.startCount - 1)));
     let dmg = Math.round(m.dmg * power.dmg * boss.dmg);
-    if (this.story) { hp = Math.max(1, Math.round(hp * (m.boss ? SOLO.bossHp : SOLO.hp))); dmg = Math.max(1, Math.round(dmg * SOLO.dmg)); }
+    if (this.story) {
+      const f = Math.min(5, this.floorIndex || 0);
+      hp = Math.max(1, Math.round(hp * (m.boss ? SOLO.bossHp[f] : SOLO.hp[f]))); dmg = Math.max(1, Math.round(dmg * SOLO.dmg[f]));
+    }
     const e = {
       id: this.nextId++, type, x, y, r: m.r, hp, maxHp: hp, dmg, speed: m.speed,
       flying: !!m.flying, boss: !!m.boss, state: 'idle', stateUntil: 0, targetId: null,

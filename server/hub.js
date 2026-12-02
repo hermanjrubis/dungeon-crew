@@ -107,7 +107,7 @@ function createHub({ debug = {} } = {}) {
       if (room) sendLobby(room);
     },
     'lobby:start': (id, p, reply) => {
-      const res = lobby.start(id, p && Number.isInteger(p.storyFloor) ? { storyFloor: p.storyFloor } : {});
+      const res = lobby.start(id, p && Number.isInteger(p.storyFloor) ? { storyFloor: p.storyFloor, level: p.level } : {});
       reply(res);
       if (res.ok) startGame(lobby.roomOf(id));
     },

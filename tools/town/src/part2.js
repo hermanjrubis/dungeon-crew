@@ -149,7 +149,7 @@ const QUESTS = [
   { prog: () => Math.min(1, Q.n / 30), hint: 'Defeat monsters, then walk over the coins they drop.', text: () => `Collect 30 gold (${Math.min(30, Q.n)}/30)`, target: () => nearestLoot() || nearestMob() || { x: 30 * T, y: 46 * T } },
   { text: () => 'Report to Guildmaster Maren', hint: 'She stands in front of the big blue-roof Guild Hall, north side of the plaza.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { text: () => 'Find the Mossy Grotto', hint: 'Follow the dirt path west into Whisperwood forest and look for a cave.', key: 'look', target: () => ({ x: 12.5 * T, y: 12.6 * T }) },
-  { text: () => 'Go down the Deepwell', hint: 'Press E at the big well in town. Go down alone, or with friends, clear the floor, then come back here.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Look down the Deepwell', hint: 'Walk to the big well in the middle of town and press E to look down.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
   // Chapter 1: The Gloop Mother (story, dialog and errands live in part9.js)
   { text: () => 'Report to Guildmaster Maren', hint: 'You came back from the Deepwell. Maren is in front of the Guild Hall and wants to hear about it.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   { prog: () => Math.min(1, P.gold / SHARP_COST), text: () => P.gold >= SHARP_COST ? 'Get your weapon sharpened at the Forge' : `Save ${SHARP_COST} gold for Brannoc (${P.gold}/${SHARP_COST})`, hint: 'Brannoc\'s forge is east of the plaza, with the orange glow. Monsters drop gold.', key: 'talk', target: () => (P.gold >= SHARP_COST ? npcAt('Brannoc') : nearestLoot() || nearestMob() || npcAt('Brannoc')) },
@@ -288,6 +288,11 @@ function act() {
   if (target.kind === 'ped') {
     if (Q.i < 2 && !P.role) return openDialog(ROLES[it.role].wname, 'The weapon hums, but it does not answer you yet. Lolo Tomas should be here when you choose.', null, weaponIcon(ROLES[it.role].weapon, 24));
     return openRoles(it.role);
+  }
+  if (it.title === 'The Deepwell' && Q.i === DEEPWELL_Q) {   // the end of the prologue: a look down, not a fight yet
+    return openDialog('The Deepwell', ['You lean over the edge. Far below, something huge and purple shifts in the dark water... and looks back up at you.',
+      'Lolo Tomas (pulling you back): Not yet, apo! That is the Gloop Mother, one of the Fallen. Nobody goes down there unready.',
+      'Lolo Tomas: Go and tell Maren what you saw. She will know what to do.'], () => advance(), null);
   }
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);

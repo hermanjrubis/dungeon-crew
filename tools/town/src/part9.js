@@ -4,7 +4,7 @@ const CH1 = 8, SHARD_Q = 12, CH1_END = 14;   // quest steps: prologue 0-7, Chapt
 const CH2 = 14, SHARD2_Q = 18, CH2_END = 20;  // Chapter 2 is 14-19, step 20 waits for Chapter 3
 const SHARP_COST = 40;
 const FALLEN = ['Gloop Mother', 'Spore Queen', 'Hollow King', 'Ember Dragon', 'Rot Wyrm', 'Prismaurus'];
-const PROLOGUE_STEPS = ['Talk to Lolo Tomas', 'Follow Lolo Tomas', 'Choose your weapon', 'Defeat 3 slimes', 'Collect 30 gold', 'Report to Guildmaster Maren', 'Find the Mossy Grotto', 'Go down the Deepwell'];
+const PROLOGUE_STEPS = ['Talk to Lolo Tomas', 'Follow Lolo Tomas', 'Choose your weapon', 'Defeat 3 slimes', 'Collect 30 gold', 'Report to Guildmaster Maren', 'Find the Mossy Grotto', 'Look down the Deepwell'];
 const CH1_STEPS = ['Report to Guildmaster Maren', 'Sharpen your weapon at the Forge', 'Pick 3 glowing herbs', 'Bring the herbs to Sister Lio', 'Defeat the Gloop Mother', 'Bring the Heart Shard to Maren'];
 const CH2_STEPS = ['Talk to Guildmaster Maren', 'Visit Farmer Tess', 'Defeat 4 sporecaps', 'Bring the spores to Sister Lio', 'Defeat the Spore Queen', 'Bring the Heart Shard to Maren'];
 const story = store.get('eldmere-story', { shards: 0, title: null, sharp: false, tess: 0, pipMet: false });
@@ -41,7 +41,7 @@ function npcHasNews(name) {
 function storyTalk(name) {
   const w = P.role ? ROLES[P.role].wname : 'weapon';
   if (name === 'Guildmaster Maren') {
-    if (Q.i === CH1) return say(name, ['You came back from the Deepwell in one piece. Good. Sit down, Delver, and listen.',
+    if (Q.i === CH1) return say(name, ['You saw something in the Deepwell? Lolo told me. Sit down, Delver, and listen.',
       'Long ago the Heart of Eldmere kept this valley warm and safe. Then it shattered into six Heart Shards, and six monsters swallowed them. We call them the Fallen.',
       'The first is the Gloop Mother. She nests at the bottom of the Sunken Cellar, and every slime in our fields is one of her children.',
       'Do not go down unready. Brannoc will sharpen your weapon, and Sister Lio knows her herbs. Then bring me that shard.'], () => advance());

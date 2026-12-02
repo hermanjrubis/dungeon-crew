@@ -23,11 +23,12 @@ test('a story run ends after its one floor, with no camp shop', () => {
 test('monsters are tuned for one player in a story run', () => {
   const normal = new Game(hero, { transitions: false }), story = new Game(hero, { story: { floor: 0 }, transitions: false });
   const a = normal.spawnEnemy('gloop', 100, 100), b = story.spawnEnemy('gloop', 100, 100);
-  assert.strictEqual(b.hp, Math.max(1, Math.round(a.hp * SOLO.hp)));
-  assert.strictEqual(b.dmg, Math.max(1, Math.round(a.dmg * SOLO.dmg)));
+  assert.strictEqual(b.hp, Math.max(1, Math.round(a.hp * SOLO.hp[0])));
+  assert.strictEqual(b.dmg, Math.max(1, Math.round(a.dmg * SOLO.dmg[0])));
+  assert.ok(SOLO.dmg[0] <= 0.6, 'the first floors hit softly when you are alone');
   const boss = Object.keys(MONSTERS).find((k) => MONSTERS[k].boss);
   const c = normal.spawnEnemy(boss, 100, 100), d = story.spawnEnemy(boss, 100, 100);
-  assert.strictEqual(d.hp, Math.max(1, Math.round(c.hp * SOLO.bossHp)));
+  assert.strictEqual(d.hp, Math.max(1, Math.round(c.hp * SOLO.bossHp[0])));
 });
 
 test('only a room of one can start a story run, on a real floor', () => {
@@ -43,4 +44,22 @@ test('only a room of one can start a story run, on a real floor', () => {
   for (const id of ['a', 'b']) { two.pick(id, {}); two.setLocked(id, true); }
   assert.strictEqual(two.start('a', { storyFloor: 0 }).ok, false);
   assert.ok(code);
+});
+
+test('the hero starts a story run at their Eldmere level', () => {
+  const { LEVELS, LEVEL_HP, HEROES } = require('../shared/data');
+  const g = new Game(hero, { story: { floor: 0, level: 4 }, transitions: false });
+  const p = g.players.get('p0');
+  assert.strictEqual(p.level, 4);
+  assert.strictEqual(p.xp, LEVELS[3]);
+  assert.strictEqual(p.maxHp, HEROES.mage.hp + 3 * LEVEL_HP);
+  const silly = new Game(hero, { story: { floor: 0, level: 999 }, transitions: false });
+  assert.strictEqual(silly.players.get('p0').level, LEVELS.length);
+});
+
+test('the lobby passes the Eldmere level to a story run', () => {
+  const lobby = new Lobby();
+  lobby.createRoom('a', 'Drei'); lobby.pick('a', { heroClass: 'mage' }); lobby.setLocked('a', true);
+  assert.strictEqual(lobby.start('a', { storyFloor: 0, level: 3 }).ok, true);
+  assert.deepStrictEqual(lobby.roomOf('a').story, { floor: 0, level: 3 });
 });

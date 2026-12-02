@@ -105,6 +105,7 @@ roads = [
     [(52, 45), (58, 50), (66, 52), (76, 53), (82, 52)],                      # south-east: to the old ruins
 ]
 for r in roads: poly_line(P, [(tx(x + .5), tx(y + .5)) for x, y in r], tx(1.7))
+paths = ImageChops.subtract(paths, sand)   # no dirt under the bridges: roads stop at the river bank
 DIRT = tile(lambda x, y: '#9A7A52' if h32(x // 2, y // 2, 9) < 0.6 else '#8A6C48' if h32(x, y, 2) < .9 else '#B08C60')
 dirt_edge = paths.filter(ImageFilter.MaxFilter(5))
 ground.paste(Image.new('RGBA', (PW, PH), rgb('#6E5638') + (255,)), (0, 0), ImageChops.subtract(dirt_edge, paths))
@@ -251,8 +252,8 @@ DOORS.append(('Farmhouse', 'Farmer Tess lives here. Her fields feed Hearthhold.'
 # market stalls
 def stall(sx, sy, a):
     WA.stall(G, O, tx(sx), tx(sy), a)
-    block(sx, sy, sx + 2, sy + 1)
-    for y in (sy, sy + 1):
+    block(sx, sy - 1, sx + 2, sy + 1)   # the row behind it too: from there the awning would look like it is under your feet
+    for y in (sy - 1, sy, sy + 1):
         for x in range(sx, sx + 3): low[y][x] = True
 stall(50, 36, '#C8402A'); stall(54, 36, '#3E6AB8')
 
@@ -320,7 +321,7 @@ def sign(x, y, text):
     WA.signpost(G, px, py)
     blocked[y][x] = True; low[y][x] = True; SIGNS.append({'x': x, 'y': y, 'text': text})
 sign(34, 33, 'West: Whisperwood and the Mossy Grotto  ·  South-west: Delvers\' Camp')
-sign(62, 36, 'East: Tess\'s Farm  ·  South-east: Old Ruins')
+sign(59, 37, 'East: Tess\'s Farm  ·  South-east: Old Ruins')
 sign(46, 22, 'North: Starfall Hill and the Rift Gate (sealed until Chapter 7)')
 sign(46, 47, 'South: Mirror Lake')
 sign(86, 33, 'The East Road to Barrio Kabute is closed: a rockslide came down in the storm. The road crew says it will be cleared soon.')

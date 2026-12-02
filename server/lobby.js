@@ -117,6 +117,7 @@ class Lobby {
       if (!Number.isInteger(f) || f < 0 || f >= FLOORS.length) return { ok: false, error: 'Unknown floor' };
       if (room.players.size !== 1) return { ok: false, error: 'Story runs are played alone' };
       room.story = { floor: f };
+      if (Number.isInteger(opts.level) && opts.level > 1) room.story.level = Math.min(50, opts.level);
     }
     room.phase = 'playing';
     return { ok: true };
