@@ -71,8 +71,8 @@
 
     // A fading copy of a sprite, for dodge rolls and swoops.
     ghost(image, tint) {
-      const g = this.scene.add.image(image.x, image.y, image.texture.key)
-        .setFlipX(image.flipX).setScale(image.scaleX, image.scaleY).setAlpha(0.5).setDepth(2);
+      const g = this.scene.add.image(image.x, image.y, image.texture.key, image.frame.name)
+        .setOrigin(image.originX, image.originY).setFlipX(image.flipX).setScale(image.scaleX, image.scaleY).setAlpha(0.5).setDepth(2);
       if (tint) g.setTintFill(tint);
       this.scene.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
     }

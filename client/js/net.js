@@ -63,6 +63,7 @@
     savedRun() { try { const r = JSON.parse(sessionStorage.getItem('dc-run')); return r && r.code && r.token ? r : null; } catch (e) { return null; } },
     forgetRun() { try { sessionStorage.removeItem('dc-run'); sessionStorage.removeItem('dc-retry'); } catch (e) { /* ignore */ } },
     pick: (choice) => ask('lobby:pick', choice),
+    look: (look) => ask('lobby:look', { look }),
     lock: (locked) => emit('lobby:lock', { locked }),
     start: () => ask('lobby:start', {}),
     again: () => ask('room:again', {}),

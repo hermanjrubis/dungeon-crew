@@ -5,6 +5,7 @@
   const { TILE, parseRoom, moveWithCollision } = DC.tiles;
   const TARGET_RANGE = 560, TARGET_CONE = 0.5, ASSIST_CONE = 0.3, AIM_ASSIST = 0.7;   // targeting: reach, cone (radians), how much the aim leans
   const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+  const AV_SCALE = 1.5;   // town avatars are drawn this much bigger in the dungeon
   const CAM_ZOOM = 1.4, CAM_ZOOM_BOSS = 1.12, CAM_LEAD = 36, CAM_EASE = 7;   // camera: how close, how far ahead, how quick
   const W = DC.tiles.ROOM_W * TILE;
   const H = DC.tiles.ROOM_H * TILE;
@@ -56,6 +57,76 @@
       for (const s of DC.sprites.spriteFiles()) if (!SHEETS.has(s.key)) this.load.image(s.key, 'assets/' + s.file);
       // pixel floor, wall and pillar tiles for each floor
       if (DC.terrain) for (const t of DC.terrain.terrainFiles()) this.load.spritesheet(t.key, 'assets/' + t.file, { frameWidth: t.size, frameHeight: t.size });
+      // the town's layered avatar: every hero wears the look its player made in the town
+      this.load.json('avatar', 'town/data/avatar.json');
+      this.load.once('filecomplete-json-avatar', (key, type, data) => {
+        this.load.image('av-atlas', 'data:image/png;base64,' + data.atlas);
+        this.load.spritesheet('av-weap', 'data:image/png;base64,' + data.weapons, { frameWidth: 24, frameHeight: 24 });
+      });
+    }
+
+    // One texture per look: down, side and up, 4 frames each. Made once, then reused.
+    avatarTexture(look) {
+      const AV = this.cache.json.get('avatar');
+      if (!AV || !this.textures.exists('av-atlas') || !look) return null;
+      const id = 'av:' + JSON.stringify(look);
+      if (!this.textures.exists(id)) {
+        const canvas = DC.avatar.sheet(AV, this.textures.get('av-atlas').getSourceImage(), look);
+        this.textures.addSpriteSheet(id, canvas, { frameWidth: DC.avatar.FRAME_W, frameHeight: DC.avatar.FRAME_H });
+      }
+      return id;
+    }
+
+    lookOf(p) {
+      const L = DC.avatar.DEFAULT_LOOKS;
+      return (App.looks && App.looks[p.id]) || (p.id === App.me && App.myLook) || L[p.heroClass] || L.knight;
+    }
+
+    // A hero drawn with the avatar: the body plus the class weapon in its hand.
+    avatarFor(id, key, labelText, labelColor) {
+      let s = this.sprites.get(id);
+      if (s && !s.avatar) { s.body.destroy(); if (s.label) s.label.destroy(); s.bar.destroy(); this.sprites.delete(id); s = null; }
+      if (!s) {
+        const F = DC.avatar.FEET;
+        const body = this.add.sprite(0, 0, key, 0).setOrigin(F[0] / DC.avatar.FRAME_W, F[1] / DC.avatar.FRAME_H).setDepth(3);
+        const weapon = this.add.sprite(0, 0, 'av-weap', 0).setDepth(3);
+        const label = this.add.text(0, 0, labelText, { fontFamily: "'Jersey 15', monospace", fontSize: '17px', color: labelColor || '#FFF0D6', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(4);
+        s = { body, weapon, label, bar: this.add.graphics().setDepth(4), key, seen: 0, avatar: true };
+        this.sprites.set(id, s);
+      }
+      if (s.key !== key) { s.key = key; s.body.setTexture(key, 0); }
+      return s;
+    }
+
+    // Pose the avatar: which way it faces, walk frames, and where the weapon is in the swing.
+    poseAvatar(s, p, pos, walking, time, gender, bob) {
+      const A = DC.avatar, S = AV_SCALE, face = A.facingOf(p.aim), fc = face.fc, flip = face.flip;
+      const act = s.act && time < s.act.until ? s.act : null;
+      const f = act ? 3 : walking && !p.downed ? [1, 0, 2, 0][Math.floor(time / 130) % 4] : 0;
+      const fi = A.FACINGS.indexOf(fc) * 4 + f;
+      s.body.setFrame(fi).setPosition(pos.x, pos.y + 18 + bob).setScale(flip ? -S : S, S);
+      s.body.setAngle(p.downed ? (flip ? -80 : 80) : 0);
+      // the weapon, in the hand of this frame
+      const AV = this.cache.json.get('avatar'), name = A.CLASS_WEAPON[p.heroClass] || 'sword';
+      const h = AV.hands[`${gender}|${fc}|${f}`] || AV.hands[`boy|${fc}|${f}`], piv = AV.wpiv[name];
+      const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2;
+      let ang = A.WIDLE[name][ix];
+      if (act) {
+        const k = 1 - (act.until - time) / (act.until - act.at);
+        if (name === 'bow' || name === 'staff' || name === 'holy') {
+          // ranged: point the weapon where the shot went
+          let th = p.aim; if (flip) th = Math.PI - th;
+          ang = name === 'bow' ? th : th + Math.PI / 2;
+        } else {
+          const r = A.SWING[fc], e = name === 'hammer' ? k * k : 1 - Math.pow(1 - k, 3);
+          ang = r[0] + (r[1] - r[0]) * e;
+        }
+      }
+      const dir = flip ? -1 : 1;
+      s.weapon.setFrame(piv[0]).setOrigin(piv[1] / 24, piv[2] / 24)
+        .setPosition(pos.x + dir * (-16 + h[0]) * S, pos.y + 18 + bob + (-44 + h[1]) * S)
+        .setScale(dir * S, S).setRotation(dir * ang)
+        .setDepth(fc === 'up' ? 2.9 : 3.1).setVisible(!p.downed).setAlpha(s.body.alpha);
     }
 
     // One Phaser animation per sheet and action (walk, attack...).
@@ -71,7 +142,7 @@
 
     // Clear what's on screen before a new run starts (Play again).
     resetView() {
-      for (const s of this.sprites.values()) { s.body.destroy(); if (s.label) s.label.destroy(); s.bar.destroy(); }
+      for (const s of this.sprites.values()) { s.body.destroy(); if (s.weapon) s.weapon.destroy(); if (s.label) s.label.destroy(); s.bar.destroy(); }
       this.sprites.clear();
       for (const c of this.corpses) { this.tweens.killTweensOf(c); c.destroy(); }
       this.corpses = [];
@@ -88,6 +159,11 @@
     // Start a one-shot action (attack, skill, hit...) on a hero or monster.
     startAction(id, action, time) {
       const s = this.sprites.get(id);
+      if (s && s.avatar) {
+        const now = time === undefined ? this.time.now : time;
+        s.act = { action, at: now, until: now + (action === 'attack' ? 220 : 340) };
+        return;
+      }
       if (!s || !s.sheet) return;
       const a = s.sheet.anims[action];
       if (!a) return;
@@ -874,9 +950,16 @@
         seen.add(id);
         const isMe = p.id === App.me;
         const pos = isMe && this.me ? this.me : past.get(id) || p;
-        const s = this.spriteFor(id, `${p.heroClass}-${p.color}`, isMe ? p.name + ' (you)' : p.name, DC.data.COLORS[p.color]);
+        const look = this.lookOf(p), avKey = this.avatarTexture(look);
+        const s = avKey ? this.avatarFor(id, avKey, isMe ? p.name + ' (you)' : p.name, DC.data.COLORS[p.color])
+          : this.spriteFor(id, `${p.heroClass}-${p.color}`, isMe ? p.name + ' (you)' : p.name, DC.data.COLORS[p.color]);
         const walking = this.moving(s, pos.x, pos.y, time);
-        if (s.sheet) {
+        if (s.avatar) {
+          const bob = walking && !p.downed ? -Math.abs(Math.sin(time / 95)) * 3 : 0;
+          s.body.setAlpha(p.downed ? 0.6 : p.rolling ? 0.85 : 1);
+          this.poseAvatar(s, p, pos, walking, time, look.gender, bob);
+          if (walking && !p.downed && time - (s.dustAt || 0) > 190) { s.dustAt = time; this.fx.burst(pos.x + (Math.random() - 0.5) * 10, pos.y + 16, 0x9a8a74, 2, 'dust'); }
+        } else if (s.sheet) {
           const bob = walking && !p.downed ? -Math.abs(Math.sin(time / 95)) * 3 : 0;   // a little hop in every step
           s.body.setPosition(pos.x, pos.y + oldFoot(s.key) + bob).setFlipX(Math.abs(p.aim) > Math.PI / 2).setScale(2);
           if (walking && !p.downed && time - (s.dustAt || 0) > 190) { s.dustAt = time; this.fx.burst(pos.x + (Math.random() - 0.5) * 10, pos.y + 16, 0x9a8a74, 2, 'dust'); }
@@ -915,21 +998,22 @@
           this.zoneLayer.lineStyle(7, 0x120d0b, 0.55).strokeEllipse(pos.x, feetY, 62, 22);
           this.zoneLayer.fillStyle(0xf2b33d, 0.14 + 0.08 * k).fillEllipse(pos.x, feetY, 62, 22);
           this.zoneLayer.lineStyle(3, 0xf2b33d, 0.95).strokeEllipse(pos.x, feetY, 62, 22);
-          const ay = pos.y - 72 + Math.sin(time / 170) * 5;
+          const ay = pos.y - 92 + Math.sin(time / 170) * 5;
           this.statusLayer.fillStyle(0x120d0b, 1).fillTriangle(pos.x - 13, ay - 3, pos.x + 13, ay - 3, pos.x, ay + 14);
           this.statusLayer.fillStyle(0xf2b33d, 1).fillTriangle(pos.x - 9, ay, pos.x + 9, ay, pos.x, ay + 9);
           this.statusLayer.fillStyle(0xffe08a, 1).fillTriangle(pos.x - 9, ay, pos.x + 9, ay, pos.x, ay + 3);
         } else {
           this.zoneLayer.lineStyle(2, color, 0.45).strokeEllipse(pos.x, feetY, 44, 15);
         }
-        s.label.setPosition(pos.x, pos.y - 34);
+        const top = s.avatar ? 54 : 34;   // the avatar stands taller than the old heroes
+        s.label.setPosition(pos.x, pos.y - top - 4);
         const bub = this.bubbles.get(p.id);
         if (bub) {
           if (time > bub.until) { bub.text.destroy(); this.bubbles.delete(p.id); }
-          else bub.text.setPosition(pos.x, pos.y - (isMe ? 74 : 56)).setAlpha(Math.min(1, (bub.until - time) / 300));
+          else bub.text.setPosition(pos.x, pos.y - (isMe ? 100 : 76)).setAlpha(Math.min(1, (bub.until - time) / 300));
         }
         s.bar.clear();
-        drawBar(s.bar, pos.x, pos.y - 32, p.hp / p.maxHp, 0xe5534b);
+        drawBar(s.bar, pos.x, pos.y - top, p.hp / p.maxHp, 0xe5534b);
         if (p.downed) {
           s.bar.lineStyle(4, 0x5ec8b8, 1);
           s.bar.beginPath();
@@ -1032,6 +1116,7 @@
         if (seen.has(id)) continue;
         if (s.sheet) this.gone.set(id, { x: s.body.x, y: s.body.y, flip: s.body.flipX, key: s.key, at: time });
         s.body.destroy();
+        if (s.weapon) s.weapon.destroy();
         if (s.label) s.label.destroy();
         s.bar.destroy();
         this.sprites.delete(id);

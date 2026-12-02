@@ -80,32 +80,8 @@ const PRESETS = {
 let LOOK = store.get('eldmere-look4', null) || { gender: 'boy', boy: { ...PRESETS.boy[0][1] }, girl: { ...PRESETS.girl[0][1] } };
 const curLook = () => ({ gender: LOOK.gender, ...LOOK[LOOK.gender] });
 let ATLAS = null, WEAP = null;
-// Stack the layers in order, swap the key colors for the chosen ones, then outline the whole figure.
-function composeAvatar(lk, facing, f) {
-  const c = document.createElement('canvas'); c.width = 34; c.height = 48;
-  const x = c.getContext('2d', { willReadFrequently: true });
-  const g = lk.gender, acc = lk.acc || 'none', hat = lk.hat || 'none', fr = (p) => `${p}|${acc}|${facing}|${f}`;
-  const order = [acc !== 'none' && fr('accB'), `hairB|${lk.hair}|${facing}`, `body|${g}|${facing}|${f}`, `fit|${g}|${lk.fit}|${facing}|${f}`, `head|${facing}`,
-    facing !== 'up' && `eyes|${lk.eyes}|${facing}`, lk.beard && facing !== 'up' && `beard|${facing}`, acc !== 'none' && fr('accM'),
-    `hairF|${lk.hair}|${facing}`, hat !== 'none' && `hat|${hat}|${facing}`, acc !== 'none' && fr('accF')];
-  for (const k of order) {
-    if (!k || !(k in AV.index)) continue;
-    const i = AV.index[k]; x.drawImage(ATLAS, (i % AV.cols) * 32, Math.floor(i / AV.cols) * 46, 32, 46, 1, 1, 32, 46);
-  }
-  const d = x.getImageData(0, 0, 34, 48), px = d.data;
-  const base = { skin: lk.skin, hair: lk.hair_c, main: lk.main, trim: lk.trim, pants: lk.pants, boots: lk.boots, eye: lk.eye, acc: lk.acc_c || '#B8402E', hat: lk.hat_c || '#3A3446' }, memo = {};
-  for (let i = 0; i < px.length; i += 4) {
-    if (!px[i + 3]) continue;
-    const h = toHex([px[i], px[i + 1], px[i + 2]]).toUpperCase(), k = AV.keys[h]; if (!k) continue;
-    const o = memo[h] || (memo[h] = deriveChain(base[k[0]], k[1])); px[i] = o[0]; px[i + 1] = o[1]; px[i + 2] = o[2];
-  }
-  const solid = new Uint8Array(34 * 48); for (let i = 0; i < solid.length; i++) solid[i] = px[i * 4 + 3] ? 1 : 0;
-  for (let y = 0; y < 48; y++) for (let xx = 0; xx < 34; xx++) {
-    const i = y * 34 + xx; if (solid[i]) continue;
-    if ((xx > 0 && solid[i - 1]) || (xx < 33 && solid[i + 1]) || (y > 0 && solid[i - 34]) || (y < 47 && solid[i + 34])) { px[i * 4] = 26; px[i * 4 + 1] = 20; px[i * 4 + 2] = 36; px[i * 4 + 3] = 255; }
-  }
-  x.putImageData(d, 0, 0); return c;
-}
+// The layers are stacked and recolored in shared/avatar.js (the dungeon draws heroes with it too).
+function composeAvatar(lk, facing, f) { return DC.avatar.compose(AV, ATLAS, lk, facing, f); }
 function frameSet(lk) { const s = {}; for (const fc of ['down', 'side', 'up']) s[fc] = [0, 1, 2, 3].map((f) => composeAvatar(lk, fc, f)); return s; }
 let heroFrames = null;
 function buildHero() { heroFrames = frameSet(curLook()); refreshPortrait(); }

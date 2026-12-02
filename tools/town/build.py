@@ -49,5 +49,5 @@ js = ("// Eldmere: the walk-around town and fields. Built by tools/town/build.py
       + js[len(OPEN):].rstrip()[: -len(CLOSE)].replace(SRC_OLD, SRC_NEW) + '})();\n')
 assert '__WORLD__' not in js and '__GROUND__' not in js
 open(os.path.join(OUT, 'town.js'), 'w').write(js)
-open(os.path.join(OUT, 'index.html'), 'w').write(head + '<script src="town.js"></script>\n</body>\n</html>\n')
+open(os.path.join(OUT, 'index.html'), 'w').write(head + '<script src="../shared/avatar.js"></script>\n<script src="town.js"></script>\n</body>\n</html>\n')
 print('built client/town:', {f: os.path.getsize(os.path.join(OUT, 'data', f)) for f in sorted(os.listdir(os.path.join(OUT, 'data')))})

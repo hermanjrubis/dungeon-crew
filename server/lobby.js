@@ -1,5 +1,6 @@
 // The lobby: room codes, who is in which room, hero and color picks,
 // lock-in and starting the game. It knows nothing about the dungeon itself.
+const { cleanLook } = require('./town');
 const { CLASSES, COLORS } = require('../shared/data');
 
 const MAX_PLAYERS = 4;
@@ -86,6 +87,15 @@ class Lobby {
     if (heroClass !== undefined) me.heroClass = heroClass;
     if (color !== undefined) me.color = color;
     return { ok: true };
+  }
+
+  // The player's look from the town (hair, outfit...), so crewmates see it in the dungeon.
+  setLook(socketId, look) {
+    const room = this.roomOf(socketId);
+    if (!room) return { ok: false, error: 'Not in a room' };
+    const clean = cleanLook(look);
+    if (clean) room.players.get(socketId).look = clean;
+    return { ok: !!clean };
   }
 
   setLocked(socketId, locked) {

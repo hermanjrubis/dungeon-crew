@@ -147,7 +147,16 @@
     }
   });
 
+  // My hero in the dungeon wears my town look (hair, outfit...). Send it once per room so the crew sees it.
+  const savedLook = () => {
+    try { const L = JSON.parse(localStorage.getItem('eldmere-look4')); return L && L[L.gender] ? { gender: L.gender, ...L[L.gender] } : null; } catch (e) { return null; }
+  };
+  let lookSentFor = '';
   Net.on('lobby:state', (state) => {
+    App.looks = Object.fromEntries(state.players.filter((p) => p.look).map((p) => [p.id, p.look]));
+    App.myLook = savedLook();
+    const mine = state.players.find((p) => p.id === Net.id), look = App.myLook;
+    if (mine && look && lookSentFor !== state.code + JSON.stringify(look)) { lookSentFor = state.code + JSON.stringify(look); Net.look(look); }
     Lobby.render(state);
     // also after Play again: the whole crew goes back to the room's lobby
     if (state.phase === 'lobby' && (App.screen === 'menu' || App.screen === 'end')) App.show('lobby');

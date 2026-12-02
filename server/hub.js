@@ -91,6 +91,11 @@ function createHub({ debug = {} } = {}) {
       if (room.game.phase === 'shop') sendShop(room);
       if (room.game.phase === 'done') sendTo(me, 'game:done', room.game.shopState());
     },
+    'lobby:look': (id, p, reply) => {
+      const res = lobby.setLook(id, p && p.look);
+      reply(res);
+      if (res.ok) sendLobby(lobby.roomOf(id));
+    },
     'lobby:pick': (id, p, reply) => {
       reply(lobby.pick(id, { heroClass: p.heroClass, color: p.color }));
       const room = lobby.roomOf(id);
