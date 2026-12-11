@@ -2530,6 +2530,132 @@ function sheetFrame(m) {
   else { const a = m.moving ? k.walk : k.idle; idx = a[0] + Math.floor(m.t * (m.moving ? 8 : 4)) % a[1]; }
   return idx;
 }
+function drawEnhancedFarm(now) {
+  const plots = [
+    { x0: 74, y0: 26, x1: 82, y1: 31, rows: ['wheat', 'wheat', 'carrot', 'cabbage', 'pumpkin', 'tomato'] },
+    { x0: 74, y0: 36, x1: 84, y1: 41, rows: ['mushroom', 'mushroom', 'sunflower', 'cabbage', 'carrot', 'pumpkin'] },
+  ];
+  for (const pl of plots) {
+    const px = pl.x0 * T, py = pl.y0 * T, pw = (pl.x1 - pl.x0 + 1) * T, ph = (pl.y1 - pl.y0 + 1) * T;
+    // Rich tilled earth bed covering the old flat squares cleanly
+    ctx.fillStyle = '#3A2418'; ctx.fillRect(px - 1, py - 1, pw + 2, ph + 2);
+    ctx.fillStyle = '#5C3D24'; ctx.fillRect(px, py, pw, ph);
+    for (let ty = pl.y0; ty <= pl.y1; ty++) {
+      const ry = ty * T;
+      ctx.fillStyle = '#472D19'; ctx.fillRect(px + 2, ry + 3, pw - 4, 4);
+      ctx.fillStyle = '#6D4A2E'; ctx.fillRect(px + 2, ry + 8, pw - 4, 11);
+      ctx.fillStyle = '#472D19'; ctx.fillRect(px + 2, ry + 20, pw - 4, 3);
+      const kind = pl.rows[(ty - pl.y0) % pl.rows.length];
+      for (let tx = pl.x0; tx <= pl.x1; tx++) {
+        // Leave the scarecrow's tile clear of tall crops (just tidy soil)
+        if (tx === 79 && ty === 29) continue;
+        // Don't draw over the farmhouse roof edge at row 31, cols 78..82
+        if (pl.y0 === 26 && ty === 31 && tx >= 78) continue;
+        const cx = tx * T + 12, cy = ry + 14;
+        const sway = Math.round(Math.sin(now / 650 + tx * 0.9 + ty * 0.6));
+        if (kind === 'wheat') {
+          for (const ox of [-6, 0, 6]) {
+            ctx.fillStyle = '#3F7A36'; ctx.fillRect(cx + ox, cy - 3, 2, 7);
+            ctx.fillStyle = '#C8922A'; ctx.fillRect(cx + ox - 1 + sway, cy - 8, 4, 6);
+            ctx.fillStyle = '#F2C14E'; ctx.fillRect(cx + ox + sway, cy - 9, 3, 5);
+            ctx.fillStyle = '#FFF0A8'; ctx.fillRect(cx + ox + sway, cy - 9, 2, 2);
+          }
+        } else if (kind === 'pumpkin') {
+          ctx.fillStyle = '#2E6A2E'; ctx.fillRect(cx - 7, cy - 1, 14, 3); ctx.fillRect(cx - 5, cy - 4, 4, 3);
+          ctx.fillStyle = '#120D0B'; ctx.fillRect(cx - 6, cy - 3, 12, 9);
+          ctx.fillStyle = '#D9641E'; ctx.fillRect(cx - 5, cy - 2, 10, 7);
+          ctx.fillStyle = '#F28A2A'; ctx.fillRect(cx - 3, cy - 2, 6, 7);
+          ctx.fillStyle = '#FFB85C'; ctx.fillRect(cx - 2, cy - 1, 2, 4);
+          ctx.fillStyle = '#4B8B3B'; ctx.fillRect(cx - 1, cy - 5, 2, 3);
+        } else if (kind === 'cabbage') {
+          ctx.fillStyle = '#120D0B'; ctx.fillRect(cx - 6, cy - 4, 12, 10);
+          ctx.fillStyle = '#357A3A'; ctx.fillRect(cx - 5, cy - 3, 10, 8);
+          ctx.fillStyle = '#5EB852'; ctx.fillRect(cx - 4, cy - 2, 8, 6);
+          ctx.fillStyle = '#9CE87A'; ctx.fillRect(cx - 2, cy - 1, 4, 4);
+          ctx.fillStyle = '#D8FFB8'; ctx.fillRect(cx - 1, cy - 1, 2, 2);
+        } else if (kind === 'carrot') {
+          for (const ox of [-5, 4]) {
+            ctx.fillStyle = '#3E8A42'; ctx.fillRect(cx + ox - 2 + sway, cy - 7, 5, 5);
+            ctx.fillStyle = '#6AD05A'; ctx.fillRect(cx + ox - 1 + sway, cy - 8, 3, 4);
+            ctx.fillStyle = '#120D0B'; ctx.fillRect(cx + ox - 2, cy - 2, 5, 5);
+            ctx.fillStyle = '#F27A24'; ctx.fillRect(cx + ox - 1, cy - 1, 3, 3);
+            ctx.fillStyle = '#FFB45A'; ctx.fillRect(cx + ox - 1, cy - 1, 1, 2);
+          }
+        } else if (kind === 'tomato') {
+          ctx.fillStyle = '#6A4426'; ctx.fillRect(cx, cy - 9, 2, 13);
+          ctx.fillStyle = '#2A6A30'; ctx.fillRect(cx - 5, cy - 6, 11, 8);
+          ctx.fillStyle = '#4CA648'; ctx.fillRect(cx - 4 + sway, cy - 7, 9, 6);
+          ctx.fillStyle = '#E5443A'; ctx.fillRect(cx - 4 + sway, cy - 4, 3, 3); ctx.fillRect(cx + 2 + sway, cy - 6, 3, 3); ctx.fillRect(cx - 1, cy - 1, 3, 3);
+          ctx.fillStyle = '#FF9A8A'; ctx.fillRect(cx - 4 + sway, cy - 4, 1, 1); ctx.fillRect(cx + 2 + sway, cy - 6, 1, 1);
+        } else if (kind === 'sunflower') {
+          ctx.fillStyle = '#3A7A32'; ctx.fillRect(cx - 1, cy - 4, 2, 9); ctx.fillRect(cx - 4, cy, 3, 2); ctx.fillRect(cx + 1, cy - 1, 3, 2);
+          ctx.fillStyle = '#120D0B'; ctx.fillRect(cx - 5 + sway, cy - 12, 10, 9);
+          ctx.fillStyle = '#F2C14E'; ctx.fillRect(cx - 4 + sway, cy - 11, 8, 7);
+          ctx.fillStyle = '#FFE88A'; ctx.fillRect(cx - 3 + sway, cy - 11, 6, 2);
+          ctx.fillStyle = '#5A341C'; ctx.fillRect(cx - 2 + sway, cy - 9, 4, 3);
+        } else if (kind === 'mushroom') {
+          for (const [ox, oy] of [[-5, 1], [4, -1]]) {
+            ctx.fillStyle = '#120D0B'; ctx.fillRect(cx + ox - 3, cy + oy - 4, 7, 7);
+            ctx.fillStyle = '#E8DEC8'; ctx.fillRect(cx + ox - 1, cy + oy - 1, 3, 3);
+            ctx.fillStyle = '#D85A42'; ctx.fillRect(cx + ox - 2, cy + oy - 3, 5, 3);
+            ctx.fillStyle = '#FFF4E0'; ctx.fillRect(cx + ox - 1, cy + oy - 3, 1, 1); ctx.fillRect(cx + ox + 1, cy + oy - 2, 1, 1);
+          }
+        }
+      }
+    }
+  }
+}
+
+function drawEnhancedScarecrow(sx, sy, now) {
+  const x = Math.round(sx), y = Math.round(sy);
+  const sway = Math.sin(now / 900) * 0.04;
+  // Ground shadow
+  ctx.fillStyle = 'rgba(10,6,16,.38)';
+  ctx.beginPath(); ctx.ellipse(x, y + 1, 11, 4, 0, 0, 7); ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sway);
+  // Wooden vertical post
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(-3, -12, 6, 13);
+  ctx.fillStyle = '#6A4226'; ctx.fillRect(-2, -11, 4, 11);
+  ctx.fillStyle = '#8A5A34'; ctx.fillRect(-2, -11, 1, 11);
+  // Horizontal wooden arm crossbar
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(-16, -24, 32, 5);
+  ctx.fillStyle = '#6A4226'; ctx.fillRect(-15, -23, 30, 3);
+  // Straw tufts poking out of sleeves
+  ctx.fillStyle = '#F2C14E';
+  ctx.fillRect(-17, -23, 3, 4); ctx.fillRect(-16, -20, 2, 3);
+  ctx.fillRect(14, -23, 3, 4); ctx.fillRect(14, -20, 2, 3);
+  // Plaid flannel tunic & denim patch
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(-10, -26, 20, 17);
+  ctx.fillStyle = '#B8402E'; ctx.fillRect(-9, -25, 18, 15);
+  ctx.fillStyle = '#3E5C8A'; ctx.fillRect(-9, -21, 18, 3); ctx.fillRect(-3, -25, 6, 15);
+  ctx.fillStyle = '#E8C26A'; ctx.fillRect(-9, -15, 18, 2); // rope belt
+  ctx.fillStyle = '#D89A3A'; ctx.fillRect(-7, -10, 4, 2); ctx.fillRect(3, -10, 4, 2); // straw at waist
+  // Sleeves
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(-14, -25, 5, 7); ctx.fillRect(9, -25, 5, 7);
+  ctx.fillStyle = '#B8402E'; ctx.fillRect(-13, -24, 4, 5); ctx.fillRect(9, -24, 4, 5);
+  // Burlap stitched head
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(-7, -37, 14, 12);
+  ctx.fillStyle = '#D8B480'; ctx.fillRect(-6, -36, 12, 10);
+  ctx.fillStyle = '#E8CCA0'; ctx.fillRect(-5, -35, 5, 4);
+  // Button eyes & cute stitched grin
+  ctx.fillStyle = '#1E1612';
+  ctx.fillRect(-4, -33, 2, 2); ctx.fillRect(2, -33, 2, 2);
+  ctx.fillRect(-3, -29, 6, 1); ctx.fillRect(-2, -30, 1, 2); ctx.fillRect(1, -30, 1, 2);
+  // Wide-brimmed farmer straw hat + red band
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(-12, -39, 24, 4); ctx.fillRect(-8, -45, 16, 7); ctx.fillRect(-4, -48, 8, 4);
+  ctx.fillStyle = '#8A5E34'; ctx.fillRect(-11, -38, 22, 2); ctx.fillRect(-7, -44, 14, 6); ctx.fillRect(-3, -47, 6, 3);
+  ctx.fillStyle = '#B8864A'; ctx.fillRect(-6, -44, 5, 4); ctx.fillRect(-2, -47, 3, 2);
+  ctx.fillStyle = '#C8452E'; ctx.fillRect(-7, -40, 14, 2); // crimson hat ribbon
+  // Little black crow perched on the hat brim (bobs occasionally!)
+  const bob = Math.sin(now / 450) > 0.75 ? 1 : 0;
+  ctx.fillStyle = '#1A1624'; ctx.fillRect(5, -43 + bob, 6, 4); ctx.fillRect(9, -45 + bob, 3, 3);
+  ctx.fillStyle = '#F2C14E'; ctx.fillRect(12, -44 + bob, 2, 1); // beak
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(10, -44 + bob, 1, 1); // eye
+  ctx.restore();
+}
+
 function drawPedestal(p, now) {
   const x = Math.round(p.x), y = Math.round(p.y), R = ROLES[p.role];
   ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3.5, 0, 0, 7); ctx.fill();
@@ -2658,6 +2784,10 @@ function draw(now) {
     // Clean joint line only where the two plank directions meet
     ctx.fillRect(hx, hy, 1, hh);
   }
+  // Enhanced Farmer Tess's Farm: rich tilled soil & animated pixel-art crops (both plots)
+  if (P.x > 60 * T && P.y > 16 * T && P.y < 52 * T) {
+    drawEnhancedFarm(now);
+  }
   // things on the ground: water sparkles, loot, mines, shadows of falling meteors and boulders
   for (const p of parts) if (p.spark) { const a = Math.max(0, p.life / .7); ctx.fillStyle = `rgba(232,244,255,${a})`; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 1, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) + 2, 1, 1); }
   for (const l of loot) {
@@ -2689,6 +2819,7 @@ function draw(now) {
   for (const g of gadgets) if (g.kind === 'turret') list.push({ gad: g, x: g.x, y: g.y });
   for (const s of shots) if (s.kind === 'rock' || s.kind === 'boulder') list.push({ shot: s, x: s.x, y: s.y + 6 });
   for (const p of livePeers()) list.push({ peer: p, x: p.x, y: p.y });
+  list.push({ scarecrow: true, x: 79.5 * T, y: 29.8 * T });
   list.push({ me: true, x: P.x, y: P.y });
   list.sort((a, b) => a.y - b.y);
   const g = LOOK.gender, W = P.role && !P.gift ? ROLES[P.role].weapon : null;
@@ -2712,6 +2843,7 @@ function draw(now) {
     if (s.chest) { drawChest(s.chest, now); continue; }
     if (s.pot) { drawPot(s.pot); continue; }
     if (s.gad) { drawGadget(s.gad, now); continue; }
+    if (s.scarecrow) { drawEnhancedScarecrow(s.x, s.y, now); continue; }
     if (s.shot) {
       const r = s.shot, h = r.h || 0, rad = r.kind === 'boulder' ? 9 : 5; ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y - h));
       ctx.fillStyle = '#120D0B'; ctx.beginPath(); ctx.arc(0, 0, rad + 1, 0, 7); ctx.fill();
