@@ -71,3 +71,30 @@ test('town hero cooldowns match dungeon data and archer bow faces forward', () =
   assert.match(js, /if \(wn === 'bow'\)[\s\S]*return th \+ Math\.PI;/);
   assert.match(scene, /if \(name === 'bow' && inHand\)[\s\S]*ang = th \+ Math\.PI;/);
 });
+
+
+test('every NPC, chest, sign, entrance, and herb in Eldmere is reachable from spawn', () => {
+  const w = JSON.parse(fs.readFileSync(path.join(TOWN, 'data', 'world.json'), 'utf8'));
+  const blk = (x, y) => x < 0 || y < 0 || x >= w.w || y >= w.h || w.blocked[y][x] === '1';
+  const seen = new Set();
+  const q = [[Math.floor(w.spawn.x), Math.floor(w.spawn.y)]];
+  seen.add(q[0].join(','));
+  while (q.length) {
+    const [x, y] = q.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, k = nx + ',' + ny;
+      if (!blk(nx, ny) && !seen.has(k)) { seen.add(k); q.push([nx, ny]); }
+    }
+  }
+  const near = (tx, ty, rad = 1) => {
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      if (seen.has((Math.floor(tx) + dx) + ',' + (Math.floor(ty) + dy))) return true;
+    }
+    return false;
+  };
+  for (const n of w.npcs) assert.ok(near(n.x, n.y, 1), `NPC ${n.name} at (${n.x},${n.y}) must be reachable`);
+  for (const c of w.chests) assert.ok(near(c.x, c.y, 1), `Chest at (${c.x},${c.y}) must be reachable`);
+  for (const s of w.signs) assert.ok(near(s.x, s.y, 1), `Sign at (${s.x},${s.y}) must be reachable`);
+  for (const e of w.entrances) assert.ok(near(e.x, e.y, Math.ceil(e.r)), `Entrance ${e.title} must be reachable`);
+  for (const h of w.herbs) assert.ok(seen.has(Math.floor(h.x) + ',' + Math.floor(h.y)), `Herb at (${h.x},${h.y}) must be reachable`);
+});
