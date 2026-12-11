@@ -173,20 +173,28 @@ function draw(now) {
   ctx.setTransform(zoom, 0, 0, zoom, -cx * zoom, -cy * zoom); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#0C0806'; ctx.fillRect(cx, cy, vw, vh);
   ctx.drawImage(IM.ground, 0, 0);
-  // wooden boardwalk connecting Old Fisher Ben's lake dock cleanly to the east sandy shore
+  // Seamless L-shaped wooden pier for Old Fisher Ben (replaces the disconnected dock cleanly)
   {
-    const dx = Math.round(46.0 * T), dy = Math.round(50.0 * T), dw = Math.round(2.7 * T), dh = Math.round(1.5 * T);
-    ctx.fillStyle = 'rgba(10,14,24,.32)'; ctx.fillRect(dx, dy + dh, dw, 4);
-    ctx.fillStyle = '#3A2418'; ctx.fillRect(dx - 1, dy - 1, dw + 2, dh + 2);
-    ctx.fillStyle = '#9A7A52'; ctx.fillRect(dx, dy, dw, dh);
-    ctx.fillStyle = '#B08F64'; ctx.fillRect(dx, dy, dw, 2);
-    ctx.fillStyle = '#6E5638';
-    for (let px = dx + 6; px < dx + dw - 2; px += 6) ctx.fillRect(px, dy, 1, dh);
-    // wooden posts at the corners
+    const vx = Math.round(44.6 * T), vy = Math.round(50.0 * T), vw2 = Math.round(1.8 * T), vh2 = Math.round(4.0 * T);
+    const hx = vx + vw2 - 1, hy = vy, hw = Math.round(2.45 * T), hh = Math.round(1.65 * T);
+    // Water shadow under both arms of the pier
+    ctx.fillStyle = 'rgba(10,14,24,.30)';
+    ctx.fillRect(vx + 2, vy + vh2, vw2, 3);
+    ctx.fillRect(hx, hy + hh, hw - 8, 3);
+    // Single unified dark wood outline around the whole L-shape (no inner seam)
     ctx.fillStyle = '#3A2418';
-    for (const [px, py] of [[dx + 2, dy - 2], [dx + dw - 6, dy - 2], [dx + 2, dy + dh - 2], [dx + dw - 6, dy + dh - 2]]) {
-      ctx.fillRect(px, py, 4, 5); ctx.fillStyle = '#6E5638'; ctx.fillRect(px + 1, py + 1, 2, 3); ctx.fillStyle = '#3A2418';
-    }
+    ctx.fillRect(vx - 1, vy - 1, vw2 + 2, vh2 + 2);
+    ctx.fillRect(hx, hy - 1, hw + 1, hh + 2);
+    // Unified wood fill
+    ctx.fillStyle = '#9A7A52';
+    ctx.fillRect(vx, vy, vw2, vh2);
+    ctx.fillRect(hx - 1, hy, hw + 1, hh);
+    // Matching plank seams every 6px (horizontal on main pier, vertical on shore walkway)
+    ctx.fillStyle = '#6E5638';
+    for (let py = vy + 6; py < vy + vh2; py += 6) ctx.fillRect(vx, py, vw2, 1);
+    for (let px = hx + 5; px < hx + hw; px += 6) ctx.fillRect(px, hy, 1, hh);
+    // Clean joint line only where the two plank directions meet
+    ctx.fillRect(hx, hy, 1, hh);
   }
   // things on the ground: water sparkles, loot, mines, shadows of falling meteors and boulders
   for (const p of parts) if (p.spark) { const a = Math.max(0, p.life / .7); ctx.fillStyle = `rgba(232,244,255,${a})`; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 1, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) + 2, 1, 1); }

@@ -184,11 +184,12 @@ def bridge(y0, xmin, xmax, rows=2):
         for x in range(x0, x1 + 1): blocked[y][x] = False; low[y][x] = False
 bridge(34, 56, 75)
 bridge(52, 56, 75)
-# dock on the lake + boardwalk connecting it to the east sandy shore
-G.rectangle([tx(44.6), tx(50), tx(46.4), tx(54)], fill='#9A7A52', outline='#3A2418')
+# seamless L-shaped wooden dock on the lake connected to the east sandy shore
+G.rectangle([tx(44.6), tx(50.0), tx(46.4), tx(54.0)], fill='#9A7A52', outline='#3A2418')
+G.rectangle([tx(46.4), tx(50.0), tx(48.85), tx(51.65)], fill='#9A7A52', outline='#3A2418')
+G.rectangle([tx(46.3), tx(50.05), tx(46.5), tx(51.6)], fill='#9A7A52')
 for y in range(tx(50), tx(54), 6): G.line([(tx(44.6), y), (tx(46.4), y)], fill='#6E5638')
-G.rectangle([tx(46.0), tx(50.0), tx(48.7), tx(51.5)], fill='#9A7A52', outline='#3A2418')
-for x in range(tx(46.2), tx(48.6), 6): G.line([(x, tx(50.0)), (x, tx(51.5))], fill='#6E5638')
+for x in range(tx(46.6), tx(48.85), 6): G.line([(x, tx(50.0)), (x, tx(51.65))], fill='#6E5638')
 for y in range(50, 54):
     for x in (45,): blocked[y][x] = False
 for (bx, by) in [(46, 50), (47, 50), (46, 51), (47, 51), (48, 51)]:
