@@ -55,7 +55,7 @@
       <div class="lobby-left">
         <div id="hero-list" class="hero-list"></div>
         <div class="panel color-panel">
-          <span class="label">Your color</span>
+          <span class="label">Team badge color</span>
           <div id="color-list" class="color-list"></div>
           <span id="color-note" class="muted small"></span>
         </div>
@@ -63,6 +63,7 @@
       <div class="hero-preview panel">
         <img id="preview-img" alt="" width="240" height="240">
         <span id="preview-name" class="preview-name"></span>
+        <button id="edit-avatar-btn" type="button" class="btn btn-small btn-teal">Customize avatar</button>
       </div>
       <div class="hero-details panel">
         <p id="hero-desc" class="hero-desc"></p>
@@ -100,6 +101,34 @@
     </div>
   </div>
 
+  <!-- Avatar Customizer modal (Multiplayer Lobby, shares look with Story Mode) -->
+  <div id="avatar-modal" class="settings-overlay hidden" role="dialog" aria-label="Customize avatar">
+    <div class="panel av-card">
+      <div class="av-head">
+        <h2>Customize Avatar</h2>
+        <div id="av-gtabs" class="av-gtabs">
+          <button type="button" class="av-gtab on" data-g="boy">Boy</button>
+          <button type="button" class="av-gtab" data-g="girl">Girl</button>
+        </div>
+      </div>
+      <div class="av-body">
+        <div class="av-left">
+          <canvas id="av-preview" width="156" height="168"></canvas>
+          <button id="av-rand" type="button" class="btn btn-small btn-outline">Randomize</button>
+          <p class="muted small av-note">Shared between Story Mode and Multiplayer.</p>
+        </div>
+        <div class="av-right">
+          <div id="av-cats" class="av-cats"></div>
+          <div id="av-opts" class="av-opts"></div>
+        </div>
+      </div>
+      <div class="av-foot">
+        <button id="av-cancel" type="button" class="btn btn-outline">Cancel</button>
+        <button id="av-done" type="button" class="btn btn-primary">Save avatar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 3. The dungeon -->
   <section id="game" class="screen hidden">
     <div id="game-canvas"></div>
@@ -117,6 +146,55 @@
 
   <!-- 5. End screen -->
   <section id="end" class="screen hidden"></section>
+
+  <!-- Global Fullscreen toggle button (Desktop & Mobile) -->
+  <button id="fs-btn" type="button" class="hud-pause-btn fs-btn" aria-label="Toggle fullscreen" title="Fullscreen">
+    <svg class="fs-enter-ico" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+    </svg>
+    <svg class="fs-exit-ico hidden" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+    </svg>
+  </button>
+
+  <!-- Real-time Crew Chat + WebRTC Voice Chat (active in Multiplayer rooms) -->
+  <div id="comms-voice-dock" class="comms-voice-dock hidden" aria-label="Voice chat">
+    <div class="comms-voice-row">
+      <button id="comms-voice-btn" type="button" class="hud-pause-btn comms-mic-btn" aria-label="Join voice chat" title="Join voice chat">
+        <svg class="mic-on-ico" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="mic-off-ico hidden" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span id="comms-vcount" class="comms-vcount hidden">0</span>
+      </button>
+      <button id="comms-vleave-btn" type="button" class="comms-vleave hidden" aria-label="Leave voice chat" title="Leave voice chat">✕</button>
+    </div>
+    <div id="comms-vpeers" class="comms-vpeers hidden"></div>
+  </div>
+
+  <aside id="comms-dock" class="comms-dock hidden" aria-label="Crew chat">
+    <div id="comms-feed" class="comms-feed" aria-live="polite"></div>
+    <div id="comms-panel" class="panel comms-panel hidden" role="region" aria-label="Crew chat">
+      <div class="comms-head">
+        <span>Crew Chat <small class="muted">· T</small></span>
+        <button id="comms-close" type="button" class="comms-x" aria-label="Close chat">✕</button>
+      </div>
+      <div id="comms-log" class="comms-log" aria-live="polite"></div>
+      <form id="comms-form" class="comms-form" autocomplete="off">
+        <input id="comms-input" type="text" maxlength="240" placeholder="Type a message… (Enter)">
+        <button type="submit" class="comms-send">Send</button>
+      </form>
+    </div>
+    <button id="comms-chat-btn" type="button" class="comms-chat-toggle" aria-expanded="false" title="Open chat (T)">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>Chat (T)</span>
+      <span id="comms-unread" class="comms-badge hidden">0</span>
+    </button>
+  </aside>
 
   <script src="config.js"></script>
   <script src="/vendor/phaser.min.js"></script>
@@ -156,10 +234,12 @@
   <script src="/shared/art/terrain.js"></script>
   <script src="/shared/icons.js"></script>
   <script src="js/prefs.js"></script>
+  <script src="js/cache.js"></script>
   <script src="js/music.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/net.js"></script>
   <script src="js/ui/menu.js"></script>
+  <script src="js/ui/avatar-ui.js"></script>
   <script src="js/ui/lobby.js"></script>
   <script src="js/ui/hud.js"></script>
   <script src="js/ui/guide.js"></script>
@@ -169,6 +249,7 @@
   <script src="js/ui/results.js"></script>
   <script src="js/ui/shop.js"></script>
   <script src="js/ui/touch.js"></script>
+  <script src="js/ui/comms.js"></script>
   <script src="js/titlebg.js"></script>
   <script src="js/main.js"></script>
 </body>

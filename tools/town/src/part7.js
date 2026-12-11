@@ -13,6 +13,15 @@ const ICONS = {
   scroll: pix(16, 16, (x) => { R_(x, O, 2, 2, 12, 12); R_(x, '#F4E6C0', 3, 3, 10, 10); R_(x, '#C8A86A', 3, 3, 10, 2); R_(x, '#C8A86A', 3, 11, 10, 2); for (const y of [6, 8]) R_(x, '#8A6A3A', 5, y, 6, 1); }),
   shard: pix(16, 16, (x) => { for (const [a, b, w] of [[7, 0, 2], [6, 1, 4], [5, 2, 6], [4, 3, 8], [3, 4, 10], [2, 5, 12], [2, 6, 12], [3, 7, 10], [3, 8, 10], [4, 9, 8], [4, 10, 8], [5, 11, 6], [6, 12, 4], [7, 13, 2]]) { R_(x, O, a - 1, b, w + 2, 1); } for (const [a, b, w] of [[7, 1, 2], [6, 2, 4], [5, 3, 6], [4, 4, 8], [3, 5, 10], [3, 6, 10], [4, 7, 8], [4, 8, 8], [5, 9, 6], [5, 10, 6], [6, 11, 4], [7, 12, 2]]) R_(x, '#E0509A', a, b, w, 1); for (const [a, b, w] of [[7, 2, 1], [6, 3, 2], [5, 4, 3], [4, 5, 3], [4, 6, 2]]) R_(x, '#FFB8E0', a, b, w, 1); R_(x, '#FFFFFF', 6, 3, 1, 1); R_(x, '#A02868', 8, 9, 2, 3); }),
   chest: pix(16, 16, (x) => { R_(x, O, 1, 4, 14, 11); R_(x, '#8A5A34', 2, 5, 12, 9); R_(x, '#B87A44', 2, 5, 12, 3); R_(x, '#F2C14E', 2, 8, 12, 1); R_(x, '#F2C14E', 7, 7, 2, 4); R_(x, '#FFF2A8', 7, 8, 1, 1); }),
+  mango: pix(16, 16, (x) => { DISC(x, O, 8, 9, 5); DISC(x, O, 6, 10, 4); DISC(x, '#F2A528', 8, 9, 4); DISC(x, '#F2A528', 6, 10, 3); DISC(x, '#FFD45E', 7, 8, 3); R_(x, '#FFF2A8', 6, 6, 2, 2); R_(x, '#C86020', 9, 11, 2, 2); R_(x, O, 7, 2, 5, 3); R_(x, '#5AA04A', 8, 3, 3, 2); R_(x, '#8CE05A', 9, 3, 2, 1); R_(x, '#6A4024', 7, 3, 1, 2); }),
+  stew: pix(16, 16, (x) => { R_(x, O, 1, 7, 14, 5); R_(x, O, 3, 12, 10, 2); R_(x, '#7A4A28', 2, 8, 12, 4); R_(x, '#5A3420', 4, 12, 8, 1); R_(x, '#B87A44', 2, 8, 12, 1); R_(x, '#D8602A', 3, 6, 10, 2); R_(x, '#F29A38', 4, 6, 8, 1); R_(x, '#FFF2A8', 5, 6, 2, 1); R_(x, '#8CE05A', 9, 6, 2, 1); R_(x, '#E8E4F0', 5, 3, 1, 2); R_(x, '#E8E4F0', 8, 2, 1, 3); R_(x, '#E8E4F0', 11, 3, 1, 2); }),
+  potpack: pix(16, 16, (x) => { for (const [bx, by, c1, c2] of [[1, 3, '#E55378', '#F8A0B8'], [9, 3, '#E55378', '#F8A0B8'], [5, 1, '#E58FB8', '#FFD0E6']]) { R_(x, O, bx + 1, by, 4, 3); R_(x, O, bx, by + 3, 6, 7); R_(x, '#8A5A34', bx + 2, by + 1, 2, 1); R_(x, '#C9C2D8', bx + 2, by + 2, 2, 2); R_(x, c1, bx + 1, by + 4, 4, 5); R_(x, c2, bx + 1, by + 4, 2, 2); } }),
+  charm: pix(16, 16, (x) => { R_(x, O, 6, 1, 4, 3); R_(x, '#C8902E', 7, 2, 2, 2); DISC(x, O, 8, 9, 5); DISC(x, '#F2C14E', 8, 9, 4); DISC(x, '#FFE68A', 7, 8, 2); R_(x, '#5EC8B8', 7, 8, 2, 2); R_(x, '#FFFFFF', 7, 8, 1, 1); R_(x, '#FFF2A8', 2, 4, 1, 3); R_(x, '#FFF2A8', 1, 5, 3, 1); R_(x, '#FFF2A8', 13, 3, 1, 3); R_(x, '#FFF2A8', 12, 4, 3, 1); }),
+  boots: pix(16, 16, (x) => { R_(x, O, 3, 2, 7, 9); R_(x, O, 3, 10, 11, 5); R_(x, '#8A5A34', 4, 3, 5, 8); R_(x, '#B87A44', 4, 3, 2, 7); R_(x, '#8A5A34', 4, 11, 9, 3); R_(x, '#5A3420', 4, 13, 9, 1); R_(x, '#F2C14E', 4, 5, 5, 1); R_(x, O, 9, 3, 5, 5); R_(x, '#FFF2A8', 10, 4, 3, 1); R_(x, '#FFE68A', 10, 5, 4, 1); R_(x, '#F2C14E', 10, 6, 2, 1); }),
+  vest: pix(16, 16, (x) => { R_(x, O, 2, 1, 12, 14); R_(x, '#120D0B', 6, 1, 4, 3); R_(x, '#6A7A9A', 3, 2, 10, 12); R_(x, '#8A9AB8', 3, 2, 4, 5); R_(x, '#4A5A7A', 9, 6, 4, 8); R_(x, '#120D0B', 6, 2, 4, 2); R_(x, '#F2C14E', 7, 4, 2, 10); R_(x, '#B87A44', 3, 10, 10, 2); R_(x, '#FFE68A', 7, 10, 2, 2); }),
+  tonic: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 4); DISC(x, O, 8, 10, 6); R_(x, '#F2C14E', 6, 1, 4, 2); R_(x, '#C9C2D8', 6, 3, 4, 2); DISC(x, '#3EA88E', 8, 10, 5); DISC(x, '#7EE8C8', 7, 9, 3); R_(x, '#FFFFFF', 5, 8, 2, 2); R_(x, '#FFE68A', 12, 3, 1, 3); R_(x, '#FFE68A', 11, 4, 3, 1); }),
+  whetstone: pix(16, 16, (x) => { for (let i = 0; i < 8; i++) { R_(x, O, 1 + i, 9 - i, 7, 5); } for (let i = 0; i < 7; i++) { R_(x, '#6E788A', 2 + i, 9 - i, 5, 3); R_(x, '#9AA4B8', 2 + i, 9 - i, 5, 1); } R_(x, '#C8D2E4', 6, 5, 4, 1); R_(x, '#FFFFFF', 8, 4, 2, 1); R_(x, '#FFD45E', 12, 9, 2, 2); R_(x, '#FFF2A8', 10, 12, 1, 1); R_(x, '#F28A1E', 13, 6, 1, 1); }),
+  tome: pix(16, 16, (x) => { R_(x, O, 2, 1, 12, 14); R_(x, '#2E4A8A', 3, 2, 10, 12); R_(x, '#3E6AB8', 4, 2, 8, 10); R_(x, '#F4E6C0', 4, 12, 9, 2); R_(x, '#F2C14E', 3, 2, 2, 12); R_(x, '#F2C14E', 6, 5, 4, 4); R_(x, '#FFE68A', 7, 6, 2, 2); R_(x, '#E5534B', 9, 12, 2, 3); }),
 };
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
 function skillIcon(role, slot) {
@@ -138,21 +147,23 @@ const delves = store.get('eldmere-delves', { runs: 0, floors: 0, best: 0, kills:
 function claimRewards() {
   let r = null;
   try { r = JSON.parse(localStorage.getItem('eldmere-rewards') || 'null'); } catch (e) { r = null; }
-  if (!r || (!r.gold && !r.xp)) return;
+  if (!r || (!r.gold && !r.xp && !r.floors)) return;
   try { localStorage.removeItem('eldmere-rewards'); } catch (e) { /* ignore */ }
   delves.runs += r.runs || 0; delves.floors += r.floors || 0; delves.best = Math.max(delves.best, r.best || 0); delves.kills += r.kills || 0;
   store.set('eldmere-delves', delves);
-  P.gold += r.gold; store.set('eldmere-gold', P.gold);
+  P.gold += r.gold || 0; store.set('eldmere-gold', P.gold);
+  // Persist story & errand progress immediately so closing or reloading before the dialog ends never repeats a stage.
+  const followUp = afterDelve(r);
   startGame();
   setTimeout(() => {
     fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: 1.4, c: [255, 214, 120], w: 24 }); burst(P.x, P.y - 20, '#FFE68A', 40, 170, .8); sfx.gift();
-    floats.push({ x: P.x, y: P.y - 60, text: `+${r.gold} gold`, c: '#F2C14E', life: 1.6, s: 1.6, vy: -30 });
-    gainXp(r.xp);
+    if (r.gold) floats.push({ x: P.x, y: P.y - 60, text: `+${r.gold} gold`, c: '#F2C14E', life: 1.6, s: 1.6, vy: -30 });
+    if (r.xp) gainXp(r.xp);
     const where = r.names && r.names.length ? r.names.join(', ') : 'the Deepwell';
     openDialog('Lolo Tomas', [
       `You came back from the Deepwell, apo! You made it through ${where}${r.runs ? ', and you cleared the whole dungeon!' : '.'}`,
-      `You brought home ${r.gold} gold and earned ${r.xp} XP. That is ${r.kills} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
-    ], () => afterDelve(r));
+      `You brought home ${r.gold || 0} gold and earned ${r.xp || 0} XP. That is ${r.kills || 0} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
+    ], followUp);
   }, 900);
 }
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') claimRewards(); });

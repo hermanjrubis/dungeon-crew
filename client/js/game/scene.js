@@ -79,7 +79,8 @@
 
     lookOf(p) {
       const L = DC.avatar.DEFAULT_LOOKS;
-      return (App.looks && App.looks[p.id]) || (p.id === App.me && App.myLook) || L[p.heroClass] || L.knight;
+      const fallback = window.AvatarUI ? AvatarUI.DEFAULT_LOOK() : (L[p.heroClass] || L.knight);
+      return (App.looks && App.looks[p.id]) || (p.id === App.me && (App.myLook || (window.AvatarUI && AvatarUI.savedLook()))) || fallback;
     }
 
     // A hero drawn with the avatar: the body plus the class weapon in its hand.
@@ -123,12 +124,16 @@
       const h = back || AV.hands[`${gender}|${fc}|${f}`] || AV.hands[`boy|${fc}|${f}`], piv = AV.wpiv[name];
       const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2;
       let ang = back ? back[2] : A.WIDLE[name][ix];
-      if (act) {
+      if (name === 'bow' && inHand) {
+        // bow sprite faces left (-x) with string on right (+x); +PI points the curved bow toward aim and string toward the archer
+        let th = p.aim; if (flip) th = Math.PI - th;
+        ang = th + Math.PI;
+      } else if (act) {
         const k = 1 - (act.until - time) / (act.until - act.at);
-        if (name === 'bow' || name === 'staff' || name === 'holy') {
+        if (name === 'staff' || name === 'holy') {
           // ranged: point the weapon where the shot went
           let th = p.aim; if (flip) th = Math.PI - th;
-          ang = name === 'bow' ? th : th + Math.PI / 2;
+          ang = th + Math.PI / 2;
         } else {
           const r = A.SWING[fc], e = name === 'hammer' ? k * k : 1 - Math.pow(1 - k, 3);
           ang = r[0] + (r[1] - r[0]) * e;

@@ -39,12 +39,20 @@
   }
 
   // A line for the results screen when this floor finishes a story step in Eldmere.
-  // `questJson` is the town's saved quest ('eldmere-quest2'); step 12 is "Defeat the Gloop Mother".
+  // `questJson` is the town's saved quest ('eldmere-quest2'); each chapter's boss step maps to its floor.
   const SHARD_STEP = 12;
+  const SHARD_STEPS = {
+    12: 'Sunken Cellar',
+    18: 'Fungal Caverns',
+    21: 'Molten Forge',
+    24: "Dragon's Roost",
+    27: 'Rot Warrens',
+    31: 'Crystal Wastes'
+  };
   function storyNote(floorName, questJson) {
     let q = null;
     try { q = JSON.parse(questJson); } catch (e) { return null; }
-    if (!q || q.i !== SHARD_STEP || floorName !== 'Sunken Cellar') return null;
+    if (!q || SHARD_STEPS[q.i] !== floorName) return null;
     return 'You found a Heart Shard! Take it to Guildmaster Maren in Eldmere.';
   }
 

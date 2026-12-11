@@ -116,7 +116,8 @@ kbd {
 .screen-sub, .res-sub { margin: 4px 0 0; color: var(--sand); font-size: 20px; }
 .how-to h2, .settings-card h2, .pause-card h2 { font-family: var(--pixel-title); font-size: 28px; color: var(--gold); text-transform: uppercase; text-shadow: 2px 2px 0 var(--iron-ink); }
 .code, .room-code { font-family: var(--pixel-title); color: var(--gold); }
-.hero-card-name, .skill-name, .item-name, .item-title { font-family: var(--pixel-title); text-transform: uppercase; font-size: 17px; letter-spacing: .02em; }
+.skill-name, .item-name, .item-title { font-family: var(--pixel-title); text-transform: uppercase; font-size: 17px; letter-spacing: .02em; }
+.hero-card-name { font-family: var(--pixel-title); text-transform: uppercase; font-size: 14px; letter-spacing: .01em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preview-name { font-family: var(--pixel-title); color: var(--gold); text-transform: uppercase; text-shadow: 2px 2px 0 var(--iron-ink); }
 .label { color: var(--gold) !important; font-family: var(--pixel); font-size: 20px; letter-spacing: 0; text-transform: none; }
 .eyebrow, .res-eyebrow, .stage-eyebrow { display: none !important; }   /* house rule: no eyebrow tags */

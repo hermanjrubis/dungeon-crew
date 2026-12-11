@@ -6,6 +6,7 @@ const http = require('http');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const { createHub } = require('./hub');
+const { createPersist, DEFAULT_PATH } = require('./persist');
 const { TICK_RATE } = require('../shared/data');
 
 const ROOT = path.join(__dirname, '..');
@@ -20,7 +21,7 @@ function debugFromEnv(env = process.env) {
   };
 }
 
-function createServer({ port = 3000 } = {}) {
+function createServer({ port = 3000, persistPath = null } = {}) {
   const app = express();
   app.use(express.static(path.join(ROOT, 'client')));
   app.use('/shared', express.static(path.join(ROOT, 'shared')));
@@ -29,7 +30,8 @@ function createServer({ port = 3000 } = {}) {
   });
 
   const httpServer = http.createServer(app);
-  const hub = createHub({ debug: debugFromEnv() });
+  const persist = persistPath ? createPersist(persistPath) : null;
+  const hub = createHub({ debug: debugFromEnv(), persist });
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   let nextId = 1;
 
@@ -53,6 +55,7 @@ function createServer({ port = 3000 } = {}) {
         hub, // for smoke scripts
         close: () => new Promise((done) => {
           clearInterval(loop);
+          hub.flushPersist();
           for (const ws of wss.clients) ws.terminate();
           wss.close(() => httpServer.close(() => done()));
         })
@@ -63,8 +66,11 @@ function createServer({ port = 3000 } = {}) {
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
-  createServer({ port }).then((s) => {
+  createServer({ port, persistPath: DEFAULT_PATH }).then((s) => {
     console.log(`Dungeon Crew is running: open http://localhost:${s.port}`);
+    const shutdown = () => { s.hub.flushPersist(); process.exit(0); };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
   });
 }
 

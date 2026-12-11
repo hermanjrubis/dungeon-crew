@@ -17,7 +17,7 @@ const LOOK_OPTIONS = {
 };
 const COLOR_FIELDS = ['hair_c', 'main', 'trim', 'acc_c', 'hat_c', 'skin', 'eye', 'pants', 'boots'];
 const FACES = ['down', 'up', 'left', 'right'];
-const TITLES = ['Gloopbane'];   // earned in the town story (Chapter 1: beat the Gloop Mother)
+const TITLES = ['Gloopbane', 'Sporebane', 'Crownbreaker', 'Dragonslayer', 'Wyrmbane', 'Heartkeeper'];   // earned in the town story (Chapters 1-6)
 const MAX_XY = 5000;          // the town is 2304 x 1536 pixels; this leaves room for bigger maps
 const MIN_GAP_MS = 60;        // at most ~16 position updates a second per player
 

@@ -452,16 +452,16 @@ kbd { border-radius: 0; border: 3px solid var(--frame-out); background: #2E2440;
 
 /* ---------- lobby layout: heroes in a 2-column grid so the list never spills into the footer ---------- */
 .lobby-body { flex-wrap: nowrap; align-items: stretch; }
-.lobby-left { width: clamp(420px, 27vw, 540px); flex-shrink: 0; min-height: 0; }
+.lobby-left { width: clamp(460px, 33vw, 560px); flex-shrink: 0; min-height: 0; }
 .hero-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.hero-list .hero-card, .hero-card { padding: 8px 10px; gap: 10px; min-width: 0; }
-.hero-card img { width: 48px; height: 48px; flex-shrink: 0; }
-.hero-card-name { font-size: 22px; }
-.hero-card-text { min-width: 0; }
-.hero-card-text > .small { font-size: 17px; line-height: 1.05; }
+.hero-list .hero-card, .hero-card { padding: 6px 8px; gap: 8px; min-width: 0; overflow: hidden; }
+.hero-card img { width: 46px; height: 46px; object-fit: contain; flex-shrink: 0; }
+.hero-card-name { font-size: 15px; line-height: 1.15; }
+.hero-card-text { min-width: 0; flex: 1; overflow: hidden; }
+.hero-card-text > .small { font-size: 15px; line-height: 1.1; }
 .color-panel { flex-shrink: 0; }
-.hero-preview { width: 300px; flex-shrink: 0; }
-.hero-preview img { width: min(240px, 100%); height: auto; }
+.hero-preview { width: clamp(240px, 20vw, 290px); flex-shrink: 0; }
+.hero-preview img { width: min(210px, 100%); height: auto; }
 .hero-details { min-width: 0; overflow: auto; }
 .lobby-bottom { flex-shrink: 0; }
 /* narrow windows: stack the columns and let the page scroll */
@@ -625,3 +625,141 @@ body.touch #game-canvas canvas { cursor: default; }
   body.touch .chat-menu kbd { display: none; }
 }
 body.touch .chat-head .muted { display: none; }
+
+/* Multiplayer Lobby Avatar Customizer & portraits */
+.team-avatar { image-rendering: pixelated; border: 2px solid #0B0810; background: #1A1424; flex: none; }
+#edit-avatar-btn { margin-top: 8px; }
+.av-card { width: 760px; max-width: calc(100vw - 28px); max-height: calc(100vh - 28px); display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+.av-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.av-head h2 { font-family: var(--pixel-title); font-size: 36px; margin: 0; text-shadow: 3px 3px 0 #0B0810; }
+.av-gtabs { display: flex; gap: 8px; }
+.av-gtab { font-family: inherit; font-size: 18px; padding: 6px 16px; border: 3px solid #0B0810; background: #2A2136; color: var(--text); cursor: pointer; }
+.av-gtab.on { background: var(--orange); color: #2A1406; }
+.av-body { display: grid; grid-template-columns: 196px 1fr; gap: 16px; min-height: 0; flex: 1; overflow: hidden; }
+.av-left { display: flex; flex-direction: column; align-items: center; gap: 10px; background: #17111F; padding: 14px; border: 2px solid #2E2440; }
+#av-preview { width: 156px; height: 168px; image-rendering: pixelated; background: radial-gradient(circle at 50% 62%, #2E2440, #120D1A); border: 2px solid #3A2F4D; }
+.av-note { text-align: center; margin: 0; }
+.av-right { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+.av-cats { display: flex; gap: 6px; flex-wrap: wrap; }
+.av-cats button { font-family: inherit; font-size: 16px; padding: 5px 12px; border: 2px solid #0B0810; background: #2A2136; color: var(--text); cursor: pointer; }
+.av-cats button.on { background: var(--teal); color: #08211D; }
+.av-opts { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; max-height: 360px; }
+.av-row { display: flex; flex-direction: column; gap: 6px; }
+.av-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-ic { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; min-width: 60px; border: 2px solid #2E2440; background: #17111F; color: var(--text); font-family: inherit; font-size: 13px; cursor: pointer; }
+.av-ic canvas { image-rendering: pixelated; width: 42px; height: 42px; object-fit: contain; }
+.av-ic.tall canvas { width: 42px; height: 58px; }
+.av-ic.on { border-color: var(--orange); background: #2E2238; }
+.av-sw { width: 28px; height: 28px; border: 2px solid #0B0810; cursor: pointer; padding: 0; }
+.av-sw.on { outline: 2px solid #FFF0D6; outline-offset: 2px; }
+.av-foot { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 10px; }
+@media (max-width: 640px) { .av-body { grid-template-columns: 1fr; } .av-left { flex-direction: row; justify-content: center; } #av-preview { width: 104px; height: 112px; } }
+
+/* Top Voice Mic icon dock (sits right beside Quick Chat in-game, and top-right in lobby/shop) */
+.comms-voice-dock {
+  position: fixed; top: 82px; right: 36px; z-index: 66;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none;
+}
+.comms-voice-dock.in-game { top: 12px; right: 412px; }
+.comms-voice-dock.hidden { display: none !important; }
+.comms-voice-dock > * { pointer-events: auto; }
+.comms-voice-row { display: flex; align-items: center; gap: 6px; }
+.comms-mic-btn {
+  position: relative !important; top: auto !important; right: auto !important;
+  width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0;
+}
+.comms-mic-btn.active { color: #7EE8C8 !important; filter: drop-shadow(0 0 8px rgba(63,200,216,.65)); }
+.comms-mic-btn.muted-on { color: #FF8A7A !important; filter: drop-shadow(0 0 8px rgba(224,68,46,.65)); }
+.comms-vcount {
+  position: absolute; right: -4px; bottom: -4px; min-width: 18px; height: 18px; padding: 0 3px;
+  background: #3FC8D8; color: #08211D; border: 2px solid #120D0B; font-family: var(--pixel-title);
+  font-size: 11px; line-height: 14px; text-align: center;
+}
+.comms-vleave {
+  width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  background: #5A1E1B; border: 2px solid #120D0B; color: #FFD0C8; font-size: 13px; cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0,0,0,.5);
+}
+.comms-vleave:hover { filter: brightness(1.15); }
+.comms-vpeers { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 220px; pointer-events: none !important; }
+.comms-vpeer {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+  background: rgba(20,14,11,.88); border: 2px solid #4A3D34; color: #FFF0D6; font-size: 14px;
+  transition: border-color .1s, box-shadow .1s;
+}
+.comms-vpeer.speaking { border-color: #7BC95A; box-shadow: 0 0 10px rgba(123,201,90,.6); }
+.comms-vpeer.muted-peer { opacity: .65; }
+.comms-vdot { width: 8px; height: 8px; display: inline-block; border: 1px solid #120D0B; }
+
+/* Dedicated optimized Chat Feed + T-to-open Chat Box (bottom-left, never blocks hotbar or aim) */
+.comms-dock {
+  position: fixed; left: 16px; bottom: 88px; z-index: 65;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  width: 320px; max-width: calc(100vw - 32px); pointer-events: none;
+}
+.comms-dock.in-game { bottom: 20px; }
+.comms-dock.hidden { display: none !important; }
+.comms-feed {
+  width: 100%; display: flex; flex-direction: column; gap: 3px; pointer-events: none;
+  transition: opacity .5s ease;
+}
+.comms-feed.faded { opacity: .38; }
+.comms-fline {
+  padding: 3px 8px; background: rgba(14,10,8,.68); border-left: 3px solid #7A6656;
+  color: #FFF0D6; font-size: 15px; line-height: 1.2; text-shadow: 1px 1px 0 #000;
+  word-break: break-word;
+}
+.comms-fline.system { color: #B39C80; font-size: 14px; border-left-color: #4A3D34; }
+.comms-chat-toggle {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; background: rgba(24,18,14,.85); border: 2px solid #4A3D34; color: #D8C3A6;
+  font-family: var(--pixel); font-size: 15px; cursor: pointer; box-shadow: 0 2px 0 rgba(0,0,0,.45);
+}
+.comms-chat-toggle:hover { border-color: var(--gold); color: #FFF0D6; }
+.comms-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px;
+  background: #E0442E; color: #FFF0D6; font-size: 12px; line-height: 1; border: 2px solid #120D0B;
+}
+.comms-panel {
+  pointer-events: auto; width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px !important;
+}
+.comms-head { display: flex; align-items: center; justify-content: space-between; font-family: var(--pixel-title); font-size: 15px; color: var(--gold); text-transform: uppercase; }
+.comms-x { background: #2A211C; border: 2px solid #4A3D34; color: #FFF0D6; cursor: pointer; font-size: 14px; padding: 2px 7px; }
+.comms-log { height: 168px; overflow-y: auto; background: rgba(14,10,8,.92); border: 2px solid #4A3D34; padding: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 16px; line-height: 1.25; }
+.comms-msg { word-break: break-word; color: #FFF0D6; }
+.comms-msg.system { color: #B39C80; font-style: italic; font-size: 14px; }
+.comms-time { color: #7A6656; font-size: 13px; }
+.comms-form { display: flex; gap: 6px; }
+.comms-form input {
+  flex: 1; min-width: 0; height: 34px; padding: 0 8px; background: #0E0A08; color: #FFF0D6;
+  border: 2px solid #4A3D34; font-family: var(--pixel); font-size: 16px;
+}
+.comms-form input:focus { outline: none; border-color: #F2B33D; }
+.comms-send {
+  font-family: var(--pixel-title); font-size: 13px; text-transform: uppercase; padding: 0 12px;
+  background: #F28A1E; color: #2A1404; border: 2px solid #120D0B; cursor: pointer;
+}
+.comms-send:hover { filter: brightness(1.1); }
+@media (max-height: 520px) {
+  .comms-voice-dock.in-game { top: 6px; right: 286px; }
+  .comms-mic-btn { width: 38px; height: 38px; }
+}
+@media (max-width: 640px) { .comms-dock { left: 10px; width: 260px; } }
+
+/* Global Fullscreen toggle button (Desktop & Mobile) */
+.fs-btn {
+  position: fixed !important; top: 14px; right: 14px; z-index: 66;
+  width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; padding: 0;
+}
+.fs-btn.hidden { display: none !important; }
+.fs-btn.fs-on { color: #F2B33D !important; }
+.fs-btn.in-lobby { top: 82px; right: 92px; }
+.fs-btn.in-game { top: 12px; right: 468px; }
+.fs-btn.in-town { top: auto; right: auto; bottom: 14px; left: 14px; }
+@media (max-height: 520px) {
+  .fs-btn { width: 38px; height: 38px; }
+  .fs-btn.in-game { top: 6px; right: 332px; }
+  .fs-btn.in-town { top: auto; right: auto; bottom: 10px; left: 10px; }
+}

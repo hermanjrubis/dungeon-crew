@@ -45,7 +45,10 @@ function reachable(grid, start) {
 }
 
 function tryBuild(recipe, rng) {
-  const grid = recipe.shape.map((r) => [...r]);
+  const baseShape = Array.isArray(recipe.shapes) && recipe.shapes.length
+    ? recipe.shapes[Math.floor(rng() * recipe.shapes.length)]
+    : recipe.shape;
+  const grid = baseShape.map((r) => [...r]);
   const h = grid.length;
   const w = grid[0].length;
   const entry = find(grid, 'e')[0];
@@ -69,15 +72,21 @@ function tryBuild(recipe, rng) {
     bridge = { tx: rx, stops };
   }
   // Flame-jet nozzles sit in the top and bottom walls (taking turns), at
-  // least 2 columns apart and away from the entrance and door columns.
+  // least 2 columns apart, away from the entrance and door columns, and facing open floor.
   if (recipe.jets) {
-    let cols = [];
-    for (let x = 4; x <= w - 5; x++) cols.push(x);
+    const used = [];
     for (let i = 0; i < recipe.jets; i++) {
+      const top = i % 2 === 0;
+      const wallY = top ? 0 : h - 1;
+      const insideY = top ? 1 : h - 2;
+      const cols = [];
+      for (let x = 4; x <= w - 5; x++) {
+        if (grid[insideY][x] === 'f' && used.every((u) => Math.abs(u - x) >= 2)) cols.push(x);
+      }
       if (!cols.length) return null;
       const x = cols[Math.floor(rng() * cols.length)];
-      grid[i % 2 === 0 ? 0 : h - 1][x] = 'j';
-      cols = cols.filter((c) => Math.abs(c - x) >= 2);
+      grid[wallY][x] = 'j';
+      used.push(x);
     }
   }
   const free = (x, y) => y >= 0 && y < h && x >= 0 && x < w && grid[y][x] === 'f' && !keep.has(x + ',' + y);

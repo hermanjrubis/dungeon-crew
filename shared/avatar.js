@@ -60,7 +60,8 @@
   }
 
   // Where the weapon rests when not attacking, by facing (radians).
-  const WIDLE = { sword: [0.35, 0.5, -0.35], wrench: [0.35, 0.5, -0.35], hammer: [0.55, 0.75, -0.55], staff: [0.1, 0.15, -0.1], holy: [0.1, 0.15, -0.1], bow: [0, 0, 0] };
+  // Bow sprite is drawn with its curved limbs on the left (-x) and string on the right (+x), so +PI points it forward.
+  const WIDLE = { sword: [0.35, 0.5, -0.35], wrench: [0.35, 0.5, -0.35], hammer: [0.55, 0.75, -0.55], staff: [0.1, 0.15, -0.1], holy: [0.1, 0.15, -0.1], bow: [Math.PI + 0.9, Math.PI, Math.PI / 2] };
   // The arc of a melee swing, by facing: from, to.
   const SWING = { down: [-0.5, 3.1], side: [-1.3, 2.6], up: [0.5, -3.0] };
   // Where a weapon rests on the back while walking (x, y on the 32x46 layer, angle), per facing.

@@ -12,9 +12,15 @@ const NPC_LOOKS = {
   'Old Fisher Ben': { gender: 'boy', hair: 'short', hair_c: '#9A9AA8', beard: true, eyes: 'sleepy', fit: 'hoodie', main: '#3E6AB8', trim: '#E8C26A', pants: '#3A3452', boots: '#2A2230', skin: '#E3AE82', eye: '#3A2A1E', acc: 'none', hat: 'beanie', hat_c: '#C8302A' },
   'Wandering Delver': { gender: 'boy', hair: 'wolf', hair_c: '#1E1A22', eyes: 'sharp', fit: 'ranger', main: '#4A3A2A', trim: '#8A5A34', pants: '#2A2A34', boots: '#2A2230', skin: '#C98E62', eye: '#C8452E', acc: 'cape', acc_c: '#3A3446', hat: 'hood', hat_c: '#3A3446' },
 };
-const WIDLE = { sword: [.35, .5, -.35], wrench: [.35, .5, -.35], hammer: [.55, .75, -.55], staff: [.1, .15, -.1], holy: [.1, .15, -.1], bow: [0, 0, 0] };
+const WIDLE = { sword: [.35, .5, -.35], wrench: [.35, .5, -.35], hammer: [.55, .75, -.55], staff: [.1, .15, -.1], holy: [.1, .15, -.1], bow: [Math.PI + 0.9, Math.PI, Math.PI / 2] };
 function weaponAngle(wn, fc, flip, an = P.anim) {
   const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2;
+  if (wn === 'bow') {
+    // bow sprite faces left (-x) with string on right (+x); +PI points the curved limbs toward the target and string toward the archer
+    const aim = an ? an.a : (mouseAim() ?? P.lastAim ?? FACE_A[P.face]);
+    let th = aim; if (flip) th = Math.PI - th;
+    return th + Math.PI;
+  }
   if (!an || an.kind === 'punch') return WIDLE[wn][ix];
   const p = 1 - an.t / an.dur;
   if (an.kind === 'swing' || an.kind === 'smash') {
@@ -22,7 +28,7 @@ function weaponAngle(wn, fc, flip, an = P.anim) {
     return r[0] + (r[1] - r[0]) * e;
   }
   let th = an.a; if (flip) th = Math.PI - th;
-  return wn === 'bow' ? th : th + Math.PI / 2;
+  return th + Math.PI / 2;
 }
 function drawWeapon(name, g, fc, f, ang) {
   const h = handAt(g, fc, f), [i, px, py] = AV.wpiv[name];
@@ -106,12 +112,15 @@ function drawFx(now) {
         ctx.globalAlpha = (1 - p) * .5; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
       }
       if (e.k === 'slash') {
-        const span = e.big ? 3.4 : 2.7, grow = Math.min(1, p * 3), a0 = e.a - span / 2, a1 = a0 + span * grow, fade = 1 - p;
-        for (const [w, al, col, dr] of [[12, .25, c, 0], [7, .55, c, 1], [3, .9, '255,255,255', 2]]) {
-          ctx.globalAlpha = al * fade; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = w * (e.big ? 1.3 : 1);
-          ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r + dr, (e.r + dr) * .8, 0, Math.max(a0, a1 - span * .75), a1); ctx.stroke();
+        const span = e.big ? 2.6 : 2.2, half = span / 2, dir = e.flip ? -1 : 1;
+        const head = e.a + dir * (-half + span * Math.min(1, p * 1.6));
+        const tail = e.a + dir * (-half + span * Math.max(0, p * 1.6 - .75));
+        const a0 = Math.min(head, tail), a1 = Math.max(head, tail), fade = Math.min(1, (1 - p) * 1.6);
+        for (const [w, al, col, dr] of [[10, .24, c, 0], [5.5, .65, c, -1], [2, .95, '255,255,255', -2]]) {
+          ctx.globalAlpha = al * fade; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = w * (e.big ? 1.25 : 1);
+          ctx.beginPath(); ctx.ellipse(e.x, e.y, Math.max(4, e.r + dr), Math.max(4, (e.r + dr) * .85), 0, a0, a1); ctx.stroke();
         }
-        drawGlow(e.c, e.x + Math.cos(a1) * e.r, e.y + Math.sin(a1) * e.r * .8, e.big ? 22 : 14, fade);
+        drawGlow(e.c, e.x + Math.cos(head) * e.r, e.y + Math.sin(head) * e.r * .85, e.big ? 20 : 12, fade);
       }
       if (e.k === 'beam') {
         const w = e.w * (1 - p * .6) * (1 + Math.sin(now / 40) * .08); ctx.globalAlpha = p < .15 ? p / .15 : 1 - (p - .15) / .85;
@@ -122,10 +131,17 @@ function drawFx(now) {
     for (const s of shots) {
       if (s.delay > 0) continue; const c = s.c || RC;
       for (let j = 0; j < s.trail.length; j++) { const t = s.trail[j], k = (j + 1) / s.trail.length; if (s.kind === 'rock' || s.kind === 'boulder') continue; drawGlow(c, t.x, t.y, (s.kind === 'fireball' ? 14 : s.kind === 'meteor' ? 16 : 7) * k, .5 * k); }
-      if (s.kind === 'arrow' || s.kind === 'fall' || s.kind === 'tbolt') {
-        const a = Math.atan2(s.vy, s.vx), L = s.kind === 'tbolt' ? 6 : 12; drawGlow(c, s.x, s.y, 10, .7, false);
-        ctx.globalAlpha = 1; ctx.strokeStyle = s.kind === 'tbolt' ? '#FFE6A0' : '#F4F0E0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - Math.cos(a) * L, s.y - Math.sin(a) * L); ctx.lineTo(s.x, s.y); ctx.stroke();
-        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
+      if (s.kind === 'arrow' || s.kind === 'fall') {
+        const a = Math.atan2(s.vy, s.vx), cx = Math.cos(a), cy = Math.sin(a), L = 12;
+        drawGlow([191, 240, 138], s.x, s.y, 10, .45, false);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#E9E4D4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - cx * L, s.y - cy * L); ctx.lineTo(s.x + cx * 3, s.y + cy * 3); ctx.stroke();
+        ctx.fillStyle = '#8CE05A'; ctx.beginPath(); ctx.moveTo(s.x - cx * L, s.y - cy * L); ctx.lineTo(s.x - cx * (L + 4) - cy * 3, s.y - cy * (L + 4) + cx * 3); ctx.lineTo(s.x - cx * (L + 4) + cy * 3, s.y - cy * (L + 4) - cx * 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x + cx * 1 - cy * 2.5, s.y + cy * 1 + cx * 2.5); ctx.lineTo(s.x + cx * 1 + cy * 2.5, s.y + cy * 1 - cx * 2.5); ctx.closePath(); ctx.fill();
+      }
+      if (s.kind === 'tbolt') {
+        drawGlow([242, 193, 78], s.x, s.y, 8, .75, false);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#FFF1B8'; ctx.beginPath(); ctx.arc(s.x, s.y, 2, 0, 7); ctx.fill();
       }
       if (s.kind === 'bolt') { drawGlow(c, s.x, s.y, 16, 1); ctx.globalAlpha = 1; ctx.fillStyle = '#FFF6D0'; ctx.fillRect(s.x - 2, s.y - 2, 4, 4); }
       if (s.kind === 'orb') { const pu = 1 + Math.sin(now / 60) * .15; drawGlow(c, s.x, s.y, 18 * pu, 1); ctx.globalAlpha = 1; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, 7); ctx.fill(); }
@@ -212,8 +228,12 @@ function draw(now) {
     if (s.pot) { drawPot(s.pot); continue; }
     if (s.gad) { drawGadget(s.gad, now); continue; }
     if (s.shot) {
-      const r = s.shot, h = r.h || 0, sz = r.kind === 'boulder' ? 7 : 4; ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y - h)); ctx.rotate(r.spin || r.t * 10 || 0);
-      ctx.fillStyle = '#1A1424'; ctx.fillRect(-sz - 1, -sz - 1, sz * 2 + 2, sz * 2 + 2); ctx.fillStyle = '#8A8498'; ctx.fillRect(-sz, -sz, sz * 2, sz * 2); ctx.fillStyle = '#B8B2C8'; ctx.fillRect(-sz, -sz, sz, sz); ctx.fillStyle = '#5EC88A'; ctx.fillRect(-1, -1, 2, 2);
+      const r = s.shot, h = r.h || 0, rad = r.kind === 'boulder' ? 9 : 5; ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y - h));
+      ctx.fillStyle = '#120D0B'; ctx.beginPath(); ctx.arc(0, 0, rad + 1, 0, 7); ctx.fill();
+      ctx.fillStyle = r.kind === 'boulder' ? '#6E5A44' : '#7A6248'; ctx.beginPath(); ctx.arc(0, 0, rad, 0, 7); ctx.fill();
+      ctx.fillStyle = r.kind === 'boulder' ? '#8C7356' : '#A58A6A'; ctx.beginPath(); ctx.arc(-rad * .3, -rad * .3, rad * .45, 0, 7); ctx.fill();
+      if (r.kind === 'boulder') { ctx.strokeStyle = '#3E2A19'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(r.spin || 0) * (rad - 1), Math.sin(r.spin || 0) * (rad - 1)); ctx.stroke(); }
+      else { ctx.fillStyle = '#5EC88A'; ctx.fillRect(1, 1, 2, 2); }
       ctx.restore(); continue;
     }
     ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y - 1, 9, 3.5, 0, 0, 7); ctx.fill();

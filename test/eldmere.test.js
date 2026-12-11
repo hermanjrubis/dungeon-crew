@@ -37,10 +37,20 @@ test('negative or missing gold never takes gold away', () => {
   assert.strictEqual(R.floorReward(results({ players: [{ id: 'a' }] }), 'a').gold, 0);
 });
 
-test('clearing the Sunken Cellar during Chapter 1 tells you that you found the first Heart Shard', () => {
+test('clearing a chapter floor during its boss step tells you that you found a Heart Shard', () => {
   const quest = (i) => JSON.stringify({ i, n: 0 });
-  assert.match(R.storyNote('Sunken Cellar', quest(12)), /Heart Shard/);
-  assert.strictEqual(R.storyNote('Sunken Cellar', quest(11)), null);   // not on that step yet
+  const expected = [
+    [12, 'Sunken Cellar'],
+    [18, 'Fungal Caverns'],
+    [21, 'Molten Forge'],
+    [24, "Dragon's Roost"],
+    [27, 'Rot Warrens'],
+    [31, 'Crystal Wastes']
+  ];
+  for (const [step, floor] of expected) {
+    assert.match(R.storyNote(floor, quest(step)), /Heart Shard/, `step ${step} (${floor})`);
+    assert.strictEqual(R.storyNote(floor, quest(step - 1)), null, `not on step ${step} yet`);
+  }
   assert.strictEqual(R.storyNote('Fungal Caverns', quest(12)), null);
   assert.strictEqual(R.storyNote('Sunken Cellar', null), null);         // never opened Eldmere
   assert.strictEqual(R.storyNote('Sunken Cellar', '{broken'), null);

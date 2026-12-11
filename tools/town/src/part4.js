@@ -82,14 +82,32 @@ function explode(x, y, rad, mult, c, o = {}) {
   for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - x, m.y - 8 - y); if (d < rad) hitMob(m, mult * (1 - d / rad * .4), { a: Math.atan2(m.y - y, m.x - x), kb: 220, c, stun: o.stun }); }
 }
 function shoot(kind, a, o) {
-  const h = handWorld(), sp = o.sp || 400;
-  shots.push({ kind, x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
+  const h = handWorld(), sp = o.sp || 400, fwd = kind === 'arrow' ? 6 : 0;
+  shots.push({ kind, x: h.x + Math.cos(a) * fwd, y: h.y + Math.sin(a) * fwd, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
 }
 function handWorld() { const g = LOOK.gender, fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(g, fc, 3); const hx = P.face === 'left' ? 32 - h[0] : h[0]; return { x: P.x - 16 + hx, y: P.y - 44 + h[1] }; }
 // After an attack the weapon stays in hand for a moment (P.stance), then goes back on the back.
-function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; P.stance = 1.4; }
-function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; P.stance = 1.4; }
+function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; P.lastAim = a; P.stance = 1.4; }
+function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; P.lastAim = a; P.stance = 1.4; }
 function slashFx(a, r, c, big) { fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: r * .78, t: 0, life: big ? .24 : .18, c, big }); }
+function aimSpot(a, reach) {   // cursor world point clamped to reach (matches dungeon landingSpot)
+  if (mouseAt && !touch) {
+    const w = toWorld(mouseAt.x, mouseAt.y), dx = w.x - P.x, dy = w.y - (P.y - 10), d = Math.hypot(dx, dy);
+    const k = d > reach ? reach / d : 1;
+    return { x: P.x + dx * k, y: P.y - 10 + dy * k };
+  }
+  const m = nearestMob(null);
+  return m && Math.hypot(m.x - P.x, m.y - P.y) < reach ? { x: m.x, y: m.y } : { x: P.x + Math.cos(a) * reach * .6, y: P.y + Math.sin(a) * reach * .6 };
+}
+function moveAngle(fallback) {   // current WASD / joystick direction (matches dungeon moveDir)
+  let vx = 0, vy = 0;
+  if (keys['a'] || keys['arrowleft']) vx -= 1;
+  if (keys['d'] || keys['arrowright']) vx += 1;
+  if (keys['w'] || keys['arrowup']) vy -= 1;
+  if (keys['s'] || keys['arrowdown']) vy += 1;
+  if (joy && Math.hypot(joy.dx, joy.dy) > 12) { vx = joy.dx; vy = joy.dy; }
+  return vx || vy ? Math.atan2(vy, vx) : fallback;
+}
 
 // ---------------- attacks: what your weapon does
 function attack(aimA) {
@@ -104,22 +122,20 @@ function attack(aimA) {
   }
   P.cds.a = R.cd[0];
   if (P.role === 'knight') {
-    P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; P.comboT = .8; const fin = P.combo === 2;
-    swingAnim(a, fin ? .26 : .2); slashFx(a, R.melee + (fin ? 10 : 0), R.c, fin); sfx.swing();
-    if (fin) { P.kx += Math.cos(a) * 120; P.ky += Math.sin(a) * 120; shakeIt(.1, 2); }
-    melee(a, R.melee + (fin ? 10 : 0), fin ? 1.7 : 1, { kb: fin ? 280 : 140, arc: fin ? 1.6 : 1.3 });
+    P.combo = (P.combo + 1) % 2;
+    swingAnim(a, .2); fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: R.melee * .82, t: 0, life: .18, c: [242, 179, 61], big: false, flip: P.combo === 1 }); sfx.swing();
+    melee(a, R.melee, 1.05, { kb: 160, arc: 1.35, c: [242, 179, 61] });
   } else if (P.role === 'engineer') {
-    swingAnim(a, .18); slashFx(a, R.melee, R.c, false); sfx.clank(); melee(a, R.melee, .9, { kb: 130 });
+    swingAnim(a, .18); fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: R.melee * .78, t: 0, life: .18, c: [242, 193, 78], big: false }); sfx.clank(); melee(a, R.melee, .95, { kb: 130, c: [242, 193, 78] });
     for (let i = 0; i < 4; i++) parts.push({ x: P.x + Math.cos(a) * 24, y: P.y - 16 + Math.sin(a) * 18, vx: rnd(-80, 80), vy: rnd(-120, -40), life: .35, c: '#FFE6A0', g: 300, glow: true });
   } else if (P.role === 'warden') {
-    swingAnim(a, .28, 'smash'); sfx.thud(); shakeIt(.1, 2);
-    melee(a, R.melee, 1.1, { kb: 220 });
-    const hx = P.x + Math.cos(a) * 20, hy = P.y - 6 + Math.sin(a) * 14;
-    fx.push({ k: 'ring', x: hx, y: hy, r0: 4, r1: 24, t: 0, life: .3, c: R.c, w: 3, flat: true });
-    shots.push({ kind: 'rock', x: hx, y: hy - 4, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, a, life: .8, dmg: .7, r: 6, trail: [], hit: new Set(), pierce: true, spin: 0, delay: .08 });
-  } else if (P.role === 'archer') { castAnim(a, .18); shoot('arrow', a, { sp: 600, dmg: .9, life: .55, r: 5 }); sfx.arrow(); }
-  else if (P.role === 'mage') { castAnim(a, .22); shoot('bolt', a, { sp: 440, dmg: 1, life: .65, r: 6 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
-  else if (P.role === 'cleric') { castAnim(a, .22); shoot('orb', a, { sp: 280, dmg: .85, life: 1.2, r: 6, homing: true }); sfx.chime(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
+    swingAnim(a, .24, 'smash'); sfx.thud(); shakeIt(.08, 1.5);
+    const hx = P.x + Math.cos(a) * 18, hy = P.y - 10 + Math.sin(a) * 14;
+    fx.push({ k: 'ring', x: hx, y: hy + 4, r0: 4, r1: 20, t: 0, life: .25, c: [165, 138, 106], w: 3, flat: true });
+    shots.push({ kind: 'rock', x: hx, y: hy, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, a, life: .75, dmg: 1.05, r: 7, trail: [], hit: new Set(), pierce: false, spin: 0, kb: 180, c: [165, 138, 106] });
+  } else if (P.role === 'archer') { castAnim(a, .18); shoot('arrow', a, { sp: 600, dmg: .95, life: .55, r: 5, c: [140, 224, 90] }); sfx.arrow(); }
+  else if (P.role === 'mage') { castAnim(a, .22); shoot('bolt', a, { sp: 440, dmg: 1.05, life: .65, r: 6, c: [242, 165, 65] }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: [242, 165, 65] }); }
+  else if (P.role === 'cleric') { castAnim(a, .22); shoot('orb', a, { sp: 320, dmg: .9, life: .85, r: 6, c: [255, 228, 138] }); sfx.chime(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: [255, 228, 138] }); }
 }
 
 // ---------------- skills (Q) and specials (F)
@@ -131,52 +147,66 @@ function skill(slot, aimA) {
   const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
   shout(R.sk[q ? 1 : 2] + '!');
   switch (P.role + (q ? 'Q' : 'F')) {
-    case 'knightQ': P.dash = { t: .2, a, sp: 430, hit: new Set() }; P.inv = Math.max(P.inv, .3); swingAnim(a, .2); sfx.dash(); break;
-    case 'knightF':
-      P.taunt = 5; sfx.thud(); shakeIt(.25, 3);
-      fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 140, r1: 10, t: 0, life: .45, c: [255, 120, 80], w: 4, flat: true }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 60, t: 0, life: .3, c: R.c });
-      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 150) { const aa = Math.atan2(P.y - m.y, P.x - m.x); m.kx = Math.cos(aa) * 220; m.ky = Math.sin(aa) * 220; m.angry = true; } }
+    case 'knightQ': {   // Shield Bash: blue-white arc shockwave, push back + stun 1s (matches dungeon)
+      swingAnim(a, .24); fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: 54, t: 0, life: .25, c: [184, 208, 255], big: true }); sfx.thud(); shakeIt(.15, 2.5);
+      fx.push({ k: 'flash', x: P.x + Math.cos(a) * 26, y: P.y - 14 + Math.sin(a) * 18, r: 30, t: 0, life: .22, c: [184, 208, 255] });
+      burst(P.x + Math.cos(a) * 26, P.y - 14 + Math.sin(a) * 18, '#B8D0FF', 12, 120, .35);
+      if (melee(a, 58, 1.3, { stun: 1, kb: 320, arc: 1.05, c: [184, 208, 255] })) sfx.stun();
       break;
-    case 'archerQ': {
-      const m = nearestMob(null), tgt = m && Math.hypot(m.x - P.x, m.y - P.y) < 240 ? { x: m.x, y: m.y } : { x: P.x + Math.cos(a) * 110, y: P.y + Math.sin(a) * 90 };
-      zones.push({ k: 'rain', x: tgt.x, y: tgt.y, t: 0, life: 1.5, every: 0, c: R.c }); castAnim(-Math.PI / 2, .3); sfx.arrow(); break;
     }
-    case 'archerF': {
-      const away = a + Math.PI; P.roll = { t: .34, dur: .34, a: away, sp: 300, fired: false, aim: a }; P.inv = Math.max(P.inv, .4); sfx.dash(); break;
+    case 'knightF':   // Taunt: 3 expanding gold-orange rings, aggro nearby monsters for 3s (matches dungeon)
+      P.taunt = 3; sfx.thud(); shakeIt(.2, 2.5);
+      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 12, r1: 150, t: -i * .12, life: .55, c: [242, 165, 65], w: 4, flat: true });
+      burst(P.x, P.y - 12, '#F2A541', 14, 130, .4);
+      for (const m of mobs) { if (!m.dead && Math.hypot(m.x - P.x, m.y - P.y) < 180) { m.angry = true; floats.push({ x: m.x, y: m.y - 34, text: '!', c: '#F2A541', life: .9, s: 1.4, vy: -22 }); } }
+      break;
+    case 'archerQ': {   // Arrow Rain: 2s storm in a teal ring where you aim (matches dungeon)
+      const tgt = aimSpot(a, 220);
+      zones.push({ k: 'rain', x: tgt.x, y: tgt.y, t: 0, life: 2, every: 0, c: [94, 200, 184] }); castAnim(a, .28); sfx.arrow(); break;
     }
-    case 'mageQ': castAnim(a, .3); shoot('fireball', a, { sp: 300, dmg: 2.2, life: 1, r: 9, explode: 54 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 26, t: 0, life: .2, c: R.c }); break;
-    case 'mageF': castAnim(-Math.PI / 2, .4); zones.push({ k: 'meteors', x: P.x, y: P.y, t: 0, life: 1.9, every: 0, n: 0, c: R.c }); fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .6, c: R.c, w: 18 }); sfx.boom(); break;
-    case 'wardenQ': {
-      const m = nearestMob(null), dist = m ? clamp(Math.hypot(m.x - P.x, m.y - P.y), 50, 200) : 130;
-      swingAnim(a, .3, 'smash'); shots.push({ kind: 'boulder', x: P.x, y: P.y - 4, sx: P.x, sy: P.y - 4, tx: P.x + Math.cos(a) * dist, ty: P.y - 4 + Math.sin(a) * dist, t: 0, dur: .55, a, life: 1, dmg: 2, r: 10, trail: [], hit: new Set(), explode: 52, stun: 1 }); sfx.thud(); break;
+    case 'archerF': {   // Dodge Roll: quick invulnerable roll in movement direction (matches dungeon)
+      const dir = moveAngle(a); faceTo(dir);
+      P.roll = { t: .25, dur: .25, a: dir, sp: 360 }; P.inv = Math.max(P.inv, .28); sfx.dash();
+      burst(P.x, P.y - 4, '#CFC8DE', 8, 60, .35, false); break;
     }
-    case 'wardenF':
+    case 'mageQ': castAnim(a, .3); shoot('fireball', a, { sp: 300, dmg: 2.2, life: 1, r: 9, explode: 54, c: [242, 165, 65] }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 26, t: 0, life: .2, c: [242, 165, 65] }); break;
+    case 'mageF': {   // Meteor Shower: 6 meteors fall where you aim (matches dungeon)
+      const tgt = aimSpot(a, 200);
+      castAnim(a, .35); zones.push({ k: 'meteors', x: tgt.x, y: tgt.y, t: 0, life: 1.6, every: 0, n: 0, c: [242, 165, 65] }); fx.push({ k: 'beam', x: tgt.x, y: tgt.y, t: 0, life: .5, c: [242, 165, 65], w: 18 }); sfx.boom(); break;
+    }
+    case 'wardenQ': {   // Boulder Toss: rolling boulder that pierces and knocks every enemy in its path (matches dungeon)
+      swingAnim(a, .3, 'smash');
+      shots.push({ kind: 'boulder', x: P.x + Math.cos(a) * 14, y: P.y - 6 + Math.sin(a) * 10, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, a, life: 1.4, dmg: 1.8, r: 12, trail: [], hit: new Set(), pierce: true, spin: 0, stun: .35, kb: 240, c: [165, 138, 106] });
+      sfx.thud(); break;
+    }
+    case 'wardenF':   // Quake Stomp: shockwave stuns 1.2s (matches dungeon)
       swingAnim(Math.PI / 2, .3, 'smash'); shakeIt(.4, 5); sfx.boom();
-      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 8, r1: 70 + i * 30, t: -i * .1, life: .5, c: R.c, w: 5 - i, flat: true });
-      fx.push({ k: 'flash', x: P.x, y: P.y - 6, r: 90, t: 0, life: .3, c: R.c });
-      for (let i = 0; i < 24; i++) { const aa = i / 24 * 6.28; parts.push({ x: P.x + Math.cos(aa) * 20, y: P.y + Math.sin(aa) * 10, vx: Math.cos(aa) * 120, vy: Math.sin(aa) * 60 - 40, life: .6, c: '#8A7A68', g: 200 }); }
-      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 120) hitMob(m, 1.3, { stun: 1.8, kb: 240, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
+      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 8, r1: 70 + i * 26, t: -i * .08, life: .45, c: [165, 138, 106], w: 5 - i, flat: true });
+      fx.push({ k: 'flash', x: P.x, y: P.y - 6, r: 80, t: 0, life: .28, c: [165, 138, 106] });
+      for (let i = 0; i < 24; i++) { const aa = i / 24 * 6.28; parts.push({ x: P.x + Math.cos(aa) * 20, y: P.y + Math.sin(aa) * 10, vx: Math.cos(aa) * 120, vy: Math.sin(aa) * 60 - 40, life: .6, c: '#7A6248', g: 200 }); }
+      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 120) hitMob(m, 1.3, { stun: 1.2, kb: 240, a: Math.atan2(m.y - P.y, m.x - P.x), c: [165, 138, 106] }); }
       break;
-    case 'engineerQ': {
-      const own = gadgets.filter((g) => g.kind === 'turret'); if (own.length >= 2) gadgets.splice(gadgets.indexOf(own[0]), 1);
+    case 'engineerQ': {   // Turret: up to 3, lasts 15s (matches dungeon)
+      const own = gadgets.filter((g) => g.kind === 'turret'); if (own.length >= 3) gadgets.splice(gadgets.indexOf(own[0]), 1);
       const x = P.x + Math.cos(a) * 20, y = P.y + Math.sin(a) * 14 + 4;
-      gadgets.push({ kind: 'turret', x, y, life: 16, cd: .4, aim: a, build: .4 }); burst(x, y - 8, '#FFE6A0', 16, 120, .4); fx.push({ k: 'ring', x, y, r0: 2, r1: 22, t: 0, life: .3, c: R.c, w: 2, flat: true }); sfx.clank(); break;
+      gadgets.push({ kind: 'turret', x, y, life: 15, cd: .4, aim: a, build: .4 }); burst(x, y - 8, '#F2C14E', 14, 120, .4); fx.push({ k: 'ring', x, y, r0: 4, r1: 26, t: 0, life: .3, c: [207, 200, 222], w: 2, flat: true }); sfx.clank(); break;
     }
-    case 'engineerF': {
-      const own = gadgets.filter((g) => g.kind === 'mine'); if (own.length >= 3) gadgets.splice(gadgets.indexOf(own[0]), 1);
-      gadgets.push({ kind: 'mine', x: P.x, y: P.y + 2, life: 40, arm: .6, t: 0 }); sfx.clank(); break;
+    case 'engineerF': {   // Mine: up to 5, lasts 25s, arms in 0.5s (matches dungeon)
+      const own = gadgets.filter((g) => g.kind === 'mine'); if (own.length >= 5) gadgets.splice(gadgets.indexOf(own[0]), 1);
+      gadgets.push({ kind: 'mine', x: P.x, y: P.y + 2, life: 25, arm: .5, t: 0 }); burst(P.x, P.y, '#F2C14E', 10, 90, .35); fx.push({ k: 'ring', x: P.x, y: P.y + 2, r0: 4, r1: 24, t: 0, life: .3, c: [207, 200, 222], w: 2, flat: true }); sfx.clank(); break;
     }
-    case 'clericQ': {
-      const heal = 25 + 4 * P.lv; P.hp = Math.min(P.max, P.hp + heal); sfx.heal(); castAnim(-Math.PI / 2, .35);
-      floats.push({ x: P.x, y: P.y - 44, text: '+' + heal + ' HP', c: '#8CE05A', life: 1.1, s: 1.5, vy: -40 });
-      fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .8, c: R.c, w: 22 }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 10, r1: 80, t: 0, life: .5, c: R.c, w: 4, flat: true });
-      for (const m of mobs) { if (m.dead) continue; if (Math.hypot(m.x - P.x, m.y - P.y) < 80) hitMob(m, 1.2, { kb: 200, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
-      for (let i = 0; i < 20; i++) parts.push({ x: P.x + rnd(-14, 14), y: P.y + rnd(-4, 2), vx: rnd(-10, 10), vy: rnd(-90, -40), life: .9, c: pick(['#BDE6FF', '#FFFFFF', '#F6E7A6']), g: 0, glow: true });
+    case 'clericQ': {   // Mending Light: golden ring + rising sparkles (matches dungeon)
+      const heal = 32 + 3 * (P.lv - 1); P.hp = Math.min(P.max, P.hp + heal); sfx.heal(); castAnim(-Math.PI / 2, .35);
+      floats.push({ x: P.x, y: P.y - 44, text: '+' + heal + ' HP', c: '#7EE8C8', life: 1.1, s: 1.5, vy: -40 });
+      fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .7, c: [255, 228, 138], w: 20 }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 10, r1: 95, t: 0, life: .5, c: [255, 228, 138], w: 4, flat: true });
+      for (let i = 0; i < 20; i++) parts.push({ x: P.x + rnd(-16, 16), y: P.y + rnd(-4, 2), vx: rnd(-10, 10), vy: rnd(-90, -40), life: .85, c: pick(['#FFE48A', '#FFFFFF', '#7EE8C8']), g: 0, glow: true });
       break;
     }
-    case 'clericF':
-      P.shield = { t: 6, hp: 40 + 5 * P.lv, max: 40 + 5 * P.lv }; P.regen = 6; sfx.heal(); castAnim(-Math.PI / 2, .35);
-      fx.push({ k: 'ring', x: P.x, y: P.y - 18, r0: 40, r1: 18, t: 0, life: .4, c: R.c, w: 3 }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 50, t: 0, life: .3, c: R.c });
+    case 'clericF':   // Moonlight Blessing: pale-blue/white aura + heals over 6s (matches dungeon)
+      P.regen = 6; sfx.heal(); castAnim(-Math.PI / 2, .35);
+      fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 14, r1: 140, t: 0, life: .7, c: [200, 232, 255], w: 5, flat: true });
+      fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 50, t: 0, life: .35, c: [200, 232, 255] });
+      for (let i = 0; i < 24; i++) parts.push({ x: P.x + rnd(-20, 20), y: P.y + rnd(-8, 4), vx: rnd(-12, 12), vy: rnd(-80, -35), life: .9, c: pick(['#C8E8FF', '#FFFFFF', '#7EE8C8']), g: 0, glow: true });
       break;
   }
   updateSkillUI();
@@ -187,7 +217,7 @@ function drink() {
 }
 function hurtPlayer(dmg, from) {
   if (P.inv > 0 || P.roll || P.dash) return;
-  if (P.taunt > 0) dmg = Math.ceil(dmg / 2);
+  if (P.role === 'warden') dmg = Math.max(1, Math.round(dmg * 0.7));   // Stonewarden passive Thick Skin (matches dungeon)
   if (P.shield) { const ab = Math.min(P.shield.hp, dmg); P.shield.hp -= ab; dmg -= ab; fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 26, t: 0, life: .15, c: [150, 215, 255] }); if (P.shield.hp <= 0) P.shield = null; if (!dmg) { P.inv = .5; return; } }
   P.hp -= dmg; P.inv = 0.9; sfx.hurt(); shakeIt(.18, 3);
   const dx = P.x - from.x, dy = P.y - from.y, d = Math.hypot(dx, dy) || 1; P.kx = dx / d * 160; P.ky = dy / d * 160;

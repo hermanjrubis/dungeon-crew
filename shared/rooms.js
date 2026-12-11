@@ -29,6 +29,122 @@
     'wwwwwwwwwwwwwwwwwwwwwwww'
   ];
 
+  // Varied architectural room structures for multiplayer floors (same 24x13 footprint & same floor/wall assets).
+  const ALCOVES = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wwwwffffffffffffffffwwww',
+    'wwwwffffffffffffffffwwww',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffd',
+    'wefffffffffffffffffffffd',
+    'wffffffffffffffffffffffd',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wwwwffffffffffffffffwwww',
+    'wwwwffffffffffffffffwwww',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const TWIN_HALLS = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffd',
+    'weffffffwwwwwwwwfffffffd',
+    'wffffffffffffffffffffffd',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const CHAMBERS = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wfffffffwffffffffffffffw',
+    'wfffffffwffffffffffffffw',
+    'wfffffffwffffffffffffffw',
+    'wfffffffwffffffffffffffw',
+    'wffffffffffffffffffffffd',
+    'wefffffffffffffffffffffd',
+    'wffffffffffffffffffffffd',
+    'wffffffffffffffwfffffffw',
+    'wffffffffffffffwfffffffw',
+    'wffffffffffffffwfffffffw',
+    'wffffffffffffffwfffffffw',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const ISLAND = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wfffffffffwwwwfffffffffd',
+    'weffffffffwwwwfffffffffd',
+    'wfffffffffwwwwfffffffffd',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const PINCH = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wffffffffffwwffffffffffw',
+    'wffffffffffwwffffffffffw',
+    'wffffffffffwwffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffd',
+    'wefffffffffffffffffffffd',
+    'wffffffffffffffffffffffd',
+    'wffffffffffffffffffffffw',
+    'wffffffffffwwffffffffffw',
+    'wffffffffffwwffffffffffw',
+    'wffffffffffwwffffffffffw',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const COURTYARD = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wfffffwwffffffffwwfffffw',
+    'wfffffwwffffffffwwfffffw',
+    'wffffffffffffffffffffffd',
+    'wefffffffffffffffffffffd',
+    'wffffffffffffffffffffffd',
+    'wfffffwwffffffffwwfffffw',
+    'wfffffwwffffffffwwfffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const SANCTUM = [
+    'wwwwwwwwwwwwwwwwwwwwwwww',
+    'wwwwwwffffffffffffwwwwww',
+    'wwwwffffffffffffffffwwww',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffd',
+    'wefffffffffffffffffffffd',
+    'wffffffffffffffffffffffd',
+    'wffffffffffffffffffffffw',
+    'wffffffffffffffffffffffw',
+    'wwwwffffffffffffffffwwww',
+    'wwwwwwffffffffffffwwwwww',
+    'wwwwwwwwwwwwwwwwwwwwwwww'
+  ];
+
+  const ROOM_SHAPES = [ALCOVES, TWIN_HALLS, CHAMBERS, ISLAND, PINCH, COURTYARD, SANCTUM];
+  const RIVER_SHAPES = [PLAIN, ALCOVES, COURTYARD, SANCTUM];
+
   // ---------- Floor 1: the Sunken Cellar ----------
 
   const FLOOR1_NAME = 'Sunken Cellar';
@@ -200,13 +316,13 @@
       shop: 'cellar',
       stalactites: false,
       rooms: [
-        { recipe: { shape: PLAIN, fallback: FLOOR1[0],
+        { recipe: { shape: PLAIN, shapes: [ALCOVES, TWIN_HALLS, COURTYARD, SANCTUM], fallback: FLOOR1[0],
           scatter: [{ kind: 'spikes', count: 3, size: [2, 2] }, { kind: 'pillar', count: [1, 3], size: [1, 1] }],
           monsters: { gloop: 4 } } },
-        { recipe: { shape: PLAIN, fallback: FLOOR1[1],
+        { recipe: { shape: PLAIN, shapes: [CHAMBERS, PINCH, ALCOVES, SANCTUM], fallback: FLOOR1[1],
           scatter: [{ kind: 'pit', count: 1, size: [3, 2] }, { kind: 'puddle', count: 1, size: [2, 2] }, { kind: 'pillar', count: [1, 3], size: [1, 1] }],
           monsters: { gloop: 3, bat: 2 } } },
-        { recipe: { shape: PLAIN, fallback: FLOOR1[2],
+        { recipe: { shape: PLAIN, shapes: [ISLAND, TWIN_HALLS, COURTYARD, PINCH], fallback: FLOOR1[2],
           scatter: [{ kind: 'spikes', count: 3, size: [2, 2] }, { kind: 'pit', count: 1, size: [2, 2] }, { kind: 'puddle', count: 1, size: [2, 2] }, { kind: 'pillar', count: [2, 4], size: [1, 1] }],
           monsters: { gloop: 4, bat: 3 } } },
         { layout: FLOOR1[3] }
@@ -221,15 +337,15 @@
       shop: 'forge',
       stalactites: true,
       rooms: [
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [CHAMBERS, ALCOVES, PINCH, SANCTUM],
           fallback: paint(PLAIN, [[12, 2, 'b'], [16, 9, 'b'], [19, 4, 'b'], [18, 3, 'a'], [18, 9, 'a']]),
           scatter: [{ kind: 'poison', count: 2, size: [2, 2] }, { kind: 'pillar', count: [3, 5], size: [1, 1] }],
           monsters: { bat: 3, archer: 2 } } },
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [ISLAND, COURTYARD, TWIN_HALLS, ALCOVES],
           fallback: paint(PLAIN, [[17, 2, 'a'], [19, 6, 'a'], [17, 10, 'a'], [10, 3, 'c'], [12, 9, 'c'], [15, 6, 'c']]),
           scatter: [{ kind: 'poison', count: 1, size: [2, 2] }, { kind: 'puddle', count: 2, size: [2, 1] }, { kind: 'pillar', count: [2, 4], size: [1, 1] }],
           monsters: { archer: 3, sporecap: 3 } } },
-        { recipe: { shape: PLAIN, dark: [12, 1, 22, 11], torches: 3, fallbackTorches: [{ tx: 13, ty: 2 }, { tx: 18, ty: 6 }, { tx: 13, ty: 10 }],
+        { recipe: { shape: PLAIN, shapes: [PINCH, CHAMBERS, SANCTUM, TWIN_HALLS], dark: [12, 1, 22, 11], torches: 3, fallbackTorches: [{ tx: 13, ty: 2 }, { tx: 18, ty: 6 }, { tx: 13, ty: 10 }],
           fallback: paint(PLAIN, [[10, 2, 'b'], [10, 10, 'b'], [17, 3, 'a'], [17, 9, 'a'], [15, 6, 'c'], [20, 2, 'c']]),
           scatter: [{ kind: 'poison', count: 1, size: [2, 2] }, { kind: 'pillar', count: [2, 4], size: [1, 1] }],
           monsters: { bat: 2, archer: 2, sporecap: 2 } } },
@@ -246,16 +362,16 @@
       shop: 'crown',
       stalactites: false,
       rooms: [
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [COURTYARD, ALCOVES, ISLAND, PINCH],
           fallback: paint(PLAIN, [[8, 3, 'v'], [8, 9, 'v'], [15, 6, 'v'], [14, 3, 'g'], [14, 9, 'g'], [18, 6, 'g'], [12, 6, 'G'], [19, 3, 'G']]),
           scatter: [{ kind: 'vent', count: [3, 4], size: [1, 1] }, { kind: 'pit', count: 1, size: [2, 2] }, { kind: 'pillar', count: [2, 4], size: [1, 1] }],
           monsters: { gloop: 3, golem: 2 } } },
-        { recipe: { shape: PLAIN, river: { x: 11 },
+        { recipe: { shape: PLAIN, shapes: RIVER_SHAPES, river: { x: 11 },
           fallback: paint(river(PLAIN, 11), [[7, 3, 'v'], [16, 2, 'b'], [16, 10, 'b'], [8, 9, 'b'], [19, 4, 'a'], [19, 8, 'a'], [17, 6, 'G']]),
           fallbackBridge: { tx: 11, stops: RIVER_STOPS },
           scatter: [{ kind: 'vent', count: [1, 2], size: [1, 1] }, { kind: 'pillar', count: [2, 3], size: [1, 1] }],
           monsters: { bat: 3, archer: 2, golem: 1 } } },
-        { recipe: { shape: PLAIN, jets: 4,
+        { recipe: { shape: PLAIN, shapes: [TWIN_HALLS, ISLAND, COURTYARD, ALCOVES], jets: 4,
           fallback: paint(PLAIN, [[6, 0, 'j'], [10, 12, 'j'], [14, 0, 'j'], [18, 12, 'j'], [8, 4, 'v'], [16, 8, 'v'],
             [13, 3, 'G'], [13, 9, 'G'], [19, 4, 'a'], [19, 8, 'a'], [11, 6, 'b'], [17, 6, 'b']]),
           scatter: [{ kind: 'vent', count: 2, size: [1, 1] }, { kind: 'pillar', count: [2, 3], size: [1, 1] }],
@@ -273,7 +389,7 @@
       shop: 'roost',
       stalactites: false,
       rooms: [
-        { recipe: { shape: PLAIN, jets: 2,
+        { recipe: { shape: PLAIN, shapes: [SANCTUM, COURTYARD, ISLAND, TWIN_HALLS], jets: 2,
           fallback: paint(PLAIN, [[8, 0, 'j'], [15, 12, 'j'], [10, 4, 'v'], [14, 8, 'v'], [17, 3, 'G'], [17, 9, 'G'], [20, 4, 'a'], [20, 8, 'a'], [12, 2, 'b'], [12, 10, 'b']]),
           scatter: [{ kind: 'vent', count: [2, 3], size: [1, 1] }, { kind: 'pillar', count: [2, 3], size: [1, 1] }],
           monsters: { golem: 2, archer: 2, bat: 2 } } },
@@ -290,15 +406,15 @@
       shop: 'warrens',
       stalactites: false,
       rooms: [
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [CHAMBERS, ALCOVES, TWIN_HALLS, PINCH],
           fallback: paint(PLAIN, [[16, 3, 'R'], [16, 9, 'R'], [19, 6, 'R'], [12, 4, 'S'], [12, 8, 'S'], [6, 2, 'o'], [7, 2, 'o'], [6, 10, 'o'], [7, 10, 'o']]),
           scatter: [{ kind: 'poison', count: 2, size: [2, 2] }, { kind: 'pillar', count: [2, 4], size: [1, 1] }],
           monsters: { rotgrub: 3, slug: 2 } } },
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [ISLAND, COURTYARD, SANCTUM, CHAMBERS],
           fallback: paint(PLAIN, [[17, 3, 'R'], [17, 9, 'R'], [14, 6, 'S'], [19, 6, 'S'], [10, 3, 'H'], [10, 9, 'H'], [13, 2, 'H']]),
           scatter: [{ kind: 'poison', count: 2, size: [2, 2] }, { kind: 'puddle', count: 1, size: [2, 2] }, { kind: 'pillar', count: [2, 3], size: [1, 1] }],
           monsters: { rotgrub: 2, slug: 2, rothand: 3 } } },
-        { recipe: { shape: PLAIN, dark: [12, 1, 22, 11], torches: 3, fallbackTorches: [{ tx: 13, ty: 2 }, { tx: 18, ty: 6 }, { tx: 13, ty: 10 }],
+        { recipe: { shape: PLAIN, shapes: [PINCH, TWIN_HALLS, ALCOVES, SANCTUM], dark: [12, 1, 22, 11], torches: 3, fallbackTorches: [{ tx: 13, ty: 2 }, { tx: 18, ty: 6 }, { tx: 13, ty: 10 }],
           fallback: paint(PLAIN, [[16, 3, 'S'], [16, 9, 'S'], [20, 6, 'S'], [11, 4, 'H'], [11, 8, 'H'], [18, 2, 'H'], [14, 6, 'b'], [19, 10, 'b']]),
           scatter: [{ kind: 'poison', count: 2, size: [2, 2] }, { kind: 'pillar', count: [2, 3], size: [1, 1] }],
           monsters: { slug: 3, rothand: 3, bat: 2 } } },
@@ -315,15 +431,15 @@
       shop: null, // the last floor: beating Prismaurus ends the run
       stalactites: false,
       rooms: [
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [SANCTUM, COURTYARD, ISLAND, CHAMBERS],
           fallback: paint(PLAIN, [[15, 3, 'C'], [15, 9, 'C'], [19, 6, 'C'], [12, 2, 'I'], [12, 10, 'I'], [8, 4, 'w'], [8, 8, 'w']]),
           scatter: [{ kind: 'pillar', count: [3, 5], size: [1, 1] }, { kind: 'spikes', count: 1, size: [2, 2] }],
           monsters: { crawler: 3, wisp: 2 } } },
-        { recipe: { shape: PLAIN,
+        { recipe: { shape: PLAIN, shapes: [TWIN_HALLS, PINCH, ALCOVES, COURTYARD],
           fallback: paint(PLAIN, [[16, 3, 'C'], [16, 9, 'C'], [12, 6, 'C'], [19, 2, 'I'], [19, 10, 'I'], [20, 6, 'I']]),
           scatter: [{ kind: 'pillar', count: [3, 5], size: [1, 1] }, { kind: 'puddle', count: 1, size: [2, 2] }],
           monsters: { crawler: 3, wisp: 3 } } },
-        { recipe: { shape: PLAIN, dark: [12, 1, 22, 11], torches: 3, fallbackTorches: [{ tx: 13, ty: 2 }, { tx: 18, ty: 6 }, { tx: 13, ty: 10 }],
+        { recipe: { shape: PLAIN, shapes: [ISLAND, SANCTUM, CHAMBERS, PINCH], dark: [12, 1, 22, 11], torches: 3, fallbackTorches: [{ tx: 13, ty: 2 }, { tx: 18, ty: 6 }, { tx: 13, ty: 10 }],
           fallback: paint(PLAIN, [[16, 3, 'C'], [16, 9, 'C'], [19, 6, 'G'], [13, 2, 'I'], [13, 10, 'I'], [20, 2, 'I']]),
           scatter: [{ kind: 'pillar', count: [2, 4], size: [1, 1] }],
           monsters: { crawler: 2, wisp: 3, golem: 1 } } },
@@ -332,5 +448,5 @@
     }
   ];
 
-  return { FLOORS, CRATER, WYRM_PIT, FLOOR5_NAME, FLOOR5_ROOM_NAMES, ROOST, ROOST_CORE, FLOOR4_NAME, FLOOR4_ROOM_NAMES, FLOOR3_NAME, FLOOR3_ROOM_NAMES, RIVER_STOPS, FLOOR1, FLOOR1_NAME, FLOOR1_ROOM_NAMES, FLOOR2_NAME, FLOOR2_ROOM_NAMES, PLAIN };
+  return { FLOORS, CRATER, WYRM_PIT, FLOOR5_NAME, FLOOR5_ROOM_NAMES, ROOST, ROOST_CORE, FLOOR4_NAME, FLOOR4_ROOM_NAMES, FLOOR3_NAME, FLOOR3_ROOM_NAMES, RIVER_STOPS, FLOOR1, FLOOR1_NAME, FLOOR1_ROOM_NAMES, FLOOR2_NAME, FLOOR2_ROOM_NAMES, PLAIN, ROOM_SHAPES };
 });

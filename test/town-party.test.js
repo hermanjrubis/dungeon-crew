@@ -66,7 +66,9 @@ test('bad positions and looks are cleaned up or dropped', () => {
 });
 
 test('only titles the game hands out show on your name tag', () => {
-  assert.strictEqual(cleanHere(here({ title: 'Gloopbane' })).title, 'Gloopbane');
+  for (const t of ['Gloopbane', 'Sporebane', 'Crownbreaker', 'Dragonslayer', 'Wyrmbane', 'Heartkeeper']) {
+    assert.strictEqual(cleanHere(here({ title: t })).title, t);
+  }
   assert.strictEqual(cleanHere(here({ title: 'Admin <b>' })).title, null);
   assert.strictEqual(cleanHere(here({})).title, null);
 });

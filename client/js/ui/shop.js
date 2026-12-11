@@ -88,7 +88,7 @@
       </div>
       <div class="shop-body">
         <div class="panel shop-me">
-          <img src="assets/${me.heroClass}-${me.color}.png" width="144" height="144" alt="${esc(HEROES[me.heroClass].name)}">
+          <img id="shop-me-avatar" src="assets/${me.heroClass}-${me.color}.png" width="144" height="144" alt="${esc(HEROES[me.heroClass].name)}">
           <b>${esc(me.name)} · ${esc(HEROES[me.heroClass].name)} · Lv ${me.level}</b>
           <span class="muted small">${esc(state.setName)} · ${pieces} of 3 pieces</span>
           <div class="set-bar">${ARMOR.map((id) => `<span class="${me.owned.includes(id) ? 'on' : ''}"></span>`).join('')}</div>
@@ -124,6 +124,11 @@
       if (!me.ready && window.Sound) Sound.play('ready');
       Net.ready(!me.ready);
     });
+    if (window.AvatarUI) {
+      const av = root.querySelector('#shop-me-avatar');
+      const lk = (App.looks && App.looks[me.id]) || App.myLook || AvatarUI.savedLook();
+      AvatarUI.applyToImg(av, lk, me.heroClass);
+    }
     updateTimer();
   }
 
@@ -176,7 +181,7 @@
     const root = document.getElementById('end');
     const cards = state.players.map((p) => `
       <div class="panel">
-        <img src="assets/${p.heroClass}-${p.color}.png" width="96" height="96" alt="">
+        <img class="end-avatar" data-pid="${esc(p.id)}" data-cls="${esc(p.heroClass)}" src="assets/${p.heroClass}-${p.color}.png" width="96" height="96" alt="">
         <b>${esc(p.name)}</b>
         <span class="muted small">${esc(HEROES[p.heroClass].name)} · Level ${p.level}</span>
         <span class="hud-gold">${p.gold} gold</span>
@@ -189,6 +194,13 @@
         ${END_BUTTONS}
       </div>`;
     wireEndButtons(root);
+    if (window.AvatarUI) {
+      for (const imgEl of root.querySelectorAll('.end-avatar')) {
+        const pid = imgEl.dataset.pid, cls = imgEl.dataset.cls;
+        const lk = (App.looks && App.looks[pid]) || (pid === App.me ? App.myLook : null) || AvatarUI.DEFAULT_LOOK();
+        AvatarUI.applyToImg(imgEl, lk, cls);
+      }
+    }
   }
 
   // The whole dungeon is cleared: the last floor's boss is beaten.
@@ -205,7 +217,7 @@
       const r = run.players.find((q) => q.id === p.id) || { kills: 0, damage: 0, gold: 0, downs: 0, revives: 0, badges: [] };
       return `
       <div class="panel">
-        <img src="assets/${p.heroClass}-${p.color}.png" width="96" height="96" alt="">
+        <img class="end-avatar" data-pid="${esc(p.id)}" data-cls="${esc(p.heroClass)}" src="assets/${p.heroClass}-${p.color}.png" width="96" height="96" alt="">
         <b>${esc(p.name)}</b>
         <span class="muted small">${esc(HEROES[p.heroClass].name)} · Level ${p.level}</span>
         <span class="hud-gold">${p.gold} gold</span>
@@ -228,6 +240,13 @@
       </div>
       ${Results.confetti(90)}`;
     wireEndButtons(root);
+    if (window.AvatarUI) {
+      for (const imgEl of root.querySelectorAll('.end-avatar')) {
+        const pid = imgEl.dataset.pid, cls = imgEl.dataset.cls;
+        const lk = (App.looks && App.looks[pid]) || (pid === App.me ? App.myLook : null) || AvatarUI.DEFAULT_LOOK();
+        AvatarUI.applyToImg(imgEl, lk, cls);
+      }
+    }
     if (window.Sound) Sound.play('victory');
   }
 

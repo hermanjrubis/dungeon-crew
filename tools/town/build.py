@@ -9,7 +9,6 @@ gen/          Python generators: world2.py draws the map, map_objects.py places 
 client/town/  output: index.html, town.js and data/ (served as /town/ by npm start)
 """
 import json, os, shutil, subprocess, sys
-from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
@@ -25,6 +24,7 @@ os.makedirs(os.path.join(OUT, 'data'), exist_ok=True)
 
 # ---- data files (only when the generators have been run; otherwise the committed client/town/data stays)
 if os.path.exists(os.path.join(GEN, 'world.json')):
+    from PIL import Image
     w = json.load(open(os.path.join(GEN, 'world.json')))
     w.pop('heroes', None)
     for n in w['npcs']: n.pop('img', None)

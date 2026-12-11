@@ -51,6 +51,14 @@ const WAKE_PACK = 4;    // ...and wakes the others this close to it
 // Story runs are played alone: room monsters and bosses are softer than in a crew run.
 // By floor: the first floors are gentle (you are learning), the deep ones get close to a crew run.
 const SOLO = { hp: [0.6, 0.65, 0.7, 0.7, 0.75, 0.75], dmg: [0.5, 0.6, 0.7, 0.75, 0.8, 0.85], bossHp: [0.5, 0.55, 0.6, 0.6, 0.65, 0.65] };
+// Dynamic difficulty scaling by party size (1P, 2P, 3P, 4P) on real dungeon floors:
+// scales normal monster HP, damage, room crowd size, and boss damage (boss HP also scales via hpPerExtraPlayer).
+const PARTY_SCALE = {
+  1: { hp: 1.0,  dmg: 1.0,  bossDmg: 1.0,  crowd: 1.0 },
+  2: { hp: 1.35, dmg: 1.18, bossDmg: 1.12, crowd: 1.2 },
+  3: { hp: 1.7,  dmg: 1.32, bossDmg: 1.24, crowd: 1.4 },
+  4: { hp: 2.05, dmg: 1.48, bossDmg: 1.36, crowd: 1.6 }
+};
 
 class Game {
   // `rooms` (a list of hand-made room rows) makes a one-floor game, used by tests.
@@ -520,9 +528,15 @@ class Game {
     return true;
   }
 
+  partyScale() {
+    if (!this.floor || !this.floor.power) return PARTY_SCALE[1];
+    const n = Math.max(1, Math.min(4, this.startCount || 1));
+    return PARTY_SCALE[n];
+  }
+
   spawnCrowd() {
     if (this.room.cave) return;   // a cave already holds a whole floor's monsters
-    const crowd = (this.floor && this.floor.crowd) || 1;
+    const crowd = ((this.floor && this.floor.crowd) || 1) * this.partyScale().crowd;
     const normal = this.enemies.filter((e) => !e.boss && !e.summonedBy);
     const extra = Math.round(normal.length * (crowd - 1));
     const T = tiles.TILE;
@@ -544,9 +558,10 @@ class Game {
     const m = data.MONSTERS[type];
     const power = this.power();
     const boss = m.boss ? this.bossPower() : { hp: 1, dmg: 1 };
-    let hp = m.hp > 1 ? Math.round(m.hp * power.hp * boss.hp) : m.hp;
+    const party = this.partyScale();
+    let hp = m.hp > 1 ? Math.round(m.hp * power.hp * boss.hp * (m.boss ? 1 : party.hp)) : m.hp;
     if (m.hpPerExtraPlayer) hp = Math.round(hp * (1 + m.hpPerExtraPlayer * (this.startCount - 1)));
-    let dmg = Math.round(m.dmg * power.dmg * boss.dmg);
+    let dmg = Math.round(m.dmg * power.dmg * boss.dmg * (m.boss ? party.bossDmg : party.dmg));
     if (this.story) {
       const f = Math.min(5, this.floorIndex || 0);
       hp = Math.max(1, Math.round(hp * (m.boss ? SOLO.bossHp[f] : SOLO.hp[f]))); dmg = Math.max(1, Math.round(dmg * SOLO.dmg[f]));
@@ -811,4 +826,4 @@ class Game {
   }
 }
 
-module.exports = { Game, sanitizeInput, REVIVE_TIME, CRIT_CHANCE, CRIT_MUL, ELITE_KINDS, ELITE, SOLO };
+module.exports = { Game, sanitizeInput, REVIVE_TIME, CRIT_CHANCE, CRIT_MUL, ELITE_KINDS, ELITE, SOLO, PARTY_SCALE };

@@ -8,6 +8,9 @@
     show(id) {
       App.screen = id;
       for (const s of SCREENS) document.getElementById(s).classList.toggle('hidden', s !== id);
+      if (window.Cache) Cache.setLastScreen(id);
+      if (window.Comms) Comms.updateVisibility();
+      if (window.__syncFsBtn) window.__syncFsBtn();
     }
   };
   window.App = App;
@@ -26,8 +29,29 @@
   const shakeBox = document.getElementById('set-shake'), fullBtn = document.getElementById('set-full'), resetBtn = document.getElementById('set-reset');
   shakeBox.checked = Prefs.get('shake');
   shakeBox.addEventListener('change', () => { Prefs.set('shake', shakeBox.checked); Sound.play('click'); toTown({ type: 'dc:prefs' }); });
+  let lastSnap = null;
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-  const syncFull = () => { fullBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Go fullscreen'; };
+  const fsBtn = document.getElementById('fs-btn');
+  const syncFsBtn = () => {
+    if (!fsBtn) return;
+    const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+    if (!supported) { fsBtn.classList.add('hidden'); return; }
+    const on = !!fsEl();
+    fsBtn.title = on ? 'Exit fullscreen' : 'Fullscreen';
+    fsBtn.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Fullscreen');
+    fsBtn.classList.toggle('fs-on', on);
+    fsBtn.querySelector('.fs-enter-ico').classList.toggle('hidden', on);
+    fsBtn.querySelector('.fs-exit-ico').classList.toggle('hidden', !on);
+    fsBtn.classList.remove('in-game', 'in-lobby', 'in-town');
+    if (App.screen === 'game') fsBtn.classList.add('in-game');
+    else if (App.screen === 'lobby') fsBtn.classList.add('in-lobby');
+    else if (App.screen === 'town') fsBtn.classList.add('in-town');
+    // Hide during dungeon loading/title card
+    const gameLoading = App.screen === 'game' && (!lastSnap || !!lastSnap.transition);
+    fsBtn.classList.toggle('hidden', gameLoading);
+  };
+  window.__syncFsBtn = syncFsBtn;
+  const syncFull = () => { fullBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Go fullscreen'; syncFsBtn(); };
   if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) fullBtn.closest('.set-row').hidden = true;
   const toggleFull = () => {
     const d = document.documentElement;
@@ -36,6 +60,7 @@
       .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});   // phones: stay sideways
   };
   fullBtn.addEventListener('click', toggleFull);
+  if (fsBtn) fsBtn.addEventListener('click', toggleFull);
   window.__toggleFull = toggleFull;
   const onFull = () => { syncFull(); toTown({ type: 'dc:fullstate', on: !!fsEl() }); };
   document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull); syncFull();
@@ -129,6 +154,12 @@
     if (d.type === 'dc:song' && TOWN_SONGS.includes(d.name)) townSong = d.name;
     if (d.type === 'dc:settings') Settings.open();
     if (d.type === 'dc:fullscreen') window.__toggleFull();
+    if (d.type === 'dc:look' && d.look) {
+      App.myLook = d.look;
+      if (window.Cache) Cache.syncAll();
+      if (party && party.phase === 'lobby') { lookSentFor = party.code + JSON.stringify(d.look); Net.look(d.look); }
+    }
+    if (d.type === 'dc:cache-sync' && window.Cache) Cache.syncAll();
     if (d.type === 'dc:party-create' || d.type === 'dc:party-join') {
       const name = String(d.name || '').trim().slice(0, 16);
       if (!name) return toTown({ type: 'dc:party-result', ok: false, error: 'Type your name first.' });
@@ -154,10 +185,18 @@
     let name = ''; try { name = localStorage.getItem('dc-name') || ''; } catch (e) { /* ignore */ }
     name = (name || document.getElementById('name-input').value || 'Hero').trim().slice(0, 16) || 'Hero';
     const fail = (why) => { App.show('menu'); Menu.showNote(why + ' You can still create a room here.'); };
+    const look = d.look || savedLook();
+    if (look) App.myLook = look;
     const res = await Net.create(name);
     if (!res.ok) return fail(res.error || 'Could not reach the game server.');
+    if (look) {
+      App.looks = { ...(App.looks || {}), [Net.id]: look };
+      lookSentFor = (res.code || '') + JSON.stringify(look);
+      Net.look(look);
+    }
     await Net.pick({ heroClass: d.heroClass, color: d.color });
     Net.lock(true);
+    activeStoryMeta = Number.isInteger(d.floor) ? { floor: d.floor, level: Number.isInteger(d.level) ? d.level : 1 } : null;
     for (let i = 0; i < 12; i++) {   // the lock is a separate message: try the start until the server has it
       await new Promise((r) => setTimeout(r, 150));
       const go = await Net.start(Number.isInteger(d.floor) ? { storyFloor: d.floor, level: Number.isInteger(d.level) ? d.level : 1 } : {});
@@ -166,32 +205,98 @@
     App.show('lobby');
   }
 
-  // My hero in the dungeon wears my town look (hair, outfit...). Send it once per room so the crew sees it.
+  // My hero in the dungeon wears my custom avatar (hair, outfit...). Send it once per room (or when changed) so the crew sees it.
   const savedLook = () => {
+    if (window.AvatarUI) return AvatarUI.savedLook();
     try { const L = JSON.parse(localStorage.getItem('eldmere-look4')); return L && L[L.gender] ? { gender: L.gender, ...L[L.gender] } : null; } catch (e) { return null; }
   };
   let lookSentFor = '';
+  App.setMyLook = (look) => {
+    if (!look) return;
+    App.myLook = look;
+    if (Net.id) App.looks = { ...(App.looks || {}), [Net.id]: look };
+    if (party && party.phase === 'lobby') {
+      lookSentFor = party.code + JSON.stringify(look);
+      Net.look(look);
+    }
+  };
   Net.on('lobby:state', (state) => {
     App.looks = Object.fromEntries(state.players.filter((p) => p.look).map((p) => [p.id, p.look]));
-    App.myLook = savedLook();
+    App.myLook = App.myLook || savedLook();
     const mine = state.players.find((p) => p.id === Net.id), look = App.myLook;
-    if (mine && look && lookSentFor !== state.code + JSON.stringify(look)) { lookSentFor = state.code + JSON.stringify(look); Net.look(look); }
+    if (mine && look) {
+      App.looks[mine.id] = mine.look || look;
+      const key = state.code + JSON.stringify(look);
+      if (!mine.look || lookSentFor !== key) { lookSentFor = key; Net.look(look); }
+    }
     Lobby.render(state);
     // also after Play again: the whole crew goes back to the room's lobby
     if (state.phase === 'lobby' && (App.screen === 'menu' || App.screen === 'end')) App.show('lobby');
   });
 
-  // ---------- dropped mid-run (refresh, Wi-Fi): get the same hero back (server/hub.js holds it for a minute) ----------
-  Net.on('game:start', ({ code, token }) => { if (token) Net.saveRun(code, token); try { sessionStorage.removeItem('dc-retry'); } catch (e) { /* ignore */ } });
-  Net.on('game:done', () => Net.forgetRun());
+  // ---------- dropped mid-run (refresh, accidental close, server restart): recover automatically ----------
+  let lastCpSave = 0;
+  let activeStoryMeta = null;
+  function saveRunCheckpoint(source, phase) {
+    if (!window.Cache || !App.me || !source) return;
+    const me = (source.players || []).find((p) => p.id === App.me);
+    if (!me) return;
+    const now = Date.now();
+    if (phase === 'playing' && now - lastCpSave < 2000) return;
+    lastCpSave = now;
+    Cache.saveCheckpoint({
+      name: me.name,
+      heroClass: me.heroClass,
+      color: me.color,
+      look: App.myLook || savedLook(),
+      story: activeStoryMeta,
+      phase,
+      floorIndex: source.floorIndex || 0,
+      roomIndex: source.roomIndex || 0,
+      level: me.level,
+      xp: me.xp,
+      gold: me.gold,
+      hp: me.hp,
+      maxHp: me.maxHp,
+      mana: me.mana,
+      maxMana: me.maxMana,
+      defense: me.defense,
+      weaponName: me.weaponName,
+      potions: me.potions,
+      feathers: me.feathers,
+      owned: me.owned || []
+    });
+  }
+
+  Net.on('game:start', ({ code, token }) => {
+    if (token) Net.saveRun(code, token);
+    try { sessionStorage.removeItem('dc-retry'); } catch (e) { /* ignore */ }
+  });
+  Net.on('shop:state', (st) => { saveRunCheckpoint(st, 'shop'); });
+  Net.on('game:done', () => { activeStoryMeta = null; Net.forgetRun(); });
   Net.on('connect', async () => {
+    if (window.Cache) await Cache.ready;
+    const params = new URLSearchParams(location.search);
+    if (params.has('to')) return;
     const run = Net.savedRun();
-    if (!run || new URLSearchParams(location.search).has('to')) return;
-    Menu.showError('Getting you back into your run...');
-    const res = await Net.rejoin(run.code, run.token);
-    if (res.ok) { Menu.showError(''); return; }
-    Net.forgetRun();
-    Menu.showError(res.error === 'That run is over' ? 'Your last run is over. Start a new one!' : res.error);
+    if (run) {
+      Menu.showError('Restoring your game...');
+      const res = await Net.rejoin(run.code, run.token);
+      if (res.ok) { Menu.showError(''); return; }
+      // Server cache was wiped or run expired on server: try client checkpoint fallback!
+      const cp = window.Cache ? Cache.savedCheckpoint() : null;
+      if (cp) {
+        const restored = await Net.restore(cp);
+        if (restored.ok) { Menu.showError(''); return; }
+      }
+      Net.forgetRun();
+      Menu.showError(res.error === 'That run is over' ? 'Your last run is over. Start a new one!' : res.error);
+      return;
+    }
+    // If the player was in Story Mode before refresh/accidental close, return straight to Eldmere!
+    if (window.Cache && Cache.lastScreen() === 'town' && App.screen === 'menu' && !params.has('room')) {
+      Town.open();
+    }
   });
   Net.on('disconnect', () => {
     App.show('menu');
@@ -208,9 +313,9 @@
 
   // ---------- background music: pick the song for what's on screen ----------
   const FLOOR_SONGS = ['cellar', 'caverns', 'forge', 'roost', 'warrens', 'wastes'];
-  let lastSnap = null;
   let lastWanted = null;
-  Net.on('game:snapshot', (s) => { lastSnap = s; });
+  Net.on('game:start', () => { lastSnap = null; syncFsBtn(); });
+  Net.on('game:snapshot', (s) => { lastSnap = s; syncFsBtn(); saveRunCheckpoint(s, 'playing'); });
   function wantedSong() {
     if (App.screen === 'town') return townSong;
     if (App.screen === 'menu' || App.screen === 'lobby') return 'menu';
@@ -234,4 +339,5 @@
 
   if (window.GameView) GameView.init();
   if (window.Shop) Shop.init();
+  if (window.Comms) Comms.init();
 })();

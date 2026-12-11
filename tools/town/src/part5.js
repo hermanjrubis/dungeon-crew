@@ -4,6 +4,7 @@ const butterflies = Array.from({ length: 14 }, () => { const [tx, ty] = pick(WOR
 const flies = Array.from({ length: 40 }, () => ({ x: 0, y: 0, a: Math.random() * 6, live: false }));
 function ambient(dt, now, view) {
   const n = night();
+  updateAmbientAudio(dt);
   if (Math.random() < dt * 9) { const [tx, ty] = pick(WORLD.water); parts.push({ x: tx * T + rnd(2, 22), y: ty * T + rnd(2, 22), vx: 0, vy: 0, life: .7, c: '#E8F4FF', g: 0, spark: true }); }
   if (n < .6 && Math.random() < dt * 5) { const [tx, ty] = pick(WORLD.forest); if (Math.abs(tx * T - P.x) < view.w && Math.abs(ty * T - P.y) < view.h) parts.push({ x: tx * T, y: ty * T - 20, vx: rnd(8, 20), vy: rnd(10, 20), life: 2.6, c: pick(['#5A9A50', '#C8A040', '#8CC85A']), g: 0, leaf: true, a: Math.random() * 6 }); }
   for (const ch of WORLD.chimneys) if (Math.random() < dt * 3) parts.push({ x: ch.x + rnd(-2, 2), y: ch.y, vx: rnd(4, 10), vy: rnd(-16, -10), life: 2.4, c: 'rgba(170,164,180,', g: 0, smoke: true, r: 3 });
@@ -68,15 +69,10 @@ function updateShots(dt) {
     if (s.delay > 0) { s.delay -= dt; continue; }
     s.life -= dt; s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 8) s.trail.shift();
     if (s.land) { s.x += s.vx * dt; s.y += s.vy * dt; continue; }   // falling arrows and meteors land in updateZones
-    if (s.kind === 'boulder') {   // arcs through the air and crashes down
-      s.t += dt; const k = Math.min(1, s.t / s.dur); s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k; s.h = Math.sin(k * Math.PI) * 50;
-      if (k >= 1) { explode(s.x, s.y, s.explode, s.dmg, ROLES.warden.c, { stun: s.stun }); shots.splice(i, 1); }
-      continue;
-    }
     if (s.homing) { const m = nearestMob(null, s); if (m && Math.hypot(m.x - s.x, m.y - 8 - s.y) < 170) { const want = Math.atan2(m.y - 8 - s.y, m.x - s.x), cur = Math.atan2(s.vy, s.vx), na = cur + clamp(angDiff(want, cur), -6 * dt, 6 * dt), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; } }
     s.x += s.vx * dt; s.y += s.vy * dt; if (s.spin !== undefined) s.spin += dt * 14;
     if (s.kind === 'fireball' && Math.random() < .8) parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(-3, 3), vx: rnd(-20, 20), vy: rnd(-40, -10), life: .4, c: pick(['#FFD45E', '#FF8A2A', '#E0581E']), g: 0, glow: true });
-    if (s.kind === 'rock' && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: 2 });
+    if ((s.kind === 'rock' || s.kind === 'boulder') && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: s.kind === 'boulder' ? 3 : 2 });
     let dead = s.life <= 0 || (!s.fly && tall(s.x, s.y + 6));
     if (!dead) for (const p of POTS) if (!p.broken && Math.hypot(p.x - s.x, p.y - 6 - s.y) < s.r + 7) { breakPot(p); if (!s.pierce && !s.explode) dead = true; }
     for (const m of mobs) {
@@ -84,7 +80,7 @@ function updateShots(dt) {
       if (Math.hypot(m.x - s.x, m.y - 8 * (KIND[m.type].scale || 1) - s.y) < s.r + 9 * (KIND[m.type].scale || 1)) {
         s.hit.add(m);
         if (s.explode) { dead = true; break; }
-        hitMob(m, s.dmg, { a: Math.atan2(s.vy, s.vx), kb: s.kind === 'rock' ? 200 : 140, c: s.c });
+        hitMob(m, s.dmg, { a: Math.atan2(s.vy, s.vx), kb: s.kb || (s.kind === 'rock' ? 200 : 140), stun: s.stun, c: s.c });
         if (!s.pierce) dead = true;
       }
     }
@@ -102,9 +98,9 @@ function updateZones(dt) {
       z.every = .045; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 46;
       shots.push({ kind: 'fall', x: z.x + Math.cos(a) * r + 30, y: z.y + Math.sin(a) * r * .6 - 120, tx: z.x + Math.cos(a) * r, ty: z.y + Math.sin(a) * r * .6, vx: -30 / .25, vy: 120 / .25, life: .25, dmg: .4, r: 0, trail: [], hit: new Set(), fly: true, c: z.c, land: true });
     }
-    if (z.k === 'meteors' && z.every <= 0 && z.n < 8) {
-      z.every = .2; z.n++; const m = mobs.filter((q) => !q.dead && Math.hypot(q.x - z.x, q.y - z.y) < 160);
-      const tg = m.length && Math.random() < .7 ? pick(m) : { x: z.x + rnd(-120, 120), y: z.y + rnd(-80, 80) };
+    if (z.k === 'meteors' && z.every <= 0 && z.n < 6) {
+      z.every = .22; z.n++; const m = mobs.filter((q) => !q.dead && Math.hypot(q.x - z.x, q.y - z.y) < 90);
+      const tg = m.length && Math.random() < .6 ? pick(m) : { x: z.x + rnd(-65, 65), y: z.y + rnd(-45, 45) };
       shots.push({ kind: 'meteor', x: tg.x + 70, y: tg.y - 180, tx: tg.x, ty: tg.y, vx: -70 / .45, vy: 180 / .45, life: .45, dmg: 1.5, r: 0, trail: [], hit: new Set(), fly: true, c: z.c, land: true, big: true });
     }
     if (z.t >= z.life) zones.splice(i, 1);
@@ -149,13 +145,14 @@ function update(dt) {
     P.dash.t -= dt; tryMove(Math.cos(P.dash.a) * P.dash.sp * dt, Math.sin(P.dash.a) * P.dash.sp * dt); if (Math.random() < .7) ghost();
     for (const m of mobs) if (!m.dead && !P.dash.hit.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 24) { P.dash.hit.add(m); hitMob(m, 1.4, { stun: 1.4, kb: 300, a: P.dash.a }); sfx.stun(); }
     if (P.dash.t <= 0) { P.dash = null; fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 4, r1: 30, t: 0, life: .25, c: ROLES.knight.c, w: 3, flat: true }); }
-  } else if (P.roll) {   // Dodge Roll, then three arrows
-    const R = P.roll; R.t -= dt; const k = R.t / R.dur; tryMove(Math.cos(R.a) * R.sp * k * dt * 1.6, Math.sin(R.a) * R.sp * k * dt * 1.6); if (Math.random() < .5) ghost();
+  } else if (P.roll) {   // Dodge Roll: fixed-speed invulnerable roll in movement direction (matches dungeon)
+    const R = P.roll; R.t -= dt; tryMove(Math.cos(R.a) * R.sp * dt, Math.sin(R.a) * R.sp * dt); if (Math.random() < .5) ghost();
     if (Math.random() < .6) parts.push({ x: P.x + rnd(-4, 4), y: P.y - 1, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .4, c: 'rgba(200,180,140,', g: 0, smoke: true, r: 2 });
-    if (R.t <= 0) { P.roll = null; const a = autoAim(260); faceTo(a); castAnim(a, .2); for (const d of [-.18, 0, .18]) shoot('arrow', a + d, { sp: 620, dmg: .8, life: .55, r: 5 }); sfx.arrow(); }
+    if (R.t <= 0) P.roll = null;
   } else if (P.moving) {
     if (!started) startGame();
-    const sp = (run ? 150 : 92) * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
+    const roleMul = (P.role && ROLES[P.role].speedMul ? ROLES[P.role].speedMul : 1) * (story.boots ? 1.1 : 1);
+    const sp = (run ? 150 : 92) * roleMul * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
     tryMove(vx, vy);
     if (!P.anim) P.face = Math.abs(vy) > Math.abs(vx) * 0.9 ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
     const before = Math.floor(P.t / 0.28); P.t += Math.hypot(vx, vy) / 50;   // walk frames follow the distance walked, so feet don't skate
@@ -167,7 +164,7 @@ function update(dt) {
   if (P.anim) { P.anim.t -= dt; if (P.anim.t <= 0) P.anim = null; }
   if (P.stance > 0) P.stance -= dt;
   if (P.shield) { P.shield.t -= dt; if (P.shield.t <= 0) P.shield = null; }
-  if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 4); if (Math.random() < dt * 8) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -24, life: .6, c: '#BDE6FF', g: 0, glow: true }); }
+  if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 8); if (Math.random() < dt * 10) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -26, life: .6, c: pick(['#C8E8FF', '#FFFFFF', '#7EE8C8']), g: 0, glow: true }); }
   if (P.hp < P.max && P.inv <= 0) P.hp = Math.min(P.max, P.hp + dt * 1.5);
   for (let i = P.ghosts.length - 1; i >= 0; i--) { P.ghosts[i].life -= dt; if (P.ghosts[i].life <= 0) P.ghosts.splice(i, 1); }
   if (P.role && !P.gift && Math.random() < dt * 5) {   // the weapon gives off a few sparks of its color
@@ -175,6 +172,7 @@ function update(dt) {
     parts.push({ x: P.x - 16 + hx + rnd(-5, 5), y: P.y - 44 + h[1] - rnd(4, 14), vx: rnd(-6, 6), vy: rnd(-22, -10), life: .7, c: ROLES[P.role].hex, g: 0, glow: true });
   }
   updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
+  if ((townCacheT += dt) >= 2) { townCacheT = 0; saveTownState(); }
   // monsters
   const w = want();
   for (const type of Object.keys(w)) {

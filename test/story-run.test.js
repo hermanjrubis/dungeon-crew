@@ -63,3 +63,24 @@ test('the lobby passes the Eldmere level to a story run', () => {
   assert.strictEqual(lobby.start('a', { storyFloor: 0, level: 3 }).ok, true);
   assert.deepStrictEqual(lobby.roomOf('a').story, { floor: 0, level: 3 });
 });
+
+test('all 6 story floors run as cave + boss lair and finish cleanly without repeating', () => {
+  for (let f = 0; f < FLOORS.length; f++) {
+    const g = new Game(hero, { story: { floor: f, level: 5 }, transitions: false, seed: 100 + f });
+    assert.strictEqual(g.floorIndex, f);
+    assert.strictEqual(g.floor.name, FLOORS[f].name);
+    assert.strictEqual(g.layouts.length, 2, `floor ${f} has cave + boss lair`);
+    assert.strictEqual(g.room.cave, true);
+    // Clear cave and step to boss lair
+    g.enemies = [];
+    g.tick(0.05);
+    assert.strictEqual(g.doorOpen, true);
+    g.nextRoom();
+    assert.strictEqual(g.roomIndex, 1);
+    assert.strictEqual(g.room.cave, false);
+    // Clear boss lair -> story run ends cleanly
+    g.enemies = [];
+    g.tick(0.05);
+    assert.strictEqual(g.phase, 'done');
+  }
+});

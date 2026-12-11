@@ -54,17 +54,17 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #hud .xp { height: 6px; margin-top: -2px; } #hud .xp i { background: linear-gradient(#9AD7F0, #3E7AC8); }
 #role { color: #9AD7F0; font-size: 17px; }
 #clock { color: #9AD7F0; font-size: 17px; }
-#quest { top: 118px; left: 12px; padding: 6px 12px 8px; font-size: 19px; max-width: 260px; }
+#quest { top: 162px; left: 12px; padding: 6px 12px 8px; font-size: 19px; max-width: 300px; }
 #quest small { color: #F2C14E; font-size: 15px; display: block; } #quest em { font-style: normal; color: #B39C80; font-size: 14px; }
 #quest.flash { border-color: #F2C14E; }
-#tip { bottom: 112px; left: 50%; transform: translateX(-50%); font-size: 20px; padding: 6px 16px; color: #FFF0D6; display: none; border-color: #9AD7F0; max-width: 90vw; text-align: center; }
+#tip { bottom: 148px; left: 50%; transform: translateX(-50%); font-size: 20px; padding: 6px 16px; color: #FFF0D6; display: none; border-color: #9AD7F0; max-width: 90vw; text-align: center; z-index: 35; }
 #helpcard { z-index: 60; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 14px 20px; width: min(480px, 90vw); display: none; pointer-events: auto; }
 #helpcard h2 { margin: 0 0 6px; font-weight: normal; color: #F2C14E; font-size: 30px; }
 #helpcard table { width: 100%; font-size: 19px; border-collapse: collapse; } #helpcard td { padding: 3px 0; } #helpcard td:first-child { color: #F2C14E; padding-right: 12px; white-space: nowrap; }
 #helpcard p { font-size: 17px; color: #D8C3A6; margin: 8px 0; }
 #helpcard button, .panel .actions button { font-size: 22px; background: #F2C14E; color: #2A1404; border: 2px solid #B8862E; padding: 6px 18px; min-height: 44px; }
 #prompt { font-size: 18px; background: rgba(30,22,18,.92); border: 2px solid #F2C14E; color: #F2C14E; padding: 1px 8px; display: none; transform: translate(-50%, -100%); white-space: nowrap; }
-#dialog { left: 50%; bottom: 112px; transform: translateX(-50%); width: min(720px, 94vw); padding: 12px 18px 14px 12px; display: none; pointer-events: auto; cursor: pointer; border-color: #F2C14E; box-sizing: border-box; }
+#dialog { left: 50%; bottom: 148px; transform: translateX(-50%); width: min(720px, 94vw); padding: 12px 18px 14px 12px; display: none; pointer-events: auto; cursor: pointer; border-color: #F2C14E; box-sizing: border-box; z-index: 40; }
 #dialog.show { display: flex; gap: 14px; align-items: flex-start; animation: rise .18s ease-out; }
 #dface { width: 84px; height: 84px; image-rendering: pixelated; background: radial-gradient(#3A2E27, #1E1612 75%); border: 3px solid #7A6656; flex: none; }
 .dt { flex: 1; min-width: 0; }
@@ -144,7 +144,29 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 .plist { list-style: none; padding: 0; margin: 6px 0; } .plist li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 6px 8px; border-bottom: 1px solid #2A211C; font-size: 18px; }
 .plist li span { color: #D8C3A6; font-size: 15px; } .plist li em { grid-row: span 2; align-self: center; font-style: normal; font-size: 15px; color: #B39C80; } .plist li em.on { color: #8CE05A; }
 #pmsg { color: #FF7A66; font-size: 17px; min-height: 0; margin: 4px 0 0; }
-#pchip { display: none; position: fixed; top: 254px; left: 12px; pointer-events: auto; cursor: pointer; font-family: 'Jersey 15', monospace; font-size: 17px; color: #9AD7F0; padding: 2px 10px; border-color: #9AD7F0; }
+#pchip { display: none; position: fixed; top: 306px; left: 12px; pointer-events: auto; cursor: pointer; font-family: 'Jersey 15', monospace; font-size: 17px; color: #9AD7F0; padding: 2px 10px; border-color: #9AD7F0; }
+/* town store modal */
+#shopmodal .panel { width: min(640px, 95vw); max-height: 88vh; overflow-y: auto; }
+.shead { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 6px; border-bottom: 2px solid #2A211C; padding-bottom: 8px; flex-wrap: wrap; }
+.shead-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.shead-who canvas { width: 48px; height: 48px; image-rendering: pixelated; background: radial-gradient(#4A3D34, #1E1612 75%); border: 2px solid #7A6656; flex: none; }
+.shead-who small { display: block; color: #D8C3A6; font-size: 16px; }
+.sgold { display: inline-flex; align-items: center; gap: 6px; background: #120D0B; border: 2px solid #7A6656; padding: 4px 12px; font-size: 22px; color: #F2C14E; }
+.sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.sitem { display: flex; flex-direction: column; gap: 6px; background: #1A130F; border: 2px solid #4A3D34; padding: 10px 12px; box-shadow: inset 0 0 0 2px #120D0B; }
+.sitem.owned { border-color: #4A7A4A; opacity: .82; }
+.sitem-top { display: flex; align-items: center; gap: 10px; }
+.sitem-ico { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #120D0B; border: 2px solid #3A2E27; flex: none; }
+.sitem-ico .ico { width: 32px; height: 32px; background-size: 32px 32px; }
+.sitem-name { font-size: 21px; color: #FFF0D6; line-height: 1.05; }
+.sitem-tag { display: block; font-size: 14px; color: #B39C80; }
+.sitem-desc { font-size: 16px; color: #D8C3A6; flex: 1; }
+.sbuy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 20px; min-height: 38px; padding: 4px 14px; background: #F28A1E; color: #2A1404; border: 2px solid #A84C0C; }
+.sbuy:disabled { background: #2A211C; color: #8A7A68; border-color: #3A2E27; cursor: not-allowed; }
+.sowned { display: inline-block; text-align: center; font-size: 18px; color: #8CE05A; padding: 6px 0; }
+#smsg { font-size: 17px; color: #9AD7F0; min-height: 22px; margin: 2px 0 0; }
+#smsg.warn { color: #FF8A6A; }
+@media (max-width: 560px) { .sgrid { grid-template-columns: 1fr; } }
 /* big map */
 #bigmap .panel { width: min(900px, 96vw); }
 #bmc { width: 100%; image-rendering: pixelated; border: 3px solid #3A2E27; display: block; background: #120D0B; }
@@ -174,19 +196,23 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 /* role picker */
 #roles .sub { margin: 2px 0 10px; color: #D8C3A6; font-size: 18px; }
 #rolecards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.rc { text-align: left; background: #241C18; border: 2px solid #4A3D34; color: #FFF0D6; padding: 8px 10px; display: grid; grid-template-columns: 54px 1fr; gap: 2px 10px; align-items: start; }
-.rc canvas { grid-row: span 2; width: 54px; height: 54px; image-rendering: pixelated; background: #120D0B; border: 2px solid #3A2E27; }
-.rc b { font-weight: normal; font-size: 24px; color: var(--rc); line-height: 1; }
-.rc small { font-size: 15px; color: #D8C3A6; }
-.rc ul { grid-column: 1 / -1; margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; color: #D8C3A6; line-height: 1.2; }
-.rc ul li em { font-style: normal; color: #F2C14E; }
+.rc { text-align: left; background: #241C18; border: 2px solid #4A3D34; color: #FFF0D6; padding: 12px 14px; display: grid; grid-template-columns: 64px 1fr; gap: 4px 14px; align-items: start; }
+.rc canvas.rc-weap { grid-row: span 2; width: 64px; height: 64px; image-rendering: pixelated; background: #120D0B; border: 2px solid #3A2E27; }
+.rc b { font-weight: normal; font-size: 28px; color: var(--rc); line-height: 1; }
+.rc small { font-size: 17px; color: #D8C3A6; }
+.rc ul { grid-column: 1 / -1; margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.rc-sk { display: flex; align-items: center; gap: 10px; background: #1A130F; border: 2px solid #3A2E27; padding: 7px 10px; }
+.rc-sk-ico { width: 34px; height: 34px; flex: none; image-rendering: pixelated; background: #120D0B; border: 2px solid #4A3D34; padding: 2px; box-sizing: border-box; }
+.rc-sk-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rc-sk-txt em { font-style: normal; color: #F2C14E; font-size: 18px; line-height: 1.05; }
+.rc-sk-txt span { color: #D8C3A6; font-size: 16px; line-height: 1.2; }
 .rc.on { border-color: var(--rc); background: #33281F; box-shadow: 0 0 0 2px var(--rc) inset; }
 .rc.mine b::after { content: ' (yours)'; font-size: 15px; color: #B39C80; }
 @media (max-width: 700px) { #rolecards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   #hud { min-width: 0; max-width: 230px; } #portrait { width: 48px; height: 48px; } #portrait canvas { width: 48px; height: 48px; } #lvb { left: 36px; top: 36px; }
   #dface { width: 60px; height: 60px; }
-  #quest { top: 132px; max-width: 200px; font-size: 17px; } #hud { font-size: 17px; min-width: 150px; }
+  #quest { top: 150px; max-width: 200px; font-size: 17px; } #hud { font-size: 17px; min-width: 150px; }
   #look .panel { grid-template-columns: minmax(0, 1fr); } #lookc { width: 120px; height: 170px; }
   #lprev { display: flex; align-items: center; justify-content: center; gap: 12px; }
   .ic { width: 64px; } .ic canvas { width: 50px; height: 50px; } .ic.tall canvas { width: 38px; height: 56px; }
@@ -195,8 +221,8 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
   #qtext { font-size: 18px; } #qhint { font-size: 14px; } #qbt { font-size: 26px; } #qbanner { top: 136px; padding: 8px 18px 10px; } body.banner #quest { visibility: hidden; }
   #skills { display: none; }
   #zone { top: auto; bottom: 250px; font-size: 24px; }
-  #quest { max-width: 190px; font-size: 16px; top: 140px; }
-  #pchip { top: 290px; }
+  #quest { max-width: 190px; font-size: 16px; top: 152px; }
+  #pchip { top: 296px; }
   #hud { font-size: 15px; min-width: 0; max-width: 200px; }
   #tip { bottom: 262px; font-size: 18px; }
   #dialog { bottom: 250px; }
@@ -210,10 +236,10 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
   #lvb { left: 26px; top: 26px; min-width: 18px; height: 18px; line-height: 16px; font-size: 13px; border-width: 1px; }
   .hname, #role, #clock { font-size: 13px; } .chips { font-size: 14px; gap: 6px; } .ico { width: 14px; height: 14px; background-size: 14px 14px; }
   #hud .bar { height: 10px; margin: 2px 0 3px; border-width: 1px; } #hud .hp { height: 10px; } #hud .bar em { font-size: 11px; line-height: 10px; } #hud .xp { height: 4px; }
-  #quest { top: 96px; left: 8px; max-width: 190px; padding: 3px 8px 4px; border-width: 2px; }
+  #quest { top: 128px; left: 8px; max-width: 190px; padding: 3px 8px 4px; border-width: 2px; }
   #quest .qh { font-size: 12px; } #qtext { font-size: 15px; } #qhint { display: none; } .qnav { font-size: 14px; margin-top: 1px; min-height: 16px; }
   body.banner #quest { visibility: visible; }
-  #pchip { top: 166px; left: 8px; font-size: 14px; }
+  #pchip { top: 212px; left: 8px; font-size: 14px; }
   #qbanner { top: 8px; padding: 4px 16px 6px; min-width: 0; max-width: min(420px, 50vw); border-width: 2px; }
   #qbanner small { font-size: 12px; letter-spacing: 2px; } #qbt { font-size: 20px; } #qbh { font-size: 13px; }
   #qbanner.chapter { padding: 6px 18px 8px; } #qbanner.chapter div { font-size: 22px; }
@@ -279,7 +305,10 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #lprev .actions button { padding-left: 10px !important; padding-right: 10px !important; min-width: 0 !important; flex: 1 1 auto; }
 #lprev #ldone { flex-basis: 100%; }
 #look button.ghost { background: #4A3D34 !important; color: #FFF0D6 !important; box-shadow: inset 0 -3px 0 #2A211C, 0 0 0 2px #120D0B !important; }
-#rolecards.one { grid-template-columns: minmax(0, 420px) !important; justify-content: center; }
+#roles .panel.single { width: min(620px, 95vw); }
+#rolecards.one { grid-template-columns: minmax(0, 580px) !important; justify-content: center; }
+#rclose { background: #3A2F2A !important; color: #D8C3A6 !important; border-color: #7A6656 !important; }
+#rclose:hover { background: #4A3D34 !important; color: #FFF0D6 !important; }
 #c { cursor: url('../assets/ui/crosshair.png') 16 16, crosshair; }
 body.touch #c { cursor: default; }
 
@@ -334,4 +363,5 @@ body.touch #c { cursor: default; }
 <div id="journal" class="ui modal"><div class="panel frame"><h2>Journal</h2><div id="jbody"></div><div class="actions"><button id="jclose" class="ghost">Close</button></div></div></div>
 <div id="party" class="ui modal"><div class="panel frame"><h2>Party</h2><div id="pbody"></div><p id="pmsg" role="alert"></p><div class="actions"><button id="pclose" class="ghost">Close</button></div></div></div>
 <div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub"></p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
+<div id="shopmodal" class="ui modal"><div class="panel frame"><div class="shead"><div class="shead-who"><canvas id="sface" width="24" height="24"></canvas><div><h2 id="stitle">Store</h2><small id="swho"></small></div></div><span class="sgold"><i class="ico coin"></i><b id="sgold">0</b></span></div><div id="sgrid" class="sgrid"></div><p id="smsg"></p><div class="actions"><button id="slook" class="ghost" style="display:none">Change look</button><button id="sclose" class="ghost">Close</button></div></div></div>
 <button id="bA" class="btn">Hit</button><button id="bQs" class="btn"><canvas width="16" height="16"></canvas><small>Q</small></button><button id="bFs" class="btn"><canvas width="16" height="16"></canvas><small>F</small></button><button id="bE" class="btn">E</button><button id="bP" class="btn">Pot</button><button id="bY" class="btn">Party</button><button id="bC" class="btn">Look</button><button id="bM" class="btn">Map</button><button id="bH" class="btn">?</button><button id="bX" class="btn" aria-label="Full screen">Full</button>

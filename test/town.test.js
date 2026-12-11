@@ -41,3 +41,33 @@ test('the Deepwell hands over a hero the lobby accepts', () => {
   for (const role of ['knight', 'archer', 'mage', 'warden', 'engineer', 'cleric']) assert.ok(CLASSES.includes(role), role);
   for (const c of ['orange', 'blue', 'teal', 'pink']) assert.ok(COLORS[c], c);
 });
+
+test('story mode covers all 6 chapters and prevents stage repeats', () => {
+  const js = read('town.js');
+  for (const token of ['CH1', 'CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'STORY_END', 'SHARD_CHAPTERS', 'openDeepwellFloors', 'placingShard']) {
+    assert.ok(js.includes(token), `missing ${token} in town.js`);
+  }
+  for (const floor of ['Sunken Cellar', 'Fungal Caverns', 'Molten Forge', "Dragon's Roost", 'Rot Warrens', 'Crystal Wastes']) {
+    assert.ok(js.includes(floor), `missing floor ${floor} in town.js`);
+  }
+  // claimRewards persists afterDelve progress before the delayed Lolo dialog
+  assert.match(js, /const followUp = afterDelve\(r\);/);
+});
+
+test('town hero cooldowns match dungeon data and archer bow faces forward', () => {
+  const { HEROES } = require('../shared/data');
+  const avatar = require('../shared/avatar');
+  const js = read('town.js');
+  const scene = fs.readFileSync(path.join(__dirname, '..', 'client', 'js', 'game', 'scene.js'), 'utf8');
+  // Every hero's town cooldown array [attack, q, space] matches shared/data.js
+  for (const [id, h] of Object.entries(HEROES)) {
+    const m = js.match(new RegExp(`${id}:\\s*\\{[^\\n]*cd:\\s*\\[([^\\]]+)\\]`));
+    assert.ok(m, `missing town cd for ${id}`);
+    const cds = m[1].split(',').map((s) => Number(s.trim()));
+    assert.deepStrictEqual(cds, [h.attack.cd, h.q.cd, h.space.cd], `${id} cooldowns match dungeon`);
+  }
+  // Bow sprite points left (-x) with string on right (+x), so idle and aimed angles include +PI
+  assert.strictEqual(avatar.WIDLE.bow[1], Math.PI);
+  assert.match(js, /if \(wn === 'bow'\)[\s\S]*return th \+ Math\.PI;/);
+  assert.match(scene, /if \(name === 'bow' && inHand\)[\s\S]*ang = th \+ Math\.PI;/);
+});

@@ -159,6 +159,98 @@ function refreshPrefs() { shakeOn = readPref('dc-pref-shake', true); if (SFX_OUT
 window.addEventListener('storage', refreshPrefs);
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:prefs') refreshPrefs(); });
 
+// Ambient morning (songbirds + dawn rooster) and night (kuliglig/crickets + distant owl) soundscapes.
+let ambT = 1.2, ambRareT = 10;
+function playCricket(vol) {
+  if (!AC || AC.state !== 'running') return;
+  const now = AC.currentTime, base = 4250 + Math.random() * 520, pulses = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < pulses; i++) {
+    const t0 = now + i * 0.062;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(base, t0);
+    o.frequency.linearRampToValueAtTime(base + 140, t0 + 0.018);
+    o.frequency.linearRampToValueAtTime(base - 60, t0 + 0.042);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.046);
+    o.connect(g).connect(sfxOut());
+    o.start(t0); o.stop(t0 + 0.052);
+  }
+}
+function playOwl(vol) {
+  if (!AC || AC.state !== 'running') return;
+  const now = AC.currentTime;
+  for (const [off, f1, f2, dur] of [[0, 400, 360, 0.24], [0.34, 375, 315, 0.42]]) {
+    const t0 = now + off, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f1, t0);
+    o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(sfxOut());
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+}
+function playBird(vol) {
+  if (!AC || AC.state !== 'running') return;
+  const now = AC.currentTime, notes = 2 + Math.floor(Math.random() * 2), base = 2400 + Math.random() * 1100;
+  for (let i = 0; i < notes; i++) {
+    const t0 = now + i * (0.095 + Math.random() * 0.04), dur = 0.075 + Math.random() * 0.04;
+    const f1 = base + i * 240 + (Math.random() - 0.5) * 260, f2 = f1 + (Math.random() < 0.65 ? 520 : -380);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f1, t0);
+    o.frequency.exponentialRampToValueAtTime(Math.max(900, f2), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(sfxOut());
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+}
+function playRooster(vol) {
+  if (!AC || AC.state !== 'running') return;
+  const now = AC.currentTime;
+  for (const [off, f1, f2, dur] of [[0, 680, 960, 0.14], [0.16, 980, 1180, 0.16], [0.34, 1140, 820, 0.38]]) {
+    const t0 = now + off, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(f1, t0);
+    o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(sfxOut());
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+}
+function updateAmbientAudio(dt) {
+  if (!AC || AC.state !== 'running' || document.hidden || !started) return;
+  const n = night(), h = (clock % 1440) / 60;
+  ambT -= dt; ambRareT -= dt;
+  if (n >= 0.45) {
+    if (ambT <= 0) {
+      playCricket(0.016 + 0.014 * n);
+      ambT = 1.1 + Math.random() * 1.9;
+    }
+    if (ambRareT <= 0 && n > 0.7) {
+      playOwl(0.018 * n);
+      ambRareT = 14 + Math.random() * 12;
+    }
+  } else {
+    const morning = h >= 5.5 && h <= 11.5;
+    if (ambT <= 0) {
+      playBird(morning ? 0.022 : 0.015);
+      ambT = morning ? (1.8 + Math.random() * 2.6) : (3.5 + Math.random() * 4.0);
+    }
+    if (ambRareT <= 0 && h >= 5.5 && h <= 7.5) {
+      playRooster(0.016);
+      ambRareT = 18 + Math.random() * 10;
+    }
+  }
+}
+
 // ---------------- state
 const P = { x: WORLD.spawn.x * T, y: WORLD.spawn.y * T, face: 'down', moving: false, t: 0, hp: 100, max: 100, lv: 1, xp: 0, gold: store.get('eldmere-gold', 0), pots: 2, inv: 0, kx: 0, ky: 0,
   role: store.get('eldmere-role', null), cds: { a: 0, q: 0, f: 0 }, anim: null, combo: 0, comboT: 0, dash: null, roll: null, taunt: 0, shield: null, regen: 0, gift: null, ghosts: [] };
@@ -167,18 +259,19 @@ let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = fal
 let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
 const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
 const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
-const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen;
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen || shopOpen;
 
 // ---------------- progression (balancing formulas)
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
 // Max HP: 90 + 10 * L.  Weapon power: 10 + 3 * (L - 1); each attack or skill multiplies it.  Crits: 15%, double damage.
 const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
-const power = () => (10 + 3 * (P.lv - 1)) * (story.sharp ? 1.2 : 1);   // Brannoc's edge (Chapter 1) adds 20%
+const power = () => (10 + 3 * (P.lv - 1)) * (story.sharp ? 1.2 : 1) * (story.whetstone ? 1.15 : 1);   // Brannoc's edge + Vessa's whetstone
+const maxHpFor = (lv) => 90 + 10 * lv + (story.vest ? 25 : 0);
 function gainXp(n) {
   P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
   const was = P.lv;
   while (P.xp >= xpNext(P.lv)) {
-    P.xp -= xpNext(P.lv); P.lv++; P.max = 90 + 10 * P.lv; P.hp = P.max;
+    P.xp -= xpNext(P.lv); P.lv++; P.max = maxHpFor(P.lv); P.hp = P.max;
     for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; parts.push({ x: P.x, y: P.y - 20, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70, life: .8, c: pick(['#F2C14E', '#FFF2A8', '#9AD7F0']), g: 0, glow: true }); }
     fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .9, c: [255, 220, 120], w: 16 });
   }
@@ -186,21 +279,40 @@ function gainXp(n) {
   store.set('eldmere-prog', { lv: P.lv, xp: P.xp });
 }
 { const pg = store.get('eldmere-prog', null); if (pg) { P.lv = pg.lv; P.xp = pg.xp; P.max = 90 + 10 * P.lv; P.hp = P.max; } }
+// Restore live town position, HP, potions and clock after a refresh or accidental close.
+{
+  const st = store.get('eldmere-state', null);
+  if (st && Number.isFinite(st.x) && Number.isFinite(st.y)) {
+    const tx = Math.floor(st.x / T), ty = Math.floor(st.y / T);
+    if (!isBlocked(tx, ty)) { P.x = st.x; P.y = st.y; }
+    if (Number.isFinite(st.hp) && st.hp > 0) P.hp = Math.min(P.max, st.hp);
+    if (Number.isFinite(st.pots) && st.pots >= 0) P.pots = Math.min(99, Math.floor(st.pots));
+    if (Number.isFinite(st.clock)) clock = st.clock;
+  }
+}
+let townCacheT = 0;
+function saveTownState() {
+  store.set('eldmere-state', { x: Math.round(P.x), y: Math.round(P.y), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
+  store.set('eldmere-gold', P.gold);
+  if (typeof toParent === 'function') toParent({ type: 'dc:cache-sync' });
+}
+window.addEventListener('pagehide', saveTownState);
+window.addEventListener('beforeunload', saveTownState);
 
-// ---------------- roles: the weapon you get at the Circle of Callings decides how you fight
+// ---------------- roles: the weapon you get at the Circle of Callings decides how you fight (synced with shared/data.js)
 const ROLES = {
-  knight: { name: 'Knight', weapon: 'sword', wname: 'Oathsteel Sword', tag: 'Close range · tough', c: [255, 214, 120], hex: '#F2C14E', cd: [.4, 5, 10], melee: 46,
-    sk: ['Slash', 'Shield Bash', 'Taunt'], atk: 'Three-hit sword combo; the third slash hits hardest', q: 'Dash forward and stun what you hit', f: 'Pull monsters in and take half damage for 5s' },
-  archer: { name: 'Archer', weapon: 'bow', wname: 'Windstring Bow', tag: 'Long range · fast', c: [170, 240, 140], hex: '#8CE05A', cd: [.36, 6, 4],
-    sk: ['Arrow', 'Arrow Rain', 'Dodge Roll'], atk: 'Fast arrows that fly far', q: 'A storm of arrows falls on a spot', f: 'Roll away untouchable, then fire 3 arrows' },
-  mage: { name: 'Mage', weapon: 'staff', wname: 'Ember Staff', tag: 'Range · big area damage', c: [255, 150, 60], hex: '#FF8A2A', cd: [.5, 5, 12],
-    sk: ['Fire Bolt', 'Fireball', 'Meteor Shower'], atk: 'Fire bolts', q: 'A fireball that explodes on a group', f: 'Meteors crash down around you' },
-  warden: { name: 'Warden', weapon: 'hammer', wname: 'Stonewake Hammer', tag: 'Close range · stuns', c: [120, 235, 160], hex: '#5EC88A', cd: [.58, 6, 10], melee: 42,
-    sk: ['Smash', 'Boulder Toss', 'Quake Stomp'], atk: 'Hammer smash that sends a rock rolling', q: 'Throw a huge boulder that crushes a group', f: 'A shockwave that stuns everything around you' },
-  engineer: { name: 'Engineer', weapon: 'wrench', wname: 'Gearbreaker Wrench', tag: 'Gadgets · traps', c: [255, 205, 100], hex: '#E8C878', cd: [.4, 7, 5], melee: 40,
-    sk: ['Wrench', 'Turret', 'Mine'], atk: 'Quick wrench swings', q: 'Build a turret that shoots for you (up to 2)', f: 'Drop a mine that blows up on contact (up to 3)' },
-  cleric: { name: 'Cleric', weapon: 'holy', wname: 'Moonlit Staff', tag: 'Healing · support', c: [150, 215, 255], hex: '#7AC8F0', cd: [.46, 7, 14],
-    sk: ['Light Orb', 'Mending Light', 'Moonlight Blessing'], atk: 'Light orbs that seek monsters', q: 'Heal yourself and burn monsters near you', f: 'A moon shield that blocks damage and heals you' },
+  knight: { name: 'Knight', weapon: 'sword', wname: 'Oathsteel Sword', tag: 'Close range · tough', c: [255, 214, 120], hex: '#F2C14E', cd: [.4, 6, 12], speedMul: 1.0, melee: 46,
+    sk: ['Slash', 'Shield Bash', 'Taunt'], atk: 'Fast sword slash in a wide arc', q: 'Hit, push back and stun enemies in front', f: 'Nearby enemies attack only you for 3s' },
+  archer: { name: 'Archer', weapon: 'bow', wname: 'Windstring Bow', tag: 'Long range · fast', c: [170, 240, 140], hex: '#8CE05A', cd: [.32, 10, 4], speedMul: 1.28,
+    sk: ['Arrow', 'Arrow Rain', 'Dodge Roll'], atk: 'Fast arrows that fly far', q: 'Arrows fall on a circle where you aim for 2s', f: 'Quick roll in your move direction; untouchable while rolling' },
+  mage: { name: 'Mage', weapon: 'staff', wname: 'Ember Staff', tag: 'Range · big area damage', c: [255, 150, 60], hex: '#FF8A2A', cd: [.48, 3, 12], speedMul: 1.12,
+    sk: ['Fire Bolt', 'Fireball', 'Meteor Shower'], atk: 'Fire bolts', q: 'A fireball that explodes on a group', f: 'Six fireballs fall where you aim' },
+  warden: { name: 'Warden', weapon: 'hammer', wname: 'Stonewake Hammer', tag: 'Close range · stuns', c: [120, 235, 160], hex: '#5EC88A', cd: [.56, 8, 12], speedMul: 0.88, melee: 42,
+    sk: ['Smash', 'Boulder Toss', 'Quake Stomp'], atk: 'Hammer smash that sends a rock rolling', q: 'Roll a huge boulder that knocks and stuns enemies in its path', f: 'A shockwave that stuns everything around you' },
+  engineer: { name: 'Engineer', weapon: 'wrench', wname: 'Gearbreaker Wrench', tag: 'Gadgets · traps', c: [255, 205, 100], hex: '#E8C878', cd: [.36, 6, 2.5], speedMul: 1.1, melee: 40,
+    sk: ['Wrench', 'Turret', 'Mine'], atk: 'Quick wrench swings', q: 'Build a turret that shoots for you (up to 3)', f: 'Drop a mine that blows up on contact (up to 5)' },
+  cleric: { name: 'Cleric', weapon: 'holy', wname: 'Moonlit Staff', tag: 'Healing · support', c: [150, 215, 255], hex: '#7AC8F0', cd: [.4, 6, 30], speedMul: 1.1,
+    sk: ['Light Orb', 'Mending Light', 'Moonlight Blessing'], atk: 'Radiant orbs of light', q: 'Heal yourself and nearby allies', f: 'Radiant light heals you and nearby allies for 6s' },
 };
 const ROLE_ORDER = ['knight', 'archer', 'mage', 'warden', 'engineer', 'cleric'];
 // the Circle of Callings on Starfall Hill: six pedestals around the sealed Rift Gate (tile coordinates)
@@ -259,19 +371,43 @@ const QUESTS = [
   { text: () => 'Bring the spores to Sister Lio', hint: 'She is at the Moon Chapel, south-west of the plaza.', key: 'talk', target: () => npcAt('Sister Lio') },
   { text: () => 'Defeat the Spore Queen', hint: 'Press E at the Deepwell and choose Go down alone: you go straight to the Fungal Caverns. She waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
   { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
-  { text: () => 'Chapter 3 is coming', hint: 'Two shards home! The road crew is clearing the East Road. Do Pip\'s errands and go deeper with friends meanwhile.', target: () => null },
+  // Chapter 3: The Hollow King (CH3 = 20, SHARD3_Q = 21, CH3_END = 23)
+  { text: () => 'Talk to Brannoc at the Forge', hint: 'Brannoc\'s forge is east of the plaza. He knows the Molten Forge below.', key: 'talk', target: () => npcAt('Brannoc') },
+  { text: () => 'Defeat the Hollow King', hint: 'Press E at the Deepwell and choose Go down alone: Molten Forge. He waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  // Chapter 4: The Ember Dragon (CH4 = 23, SHARD4_Q = 24, CH4_END = 26)
+  { text: () => 'Talk to the Wandering Delver', hint: 'He camps northwest of town, near the edge of Whisperwood.', key: 'talk', target: () => npcAt('Wandering Delver') },
+  { text: () => 'Defeat Ashmaw', hint: 'Press E at the Deepwell and choose Go down alone: Dragon\'s Roost. It waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  // Chapter 5: The Rot Wyrm (CH5 = 26, SHARD5_Q = 27, CH5_END = 29)
+  { text: () => 'Talk to Old Fisher Ben', hint: 'He fishes at the south lake, past the fields below town.', key: 'talk', target: () => npcAt('Old Fisher Ben') },
+  { text: () => 'Defeat the Rothand Wyrm', hint: 'Press E at the Deepwell and choose Go down alone: Rot Warrens. It waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Bring the Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  // Chapter 6: The Crystal Wastes (CH6 = 29, SHARD6_Q = 31, CH6_END = 33)
+  { prog: () => Q.n / 3, text: () => `Pick 3 blue crystals (${Q.n}/3)`, hint: 'Blue glowing crystals grow around Eldmere. Walk over one to pick it.', target: () => nearestHerb('crystal') },
+  { text: () => 'Bring the crystals to Sister Lio', hint: 'She is at the Moon Chapel, south-west of the plaza.', key: 'talk', target: () => npcAt('Sister Lio') },
+  { text: () => 'Defeat Prismaurus', hint: 'Press E at the Deepwell and choose Go down alone: Crystal Wastes. It waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
+  { text: () => 'Return the final Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
+  // Free roam after restoring all 6 Heart Shards (STORY_END = 33)
+  { text: () => 'The Heart of Eldmere is whole!', hint: 'All six Heart Shards are home! Choose any floor at the Deepwell, do Pip\'s errands, or delve with friends.', target: () => null },
 ];
 let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
+Q.i = clamp(Q.i | 0, 0, QUESTS.length - 1);
 if (Q.i === 2 && P.role) Q.i = 3;
 if (Q.i === 1 || Q.i === 2) { LOLO.x = LOLO_SPOT.x; LOLO.y = LOLO_SPOT.y; LOLO.state = 'circle'; }
-function advance() {
+function showChapterCard(step) {
+  if (step === CH1) return chapterCard('Prologue complete', 'Chapter 1 · The Gloop Mother', 'Something stirs at the bottom of the Deepwell.', () => questBanner('New quest'));
+  const prev = SHARD_CHAPTERS.find((c) => step === c.bossQ + 2);
+  const next = CHAPTER_META.find((c) => c.start === step);
+  if (prev && next) return chapterCard(`Chapter ${prev.shards} complete`, story.title || 'Well done', prev.cardSub, () =>
+    chapterCard(next.short, next.sub, next.cardLead, () => questBanner('New quest')));
+  if (step === STORY_END) return chapterCard('Story complete!', story.title || 'Heartkeeper', 'All six Heart Shards are home. The Heart of Eldmere beats once more.', () => toast('New: title ' + (story.title || ''), 'All 6 floors are now open to replay anytime at the Deepwell.'));
+  questBanner('New quest');
+}
+function advance(silent) {
   Q.i = Math.min(QUESTS.length - 1, Q.i + 1); Q.n = 0; store.set('eldmere-quest2', Q);
   $('quest').classList.add('flash'); setTimeout(() => $('quest').classList.remove('flash'), 900); sfx.level();
-  if (Q.i === CH1) return chapterCard('Prologue complete', 'Chapter 1 · The Gloop Mother', 'Something stirs at the bottom of the Deepwell.', () => questBanner('New quest'));
-  if (Q.i === CH1_END) return chapterCard('Chapter 1 complete', story.title || 'Well done', 'One Heart Shard is home. Five Fallen still hold the rest.', () =>
-    chapterCard('Chapter 2', 'The Spore Queen', 'Spores are drifting up from below, and the farm is the first to feel it.', () => questBanner('New quest')));
-  if (Q.i === CH2_END) return chapterCard('Chapter 2 complete', story.title || 'Well done', 'Two Heart Shards are home. The East Road is next.', () => toast('New: title ' + (story.title || ''), 'Your crewmates see it over your head in town.'));
-  questBanner('New quest');
+  if (!silent) showChapterCard(Q.i);
 }
 function nearestMob(type, from = P) { let b = null, bd = 1e9; for (const m of mobs) if (!m.dead && (!type || m.type === type)) { const d = Math.hypot(m.x - from.x, m.y - from.y); if (d < bd) { bd = d; b = m; } } return b; }
 function nearestLoot() { let b = null, bd = 1e9; for (const l of loot) { const d = Math.hypot(l.x - P.x, l.y - P.y); if (d < bd) { bd = d; b = l; } } return b && bd < 400 ? b : null; }
@@ -324,35 +460,116 @@ function heroColor() {
 const embedded = window.parent !== window;
 function toParent(msg) { if (embedded) window.parent.postMessage(msg, location.origin); }
 // Going down alone is a story run: the floor of the Fallen you are hunting now.
-function storyFloor() { return Q.i <= SHARD_Q ? 0 : Q.i <= SHARD2_Q ? 1 : Math.min(5, story.shards); }
+function storyFloor() {
+  if (Q.i < CH1_END) return 0;
+  if (Q.i < CH2_END) return 1;
+  if (Q.i < CH3_END) return 2;
+  if (Q.i < CH4_END) return 3;
+  if (Q.i < CH5_END) return 4;
+  if (Q.i < CH6_END) return 5;
+  const next = FLOOR_NAMES.findIndex((_, i) => !story.cleared.includes(i));
+  return next >= 0 ? next : 5;
+}
 const FLOOR_NAMES = ['Sunken Cellar', 'Fungal Caverns', 'Molten Forge', "Dragon's Roost", 'Rot Warrens', 'Crystal Wastes'];
-function goDungeon(solo) {
+function goDungeon(solo, floorOverride) {
   if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to go down with a crew.');
-  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo, floor: solo ? storyFloor() : undefined });
+  const floor = solo ? (Number.isInteger(floorOverride) ? floorOverride : storyFloor()) : undefined;
+  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo, floor, look: curLook() });
 }
-// The two market stalls sell things you can use right away.
+function openDeepwellFloors() {
+  openDialog('The Deepwell · Choose a floor', ['All six Heart Shards are home. Which floor will you delve alone?'], null, null, [
+    ...FLOOR_NAMES.map((name, i) => ({ label: `Floor ${i + 1} · ${name}`, fn: () => goDungeon(true, i) })),
+    { label: 'Not yet', fn: null }
+  ]);
+}
+// The two plaza market stalls and Vessa's trading post sell supplies and permanent town upgrades.
 const STALLS = [
-  { x: 51.5 * T, y: 38.4 * T, name: 'Fruit stall', who: 'Aling Nena', items: [['Fresh mango (heals 30)', 5, () => { P.hp = Math.min(P.max, P.hp + 30); }], ['Health potion', 15, () => { P.pots++; }]] },
-  { x: 55.5 * T, y: 38.4 * T, name: 'Potion stall', who: 'Mang Ruben', items: [['Health potion', 15, () => { P.pots++; }], ['Three potions', 40, () => { P.pots += 3; }]] },
+  { x: 51.5 * T, y: 36.8 * T, x0: 50 * T, x1: 53 * T, y0: 36 * T, y1: 38 * T, name: 'Fruit & Food Stall', who: 'Aling Nena · Fresh food & charms', ico: 'mango', items: [
+    { name: 'Fresh Mango', tag: 'Food', desc: 'Restores 30 HP right away.', ico: 'mango', cost: 5, give: () => { P.hp = Math.min(P.max, P.hp + 30); } },
+    { name: 'Hearty Stew', tag: 'Food', desc: 'Restores your HP to full.', ico: 'stew', cost: 20, give: () => { P.hp = P.max; } },
+    { name: 'Health Potion', tag: 'Consumable', desc: 'Adds +1 Health Potion to your bag (press R).', ico: 'potion', cost: 15, give: () => { P.pots++; } },
+    { name: 'Lucky Charm', tag: 'Training', desc: 'Grants +50 XP immediately.', ico: 'charm', cost: 45, give: () => { gainXp(50); } }
+  ] },
+  { x: 55.5 * T, y: 36.8 * T, x0: 54 * T, x1: 57 * T, y0: 36 * T, y1: 38 * T, name: "Delver's Supply Stall", who: 'Mang Ruben · Potions & gear', ico: 'potpack', items: [
+    { name: 'Health Potion', tag: 'Consumable', desc: 'Adds +1 Health Potion to your bag (press R).', ico: 'potion', cost: 15, give: () => { P.pots++; } },
+    { name: 'Potion Pack (x3)', tag: 'Bundle', desc: 'Adds +3 Health Potions at a discount.', ico: 'potpack', cost: 40, give: () => { P.pots += 3; } },
+    { name: 'Swift Boots', tag: 'Permanent Upgrade', desc: '+10% movement speed around Eldmere.', ico: 'boots', cost: 80, give: () => { story.boots = true; saveStory(); }, owned: () => !!story.boots },
+    { name: 'Sturdy Vest', tag: 'Permanent Upgrade', desc: '+25 max HP in Eldmere and heals to full.', ico: 'vest', cost: 100, give: () => { story.vest = true; saveStory(); P.max = maxHpFor(P.lv); P.hp = P.max; }, owned: () => !!story.vest }
+  ] },
 ];
-function openStall(st, note) {
-  const pages = [(note ? note + ' ' : '') + `${st.who}: "What will it be? You have ${P.gold} gold."`];
-  openDialog(st.name, pages, null, null, [
-    ...st.items.map(([label, cost, give]) => ({ label: `${label} · ${cost} gold`, fn: () => {
-      if (P.gold < cost) return openStall(st, 'Not enough gold.');
-      P.gold -= cost; store.set('eldmere-gold', P.gold); give(); sfx.coin();
-      floats.push({ x: P.x, y: P.y - 60, text: '-' + cost + ' gold', c: '#F2C14E', life: 1.2, s: 1.2, vy: -30 });
-      openStall(st, `Bought: ${label}.`);
-    } })),
-    { label: 'Leave', fn: null }]);
+const VESSA_SHOP = {
+  name: "Vessa's Trading Post", who: 'Vessa · Rare goods & upgrades', npc: 'Vessa', items: [
+    { name: "Delver's Tonic", tag: 'Bundle', desc: 'Full HP heal plus +2 Health Potions.', ico: 'tonic', cost: 35, give: () => { P.pots += 2; P.hp = P.max; } },
+    { name: 'Fine Whetstone', tag: 'Permanent Upgrade', desc: '+15% attack damage around Eldmere.', ico: 'whetstone', cost: 120, give: () => { story.whetstone = true; saveStory(); }, owned: () => !!story.whetstone },
+    { name: "Scholar's Tome", tag: 'Training', desc: 'Grants +150 XP immediately.', ico: 'tome', cost: 110, give: () => { gainXp(150); } },
+  ]
+};
+let shopOpen = false, curShop = null;
+function openStall(st, note, warn) {
+  curShop = st; shopOpen = true;
+  $('shopmodal').style.display = 'flex';
+  renderShop(note || '', !!warn);
+  sfx.talk();
 }
+function closeShop() { shopOpen = false; curShop = null; $('shopmodal').style.display = 'none'; }
+function renderShop(note, warn) {
+  if (!curShop) return;
+  const st = curShop;
+  $('stitle').textContent = st.name;
+  $('swho').textContent = st.who;
+  $('sgold').textContent = P.gold;
+  const face = st.npc ? npcFace(st.npc) : ICONS[st.ico || 'chest'];
+  $('sface').style.display = face ? 'block' : 'none';
+  paintIcon($('sface'), face);
+  const msg = $('smsg');
+  msg.textContent = note || '';
+  msg.classList.toggle('warn', !!warn);
+  $('slook').style.display = st === VESSA_SHOP ? '' : 'none';
+  const grid = $('sgrid'); grid.innerHTML = '';
+  for (const it of st.items) {
+    const has = it.owned && it.owned();
+    const card = document.createElement('div'); card.className = 'sitem' + (has ? ' owned' : '');
+    const top = document.createElement('div'); top.className = 'sitem-top';
+    const icoWrap = document.createElement('div'); icoWrap.className = 'sitem-ico';
+    const ico = document.createElement('i'); ico.className = 'ico ' + (it.ico || 'coin'); icoWrap.append(ico);
+    const title = document.createElement('div');
+    const nm = document.createElement('div'); nm.className = 'sitem-name'; nm.textContent = it.name;
+    const tg = document.createElement('span'); tg.className = 'sitem-tag'; tg.textContent = it.tag;
+    title.append(nm, tg); top.append(icoWrap, title);
+    const desc = document.createElement('div'); desc.className = 'sitem-desc'; desc.textContent = it.desc;
+    card.append(top, desc);
+    if (has) {
+      const own = document.createElement('span'); own.className = 'sowned'; own.textContent = '✓ Owned'; card.append(own);
+    } else {
+      const btn = document.createElement('button'); btn.className = 'sbuy'; btn.disabled = P.gold < it.cost;
+      const ci = document.createElement('i'); ci.className = 'ico coin';
+      const pr = document.createElement('span'); pr.textContent = `${it.cost} gold`;
+      btn.append(ci, pr);
+      btn.addEventListener('click', () => {
+        if (P.gold < it.cost) return renderShop('Not enough gold.', true);
+        P.gold -= it.cost; store.set('eldmere-gold', P.gold); it.give(); sfx.coin();
+        floats.push({ x: P.x, y: P.y - 60, text: '-' + it.cost + ' gold', c: '#F2C14E', life: 1.2, s: 1.2, vy: -30 });
+        renderShop(`Bought ${it.name}!`, false);
+      });
+      card.append(btn);
+    }
+    grid.append(card);
+  }
+}
+$('sclose').addEventListener('click', closeShop);
+$('slook').addEventListener('click', () => { closeShop(); openLook(); });
+$('shopmodal').addEventListener('click', (e) => { if (e.target.id === 'shopmodal') closeShop(); });
 let target = null;
 function nearest() {
   let best = null, bd = 1e9;
   const consider = (kind, item, x, y, reach) => { const d = Math.hypot(P.x - x, P.y - 6 - y); if (d < reach && d < bd) { bd = d; best = { kind, item, x, y }; } };
   WORLD.npcs.forEach((n, i) => { if (i === LOLO_I) consider('npc', n, LOLO.x, LOLO.y - 10, 38); else consider('npc', n, n.x * T + 12, n.y * T + 12, 36); });
   for (const s of WORLD.signs) consider('sign', s, s.x * T + 12, s.y * T + 12, 32);
-  for (const st of STALLS) consider('stall', st, st.x, st.y, 34);
+  for (const st of STALLS) {
+    const cx = clamp(P.x, st.x0, st.x1), cy = clamp(P.y - 6, st.y0, st.y1);
+    const d = Math.hypot(P.x - cx, P.y - 6 - cy);
+    if (d < 30 && d < bd) { bd = d; best = { kind: 'stall', item: st, x: st.x, y: st.y }; }
+  }
   for (const en of WORLD.entrances) consider('door', en, en.x * T, en.y * T, en.r * T);
   for (const p of PEDS) consider('ped', p, p.x, p.y - 4, 30);
   for (const c of CHESTS) if (!chestState.open[c.i]) consider('chest', c, c.x, c.y - 6, 30);
@@ -371,6 +588,7 @@ function act() {
       return openDialog('Lolo Tomas', loloLine());
     }
     if (storyTalk(it.name)) return;
+    if (it.name === 'Vessa') return openStall(VESSA_SHOP);
     if (it.name === 'Guildmaster Maren') {
       if (Q.i === 5) { advance(); return openDialog(it.name, MAREN[2]); }
       return openDialog(it.name, MAREN[Q.i < 3 ? 0 : Q.i < 5 ? 1 : 3]);
@@ -392,9 +610,20 @@ function act() {
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
     const crew = PARTY.code ? PARTY.members.length : 0;
-    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', crew > 1 ? `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.` : `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
-      crew > 1 ? [{ label: 'Go down', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]
-        : [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+    if (crew > 1) {
+      return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.`], null, null,
+        [{ label: 'Go down', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+    }
+    if (SHARD_CHAPTERS.some((c) => Q.i === c.bossQ + 1)) {
+      return openDialog('The Deepwell', ['The Heart Shard in your hands hums over the well.', 'Bring it to Guildmaster Maren first so the next floor can open, or gather friends for a crew run.'], null, null,
+        [{ label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+    }
+    if (Q.i >= STORY_END) {
+      return openDialog('The Deepwell', ['Warm light rises from the restored Heart below. Every floor of the Deepwell is open to you.', 'Go down alone to any floor, or gather a crew of up to 4 for a full run from the top?'], null, null,
+        [{ label: 'Go down alone · Choose floor', fn: openDeepwellFloors }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+    }
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
+      [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
   openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
 }
@@ -434,7 +663,7 @@ function closeLook() {
     P.gold -= LOOK_PRICE; store.set('eldmere-gold', P.gold); sfx.coin();
     floats.push({ x: P.x, y: P.y - 60, text: '-' + LOOK_PRICE + ' gold', c: '#F2C14E', life: 1.4, s: 1.3, vy: -30 });
   }
-  if (changed || !lookMade()) { store.set('eldmere-look4', LOOK); store.set('eldmere-look-made', true); }
+  if (changed || !lookMade()) { store.set('eldmere-look4', LOOK); store.set('eldmere-look-made', true); toParent({ type: 'dc:look', look: curLook() }); }
   shutLook();
 }
 function renderLook() {
@@ -494,31 +723,53 @@ $('lrand').addEventListener('click', () => {
 
 // ---------------- role picker
 let roleSel = null;
-// Once you have a calling, the Circle shows only yours. Changing it is possible, but it costs gold.
+// Walking up to a weapon shows ONLY that weapon + Not yet / Become a <Class>.
+// Once you have a calling, the Circle shows yours and lets you switch for 100 gold.
 const CALL_PRICE = 100;
 let rolesAll = false;
-function openRoles(role) { rolesOpen = true; rolesAll = !P.role; roleSel = P.role || role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
+function openRoles(role) { rolesOpen = true; rolesAll = false; roleSel = P.role || role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
 function closeRoles() { rolesOpen = false; $('roles').style.display = 'none'; }
 function renderRoles() {
   const box = $('rolecards'); box.innerHTML = '';
-  box.classList.toggle('one', !rolesAll);
-  $('roles').querySelector('.sub').textContent = !P.role ? 'Each weapon gives you a different attack, skill and special. Pick the one that calls to you. Choose well: changing later costs ' + CALL_PRICE + ' gold.'
+  const single = !rolesAll;
+  box.classList.toggle('one', single);
+  $('roles').querySelector('.panel').classList.toggle('single', single);
+  const selR = ROLES[roleSel];
+  const art = (n) => (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
+  $('roles').querySelector('h2').textContent = !P.role && single ? selR.wname : 'Circle of Callings';
+  $('roles').querySelector('.sub').textContent = !P.role
+    ? `The ${selR.wname} hums in your hands. Claim it and become ${art(selR.name)}? (Changing later costs ${CALL_PRICE} gold.)`
     : rolesAll ? 'Changing your calling costs ' + CALL_PRICE + ' gold. You have ' + P.gold + '.' : 'This is your calling. The other weapons stay quiet unless you choose to change.';
   for (const r of ROLE_ORDER) {
-    if (!rolesAll && r !== P.role) continue;
+    if (single && r !== roleSel) continue;
     const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
-    const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
+    const ic = weaponIcon(R.weapon, 24); ic.className = 'rc-weap';
+    const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
     const ul = document.createElement('ul');
-    for (const [k, n, d] of [['Click', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['Space', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
+    for (const [slot, k, n, d] of [['a', 'Click', R.sk[0], R.atk], ['q', 'Q', R.sk[1], R.q], ['f', 'Space', R.sk[2], R.f]]) {
+      const li = document.createElement('li'); li.className = 'rc-sk';
+      const ico = document.createElement('canvas'); ico.width = 16; ico.height = 16; ico.className = 'rc-sk-ico';
+      paintIcon(ico, skillIcon(r, slot));
+      const txt = document.createElement('div'); txt.className = 'rc-sk-txt';
+      const em = document.createElement('em'); em.textContent = `${k} · ${n}`;
+      const desc = document.createElement('span'); desc.textContent = d;
+      txt.append(em, desc);
+      li.append(ico, txt);
+      ul.append(li);
+    }
     b.append(ic, nm, sm, ul); box.append(b);
   }
-  $('rchoose').textContent = !rolesAll ? 'Change calling' : roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name + (P.role ? ` (${CALL_PRICE} gold)` : '');
+  $('rchoose').textContent = !P.role
+    ? 'Become ' + art(selR.name)
+    : !rolesAll ? 'Change calling'
+    : roleSel === P.role ? 'Keep ' + selR.name
+    : 'Become ' + art(selR.name) + ` (${CALL_PRICE} gold)`;
   $('rclose').textContent = P.role ? 'Close' : 'Not yet';
 }
-$('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
+$('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b || !rolesAll) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
 $('rclose').addEventListener('click', closeRoles);
 $('rchoose').addEventListener('click', () => {
-  if (!rolesAll) { rolesAll = true; renderRoles(); return; }
+  if (P.role && !rolesAll) { rolesAll = true; renderRoles(); return; }
   const r = roleSel;
   if (r === P.role) return closeRoles();
   if (P.role) {
@@ -541,7 +792,7 @@ const hotFor = (c) => HOT[c] || (HOT[c] = glowSprite(c.join(','), [[0, 1], [.25,
 const FLY = glowSprite('190,255,120', [[0, .5], [1, 0]]);
 // ---------------- day and night
 const night = () => { const h = clock / 60 % 24; if (h >= 20 || h < 5) return 1; if (h >= 17) return (h - 17) / 3; if (h < 7) return 1 - (h - 5) / 2; return 0; };
-function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60), mm = m % 60; return `Day ${Math.floor(clock / 1440) + 1} · ${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60), mm = Math.floor((m % 60) / 30) * 30; return `Day ${Math.floor(clock / 1440) + 1} · ${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
 
 // ---------------- input
 addEventListener('keydown', (e) => {
@@ -551,6 +802,7 @@ addEventListener('keydown', (e) => {
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
   if (partyOpen) { if (k === 'escape') closeParty(); return; }
   if (journalOpen) { if (k === 'escape' || k === 'j') closeJournal(); return; }
+  if (shopOpen) { if (k === 'escape') closeShop(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
   // the same keys as the dungeon: click attacks, right click or Q is skill 1, Space (or F) is skill 2
@@ -701,14 +953,32 @@ function explode(x, y, rad, mult, c, o = {}) {
   for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - x, m.y - 8 - y); if (d < rad) hitMob(m, mult * (1 - d / rad * .4), { a: Math.atan2(m.y - y, m.x - x), kb: 220, c, stun: o.stun }); }
 }
 function shoot(kind, a, o) {
-  const h = handWorld(), sp = o.sp || 400;
-  shots.push({ kind, x: h.x, y: h.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
+  const h = handWorld(), sp = o.sp || 400, fwd = kind === 'arrow' ? 6 : 0;
+  shots.push({ kind, x: h.x + Math.cos(a) * fwd, y: h.y + Math.sin(a) * fwd, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a, life: o.life || .8, dmg: o.dmg || 1, r: o.r || 5, trail: [], hit: new Set(), ...o });
 }
 function handWorld() { const g = LOOK.gender, fc = P.face === 'left' || P.face === 'right' ? 'side' : P.face, h = handAt(g, fc, 3); const hx = P.face === 'left' ? 32 - h[0] : h[0]; return { x: P.x - 16 + hx, y: P.y - 44 + h[1] }; }
 // After an attack the weapon stays in hand for a moment (P.stance), then goes back on the back.
-function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; P.stance = 1.4; }
-function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; P.stance = 1.4; }
+function swingAnim(a, dur, kind = 'swing') { P.anim = { kind, t: dur, dur, a }; P.lastAim = a; P.stance = 1.4; }
+function castAnim(a, dur) { P.anim = { kind: 'cast', t: dur, dur, a }; P.lastAim = a; P.stance = 1.4; }
 function slashFx(a, r, c, big) { fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: r * .78, t: 0, life: big ? .24 : .18, c, big }); }
+function aimSpot(a, reach) {   // cursor world point clamped to reach (matches dungeon landingSpot)
+  if (mouseAt && !touch) {
+    const w = toWorld(mouseAt.x, mouseAt.y), dx = w.x - P.x, dy = w.y - (P.y - 10), d = Math.hypot(dx, dy);
+    const k = d > reach ? reach / d : 1;
+    return { x: P.x + dx * k, y: P.y - 10 + dy * k };
+  }
+  const m = nearestMob(null);
+  return m && Math.hypot(m.x - P.x, m.y - P.y) < reach ? { x: m.x, y: m.y } : { x: P.x + Math.cos(a) * reach * .6, y: P.y + Math.sin(a) * reach * .6 };
+}
+function moveAngle(fallback) {   // current WASD / joystick direction (matches dungeon moveDir)
+  let vx = 0, vy = 0;
+  if (keys['a'] || keys['arrowleft']) vx -= 1;
+  if (keys['d'] || keys['arrowright']) vx += 1;
+  if (keys['w'] || keys['arrowup']) vy -= 1;
+  if (keys['s'] || keys['arrowdown']) vy += 1;
+  if (joy && Math.hypot(joy.dx, joy.dy) > 12) { vx = joy.dx; vy = joy.dy; }
+  return vx || vy ? Math.atan2(vy, vx) : fallback;
+}
 
 // ---------------- attacks: what your weapon does
 function attack(aimA) {
@@ -723,22 +993,20 @@ function attack(aimA) {
   }
   P.cds.a = R.cd[0];
   if (P.role === 'knight') {
-    P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; P.comboT = .8; const fin = P.combo === 2;
-    swingAnim(a, fin ? .26 : .2); slashFx(a, R.melee + (fin ? 10 : 0), R.c, fin); sfx.swing();
-    if (fin) { P.kx += Math.cos(a) * 120; P.ky += Math.sin(a) * 120; shakeIt(.1, 2); }
-    melee(a, R.melee + (fin ? 10 : 0), fin ? 1.7 : 1, { kb: fin ? 280 : 140, arc: fin ? 1.6 : 1.3 });
+    P.combo = (P.combo + 1) % 2;
+    swingAnim(a, .2); fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: R.melee * .82, t: 0, life: .18, c: [242, 179, 61], big: false, flip: P.combo === 1 }); sfx.swing();
+    melee(a, R.melee, 1.05, { kb: 160, arc: 1.35, c: [242, 179, 61] });
   } else if (P.role === 'engineer') {
-    swingAnim(a, .18); slashFx(a, R.melee, R.c, false); sfx.clank(); melee(a, R.melee, .9, { kb: 130 });
+    swingAnim(a, .18); fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: R.melee * .78, t: 0, life: .18, c: [242, 193, 78], big: false }); sfx.clank(); melee(a, R.melee, .95, { kb: 130, c: [242, 193, 78] });
     for (let i = 0; i < 4; i++) parts.push({ x: P.x + Math.cos(a) * 24, y: P.y - 16 + Math.sin(a) * 18, vx: rnd(-80, 80), vy: rnd(-120, -40), life: .35, c: '#FFE6A0', g: 300, glow: true });
   } else if (P.role === 'warden') {
-    swingAnim(a, .28, 'smash'); sfx.thud(); shakeIt(.1, 2);
-    melee(a, R.melee, 1.1, { kb: 220 });
-    const hx = P.x + Math.cos(a) * 20, hy = P.y - 6 + Math.sin(a) * 14;
-    fx.push({ k: 'ring', x: hx, y: hy, r0: 4, r1: 24, t: 0, life: .3, c: R.c, w: 3, flat: true });
-    shots.push({ kind: 'rock', x: hx, y: hy - 4, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, a, life: .8, dmg: .7, r: 6, trail: [], hit: new Set(), pierce: true, spin: 0, delay: .08 });
-  } else if (P.role === 'archer') { castAnim(a, .18); shoot('arrow', a, { sp: 600, dmg: .9, life: .55, r: 5 }); sfx.arrow(); }
-  else if (P.role === 'mage') { castAnim(a, .22); shoot('bolt', a, { sp: 440, dmg: 1, life: .65, r: 6 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
-  else if (P.role === 'cleric') { castAnim(a, .22); shoot('orb', a, { sp: 280, dmg: .85, life: 1.2, r: 6, homing: true }); sfx.chime(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: R.c }); }
+    swingAnim(a, .24, 'smash'); sfx.thud(); shakeIt(.08, 1.5);
+    const hx = P.x + Math.cos(a) * 18, hy = P.y - 10 + Math.sin(a) * 14;
+    fx.push({ k: 'ring', x: hx, y: hy + 4, r0: 4, r1: 20, t: 0, life: .25, c: [165, 138, 106], w: 3, flat: true });
+    shots.push({ kind: 'rock', x: hx, y: hy, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, a, life: .75, dmg: 1.05, r: 7, trail: [], hit: new Set(), pierce: false, spin: 0, kb: 180, c: [165, 138, 106] });
+  } else if (P.role === 'archer') { castAnim(a, .18); shoot('arrow', a, { sp: 600, dmg: .95, life: .55, r: 5, c: [140, 224, 90] }); sfx.arrow(); }
+  else if (P.role === 'mage') { castAnim(a, .22); shoot('bolt', a, { sp: 440, dmg: 1.05, life: .65, r: 6, c: [242, 165, 65] }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: [242, 165, 65] }); }
+  else if (P.role === 'cleric') { castAnim(a, .22); shoot('orb', a, { sp: 320, dmg: .9, life: .85, r: 6, c: [255, 228, 138] }); sfx.chime(); fx.push({ k: 'flash', ...handWorld(), r: 16, t: 0, life: .14, c: [255, 228, 138] }); }
 }
 
 // ---------------- skills (Q) and specials (F)
@@ -750,52 +1018,66 @@ function skill(slot, aimA) {
   const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
   shout(R.sk[q ? 1 : 2] + '!');
   switch (P.role + (q ? 'Q' : 'F')) {
-    case 'knightQ': P.dash = { t: .2, a, sp: 430, hit: new Set() }; P.inv = Math.max(P.inv, .3); swingAnim(a, .2); sfx.dash(); break;
-    case 'knightF':
-      P.taunt = 5; sfx.thud(); shakeIt(.25, 3);
-      fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 140, r1: 10, t: 0, life: .45, c: [255, 120, 80], w: 4, flat: true }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 60, t: 0, life: .3, c: R.c });
-      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 150) { const aa = Math.atan2(P.y - m.y, P.x - m.x); m.kx = Math.cos(aa) * 220; m.ky = Math.sin(aa) * 220; m.angry = true; } }
+    case 'knightQ': {   // Shield Bash: blue-white arc shockwave, push back + stun 1s (matches dungeon)
+      swingAnim(a, .24); fx.push({ k: 'slash', x: P.x, y: P.y - 16, a, r: 54, t: 0, life: .25, c: [184, 208, 255], big: true }); sfx.thud(); shakeIt(.15, 2.5);
+      fx.push({ k: 'flash', x: P.x + Math.cos(a) * 26, y: P.y - 14 + Math.sin(a) * 18, r: 30, t: 0, life: .22, c: [184, 208, 255] });
+      burst(P.x + Math.cos(a) * 26, P.y - 14 + Math.sin(a) * 18, '#B8D0FF', 12, 120, .35);
+      if (melee(a, 58, 1.3, { stun: 1, kb: 320, arc: 1.05, c: [184, 208, 255] })) sfx.stun();
       break;
-    case 'archerQ': {
-      const m = nearestMob(null), tgt = m && Math.hypot(m.x - P.x, m.y - P.y) < 240 ? { x: m.x, y: m.y } : { x: P.x + Math.cos(a) * 110, y: P.y + Math.sin(a) * 90 };
-      zones.push({ k: 'rain', x: tgt.x, y: tgt.y, t: 0, life: 1.5, every: 0, c: R.c }); castAnim(-Math.PI / 2, .3); sfx.arrow(); break;
     }
-    case 'archerF': {
-      const away = a + Math.PI; P.roll = { t: .34, dur: .34, a: away, sp: 300, fired: false, aim: a }; P.inv = Math.max(P.inv, .4); sfx.dash(); break;
+    case 'knightF':   // Taunt: 3 expanding gold-orange rings, aggro nearby monsters for 3s (matches dungeon)
+      P.taunt = 3; sfx.thud(); shakeIt(.2, 2.5);
+      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 12, r1: 150, t: -i * .12, life: .55, c: [242, 165, 65], w: 4, flat: true });
+      burst(P.x, P.y - 12, '#F2A541', 14, 130, .4);
+      for (const m of mobs) { if (!m.dead && Math.hypot(m.x - P.x, m.y - P.y) < 180) { m.angry = true; floats.push({ x: m.x, y: m.y - 34, text: '!', c: '#F2A541', life: .9, s: 1.4, vy: -22 }); } }
+      break;
+    case 'archerQ': {   // Arrow Rain: 2s storm in a teal ring where you aim (matches dungeon)
+      const tgt = aimSpot(a, 220);
+      zones.push({ k: 'rain', x: tgt.x, y: tgt.y, t: 0, life: 2, every: 0, c: [94, 200, 184] }); castAnim(a, .28); sfx.arrow(); break;
     }
-    case 'mageQ': castAnim(a, .3); shoot('fireball', a, { sp: 300, dmg: 2.2, life: 1, r: 9, explode: 54 }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 26, t: 0, life: .2, c: R.c }); break;
-    case 'mageF': castAnim(-Math.PI / 2, .4); zones.push({ k: 'meteors', x: P.x, y: P.y, t: 0, life: 1.9, every: 0, n: 0, c: R.c }); fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .6, c: R.c, w: 18 }); sfx.boom(); break;
-    case 'wardenQ': {
-      const m = nearestMob(null), dist = m ? clamp(Math.hypot(m.x - P.x, m.y - P.y), 50, 200) : 130;
-      swingAnim(a, .3, 'smash'); shots.push({ kind: 'boulder', x: P.x, y: P.y - 4, sx: P.x, sy: P.y - 4, tx: P.x + Math.cos(a) * dist, ty: P.y - 4 + Math.sin(a) * dist, t: 0, dur: .55, a, life: 1, dmg: 2, r: 10, trail: [], hit: new Set(), explode: 52, stun: 1 }); sfx.thud(); break;
+    case 'archerF': {   // Dodge Roll: quick invulnerable roll in movement direction (matches dungeon)
+      const dir = moveAngle(a); faceTo(dir);
+      P.roll = { t: .25, dur: .25, a: dir, sp: 360 }; P.inv = Math.max(P.inv, .28); sfx.dash();
+      burst(P.x, P.y - 4, '#CFC8DE', 8, 60, .35, false); break;
     }
-    case 'wardenF':
+    case 'mageQ': castAnim(a, .3); shoot('fireball', a, { sp: 300, dmg: 2.2, life: 1, r: 9, explode: 54, c: [242, 165, 65] }); sfx.zap(); fx.push({ k: 'flash', ...handWorld(), r: 26, t: 0, life: .2, c: [242, 165, 65] }); break;
+    case 'mageF': {   // Meteor Shower: 6 meteors fall where you aim (matches dungeon)
+      const tgt = aimSpot(a, 200);
+      castAnim(a, .35); zones.push({ k: 'meteors', x: tgt.x, y: tgt.y, t: 0, life: 1.6, every: 0, n: 0, c: [242, 165, 65] }); fx.push({ k: 'beam', x: tgt.x, y: tgt.y, t: 0, life: .5, c: [242, 165, 65], w: 18 }); sfx.boom(); break;
+    }
+    case 'wardenQ': {   // Boulder Toss: rolling boulder that pierces and knocks every enemy in its path (matches dungeon)
+      swingAnim(a, .3, 'smash');
+      shots.push({ kind: 'boulder', x: P.x + Math.cos(a) * 14, y: P.y - 6 + Math.sin(a) * 10, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, a, life: 1.4, dmg: 1.8, r: 12, trail: [], hit: new Set(), pierce: true, spin: 0, stun: .35, kb: 240, c: [165, 138, 106] });
+      sfx.thud(); break;
+    }
+    case 'wardenF':   // Quake Stomp: shockwave stuns 1.2s (matches dungeon)
       swingAnim(Math.PI / 2, .3, 'smash'); shakeIt(.4, 5); sfx.boom();
-      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 8, r1: 70 + i * 30, t: -i * .1, life: .5, c: R.c, w: 5 - i, flat: true });
-      fx.push({ k: 'flash', x: P.x, y: P.y - 6, r: 90, t: 0, life: .3, c: R.c });
-      for (let i = 0; i < 24; i++) { const aa = i / 24 * 6.28; parts.push({ x: P.x + Math.cos(aa) * 20, y: P.y + Math.sin(aa) * 10, vx: Math.cos(aa) * 120, vy: Math.sin(aa) * 60 - 40, life: .6, c: '#8A7A68', g: 200 }); }
-      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 120) hitMob(m, 1.3, { stun: 1.8, kb: 240, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
+      for (let i = 0; i < 3; i++) fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 8, r1: 70 + i * 26, t: -i * .08, life: .45, c: [165, 138, 106], w: 5 - i, flat: true });
+      fx.push({ k: 'flash', x: P.x, y: P.y - 6, r: 80, t: 0, life: .28, c: [165, 138, 106] });
+      for (let i = 0; i < 24; i++) { const aa = i / 24 * 6.28; parts.push({ x: P.x + Math.cos(aa) * 20, y: P.y + Math.sin(aa) * 10, vx: Math.cos(aa) * 120, vy: Math.sin(aa) * 60 - 40, life: .6, c: '#7A6248', g: 200 }); }
+      for (const m of mobs) { if (m.dead) continue; const d = Math.hypot(m.x - P.x, m.y - P.y); if (d < 120) hitMob(m, 1.3, { stun: 1.2, kb: 240, a: Math.atan2(m.y - P.y, m.x - P.x), c: [165, 138, 106] }); }
       break;
-    case 'engineerQ': {
-      const own = gadgets.filter((g) => g.kind === 'turret'); if (own.length >= 2) gadgets.splice(gadgets.indexOf(own[0]), 1);
+    case 'engineerQ': {   // Turret: up to 3, lasts 15s (matches dungeon)
+      const own = gadgets.filter((g) => g.kind === 'turret'); if (own.length >= 3) gadgets.splice(gadgets.indexOf(own[0]), 1);
       const x = P.x + Math.cos(a) * 20, y = P.y + Math.sin(a) * 14 + 4;
-      gadgets.push({ kind: 'turret', x, y, life: 16, cd: .4, aim: a, build: .4 }); burst(x, y - 8, '#FFE6A0', 16, 120, .4); fx.push({ k: 'ring', x, y, r0: 2, r1: 22, t: 0, life: .3, c: R.c, w: 2, flat: true }); sfx.clank(); break;
+      gadgets.push({ kind: 'turret', x, y, life: 15, cd: .4, aim: a, build: .4 }); burst(x, y - 8, '#F2C14E', 14, 120, .4); fx.push({ k: 'ring', x, y, r0: 4, r1: 26, t: 0, life: .3, c: [207, 200, 222], w: 2, flat: true }); sfx.clank(); break;
     }
-    case 'engineerF': {
-      const own = gadgets.filter((g) => g.kind === 'mine'); if (own.length >= 3) gadgets.splice(gadgets.indexOf(own[0]), 1);
-      gadgets.push({ kind: 'mine', x: P.x, y: P.y + 2, life: 40, arm: .6, t: 0 }); sfx.clank(); break;
+    case 'engineerF': {   // Mine: up to 5, lasts 25s, arms in 0.5s (matches dungeon)
+      const own = gadgets.filter((g) => g.kind === 'mine'); if (own.length >= 5) gadgets.splice(gadgets.indexOf(own[0]), 1);
+      gadgets.push({ kind: 'mine', x: P.x, y: P.y + 2, life: 25, arm: .5, t: 0 }); burst(P.x, P.y, '#F2C14E', 10, 90, .35); fx.push({ k: 'ring', x: P.x, y: P.y + 2, r0: 4, r1: 24, t: 0, life: .3, c: [207, 200, 222], w: 2, flat: true }); sfx.clank(); break;
     }
-    case 'clericQ': {
-      const heal = 25 + 4 * P.lv; P.hp = Math.min(P.max, P.hp + heal); sfx.heal(); castAnim(-Math.PI / 2, .35);
-      floats.push({ x: P.x, y: P.y - 44, text: '+' + heal + ' HP', c: '#8CE05A', life: 1.1, s: 1.5, vy: -40 });
-      fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .8, c: R.c, w: 22 }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 10, r1: 80, t: 0, life: .5, c: R.c, w: 4, flat: true });
-      for (const m of mobs) { if (m.dead) continue; if (Math.hypot(m.x - P.x, m.y - P.y) < 80) hitMob(m, 1.2, { kb: 200, a: Math.atan2(m.y - P.y, m.x - P.x) }); }
-      for (let i = 0; i < 20; i++) parts.push({ x: P.x + rnd(-14, 14), y: P.y + rnd(-4, 2), vx: rnd(-10, 10), vy: rnd(-90, -40), life: .9, c: pick(['#BDE6FF', '#FFFFFF', '#F6E7A6']), g: 0, glow: true });
+    case 'clericQ': {   // Mending Light: golden ring + rising sparkles (matches dungeon)
+      const heal = 32 + 3 * (P.lv - 1); P.hp = Math.min(P.max, P.hp + heal); sfx.heal(); castAnim(-Math.PI / 2, .35);
+      floats.push({ x: P.x, y: P.y - 44, text: '+' + heal + ' HP', c: '#7EE8C8', life: 1.1, s: 1.5, vy: -40 });
+      fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: .7, c: [255, 228, 138], w: 20 }); fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 10, r1: 95, t: 0, life: .5, c: [255, 228, 138], w: 4, flat: true });
+      for (let i = 0; i < 20; i++) parts.push({ x: P.x + rnd(-16, 16), y: P.y + rnd(-4, 2), vx: rnd(-10, 10), vy: rnd(-90, -40), life: .85, c: pick(['#FFE48A', '#FFFFFF', '#7EE8C8']), g: 0, glow: true });
       break;
     }
-    case 'clericF':
-      P.shield = { t: 6, hp: 40 + 5 * P.lv, max: 40 + 5 * P.lv }; P.regen = 6; sfx.heal(); castAnim(-Math.PI / 2, .35);
-      fx.push({ k: 'ring', x: P.x, y: P.y - 18, r0: 40, r1: 18, t: 0, life: .4, c: R.c, w: 3 }); fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 50, t: 0, life: .3, c: R.c });
+    case 'clericF':   // Moonlight Blessing: pale-blue/white aura + heals over 6s (matches dungeon)
+      P.regen = 6; sfx.heal(); castAnim(-Math.PI / 2, .35);
+      fx.push({ k: 'ring', x: P.x, y: P.y - 4, r0: 14, r1: 140, t: 0, life: .7, c: [200, 232, 255], w: 5, flat: true });
+      fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 50, t: 0, life: .35, c: [200, 232, 255] });
+      for (let i = 0; i < 24; i++) parts.push({ x: P.x + rnd(-20, 20), y: P.y + rnd(-8, 4), vx: rnd(-12, 12), vy: rnd(-80, -35), life: .9, c: pick(['#C8E8FF', '#FFFFFF', '#7EE8C8']), g: 0, glow: true });
       break;
   }
   updateSkillUI();
@@ -806,7 +1088,7 @@ function drink() {
 }
 function hurtPlayer(dmg, from) {
   if (P.inv > 0 || P.roll || P.dash) return;
-  if (P.taunt > 0) dmg = Math.ceil(dmg / 2);
+  if (P.role === 'warden') dmg = Math.max(1, Math.round(dmg * 0.7));   // Stonewarden passive Thick Skin (matches dungeon)
   if (P.shield) { const ab = Math.min(P.shield.hp, dmg); P.shield.hp -= ab; dmg -= ab; fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 26, t: 0, life: .15, c: [150, 215, 255] }); if (P.shield.hp <= 0) P.shield = null; if (!dmg) { P.inv = .5; return; } }
   P.hp -= dmg; P.inv = 0.9; sfx.hurt(); shakeIt(.18, 3);
   const dx = P.x - from.x, dy = P.y - from.y, d = Math.hypot(dx, dy) || 1; P.kx = dx / d * 160; P.ky = dy / d * 160;
@@ -829,6 +1111,7 @@ const butterflies = Array.from({ length: 14 }, () => { const [tx, ty] = pick(WOR
 const flies = Array.from({ length: 40 }, () => ({ x: 0, y: 0, a: Math.random() * 6, live: false }));
 function ambient(dt, now, view) {
   const n = night();
+  updateAmbientAudio(dt);
   if (Math.random() < dt * 9) { const [tx, ty] = pick(WORLD.water); parts.push({ x: tx * T + rnd(2, 22), y: ty * T + rnd(2, 22), vx: 0, vy: 0, life: .7, c: '#E8F4FF', g: 0, spark: true }); }
   if (n < .6 && Math.random() < dt * 5) { const [tx, ty] = pick(WORLD.forest); if (Math.abs(tx * T - P.x) < view.w && Math.abs(ty * T - P.y) < view.h) parts.push({ x: tx * T, y: ty * T - 20, vx: rnd(8, 20), vy: rnd(10, 20), life: 2.6, c: pick(['#5A9A50', '#C8A040', '#8CC85A']), g: 0, leaf: true, a: Math.random() * 6 }); }
   for (const ch of WORLD.chimneys) if (Math.random() < dt * 3) parts.push({ x: ch.x + rnd(-2, 2), y: ch.y, vx: rnd(4, 10), vy: rnd(-16, -10), life: 2.4, c: 'rgba(170,164,180,', g: 0, smoke: true, r: 3 });
@@ -893,15 +1176,10 @@ function updateShots(dt) {
     if (s.delay > 0) { s.delay -= dt; continue; }
     s.life -= dt; s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 8) s.trail.shift();
     if (s.land) { s.x += s.vx * dt; s.y += s.vy * dt; continue; }   // falling arrows and meteors land in updateZones
-    if (s.kind === 'boulder') {   // arcs through the air and crashes down
-      s.t += dt; const k = Math.min(1, s.t / s.dur); s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k; s.h = Math.sin(k * Math.PI) * 50;
-      if (k >= 1) { explode(s.x, s.y, s.explode, s.dmg, ROLES.warden.c, { stun: s.stun }); shots.splice(i, 1); }
-      continue;
-    }
     if (s.homing) { const m = nearestMob(null, s); if (m && Math.hypot(m.x - s.x, m.y - 8 - s.y) < 170) { const want = Math.atan2(m.y - 8 - s.y, m.x - s.x), cur = Math.atan2(s.vy, s.vx), na = cur + clamp(angDiff(want, cur), -6 * dt, 6 * dt), sp = Math.hypot(s.vx, s.vy); s.vx = Math.cos(na) * sp; s.vy = Math.sin(na) * sp; } }
     s.x += s.vx * dt; s.y += s.vy * dt; if (s.spin !== undefined) s.spin += dt * 14;
     if (s.kind === 'fireball' && Math.random() < .8) parts.push({ x: s.x + rnd(-3, 3), y: s.y + rnd(-3, 3), vx: rnd(-20, 20), vy: rnd(-40, -10), life: .4, c: pick(['#FFD45E', '#FF8A2A', '#E0581E']), g: 0, glow: true });
-    if (s.kind === 'rock' && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: 2 });
+    if ((s.kind === 'rock' || s.kind === 'boulder') && Math.random() < .5) parts.push({ x: s.x, y: s.y + 4, vx: rnd(-10, 10), vy: rnd(-20, -5), life: .5, c: 'rgba(150,130,110,', g: 0, smoke: true, r: s.kind === 'boulder' ? 3 : 2 });
     let dead = s.life <= 0 || (!s.fly && tall(s.x, s.y + 6));
     if (!dead) for (const p of POTS) if (!p.broken && Math.hypot(p.x - s.x, p.y - 6 - s.y) < s.r + 7) { breakPot(p); if (!s.pierce && !s.explode) dead = true; }
     for (const m of mobs) {
@@ -909,7 +1187,7 @@ function updateShots(dt) {
       if (Math.hypot(m.x - s.x, m.y - 8 * (KIND[m.type].scale || 1) - s.y) < s.r + 9 * (KIND[m.type].scale || 1)) {
         s.hit.add(m);
         if (s.explode) { dead = true; break; }
-        hitMob(m, s.dmg, { a: Math.atan2(s.vy, s.vx), kb: s.kind === 'rock' ? 200 : 140, c: s.c });
+        hitMob(m, s.dmg, { a: Math.atan2(s.vy, s.vx), kb: s.kb || (s.kind === 'rock' ? 200 : 140), stun: s.stun, c: s.c });
         if (!s.pierce) dead = true;
       }
     }
@@ -927,9 +1205,9 @@ function updateZones(dt) {
       z.every = .045; const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 46;
       shots.push({ kind: 'fall', x: z.x + Math.cos(a) * r + 30, y: z.y + Math.sin(a) * r * .6 - 120, tx: z.x + Math.cos(a) * r, ty: z.y + Math.sin(a) * r * .6, vx: -30 / .25, vy: 120 / .25, life: .25, dmg: .4, r: 0, trail: [], hit: new Set(), fly: true, c: z.c, land: true });
     }
-    if (z.k === 'meteors' && z.every <= 0 && z.n < 8) {
-      z.every = .2; z.n++; const m = mobs.filter((q) => !q.dead && Math.hypot(q.x - z.x, q.y - z.y) < 160);
-      const tg = m.length && Math.random() < .7 ? pick(m) : { x: z.x + rnd(-120, 120), y: z.y + rnd(-80, 80) };
+    if (z.k === 'meteors' && z.every <= 0 && z.n < 6) {
+      z.every = .22; z.n++; const m = mobs.filter((q) => !q.dead && Math.hypot(q.x - z.x, q.y - z.y) < 90);
+      const tg = m.length && Math.random() < .6 ? pick(m) : { x: z.x + rnd(-65, 65), y: z.y + rnd(-45, 45) };
       shots.push({ kind: 'meteor', x: tg.x + 70, y: tg.y - 180, tx: tg.x, ty: tg.y, vx: -70 / .45, vy: 180 / .45, life: .45, dmg: 1.5, r: 0, trail: [], hit: new Set(), fly: true, c: z.c, land: true, big: true });
     }
     if (z.t >= z.life) zones.splice(i, 1);
@@ -974,13 +1252,14 @@ function update(dt) {
     P.dash.t -= dt; tryMove(Math.cos(P.dash.a) * P.dash.sp * dt, Math.sin(P.dash.a) * P.dash.sp * dt); if (Math.random() < .7) ghost();
     for (const m of mobs) if (!m.dead && !P.dash.hit.has(m) && Math.hypot(m.x - P.x, m.y - P.y) < 24) { P.dash.hit.add(m); hitMob(m, 1.4, { stun: 1.4, kb: 300, a: P.dash.a }); sfx.stun(); }
     if (P.dash.t <= 0) { P.dash = null; fx.push({ k: 'ring', x: P.x, y: P.y - 2, r0: 4, r1: 30, t: 0, life: .25, c: ROLES.knight.c, w: 3, flat: true }); }
-  } else if (P.roll) {   // Dodge Roll, then three arrows
-    const R = P.roll; R.t -= dt; const k = R.t / R.dur; tryMove(Math.cos(R.a) * R.sp * k * dt * 1.6, Math.sin(R.a) * R.sp * k * dt * 1.6); if (Math.random() < .5) ghost();
+  } else if (P.roll) {   // Dodge Roll: fixed-speed invulnerable roll in movement direction (matches dungeon)
+    const R = P.roll; R.t -= dt; tryMove(Math.cos(R.a) * R.sp * dt, Math.sin(R.a) * R.sp * dt); if (Math.random() < .5) ghost();
     if (Math.random() < .6) parts.push({ x: P.x + rnd(-4, 4), y: P.y - 1, vx: rnd(-10, 10), vy: rnd(-12, -4), life: .4, c: 'rgba(200,180,140,', g: 0, smoke: true, r: 2 });
-    if (R.t <= 0) { P.roll = null; const a = autoAim(260); faceTo(a); castAnim(a, .2); for (const d of [-.18, 0, .18]) shoot('arrow', a + d, { sp: 620, dmg: .8, life: .55, r: 5 }); sfx.arrow(); }
+    if (R.t <= 0) P.roll = null;
   } else if (P.moving) {
     if (!started) startGame();
-    const sp = (run ? 150 : 92) * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
+    const roleMul = (P.role && ROLES[P.role].speedMul ? ROLES[P.role].speedMul : 1) * (story.boots ? 1.1 : 1);
+    const sp = (run ? 150 : 92) * roleMul * dt * (P.anim && P.anim.kind !== 'cast' ? .5 : 1); vx = vx / len * sp; vy = vy / len * sp;
     tryMove(vx, vy);
     if (!P.anim) P.face = Math.abs(vy) > Math.abs(vx) * 0.9 ? (vy < 0 ? 'up' : 'down') : (vx < 0 ? 'left' : 'right');
     const before = Math.floor(P.t / 0.28); P.t += Math.hypot(vx, vy) / 50;   // walk frames follow the distance walked, so feet don't skate
@@ -992,7 +1271,7 @@ function update(dt) {
   if (P.anim) { P.anim.t -= dt; if (P.anim.t <= 0) P.anim = null; }
   if (P.stance > 0) P.stance -= dt;
   if (P.shield) { P.shield.t -= dt; if (P.shield.t <= 0) P.shield = null; }
-  if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 4); if (Math.random() < dt * 8) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -24, life: .6, c: '#BDE6FF', g: 0, glow: true }); }
+  if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.max, P.hp + dt * 8); if (Math.random() < dt * 10) parts.push({ x: P.x + rnd(-10, 10), y: P.y - rnd(4, 30), vx: 0, vy: -26, life: .6, c: pick(['#C8E8FF', '#FFFFFF', '#7EE8C8']), g: 0, glow: true }); }
   if (P.hp < P.max && P.inv <= 0) P.hp = Math.min(P.max, P.hp + dt * 1.5);
   for (let i = P.ghosts.length - 1; i >= 0; i--) { P.ghosts[i].life -= dt; if (P.ghosts[i].life <= 0) P.ghosts.splice(i, 1); }
   if (P.role && !P.gift && Math.random() < dt * 5) {   // the weapon gives off a few sparks of its color
@@ -1000,6 +1279,7 @@ function update(dt) {
     parts.push({ x: P.x - 16 + hx + rnd(-5, 5), y: P.y - 44 + h[1] - rnd(4, 14), vx: rnd(-6, 6), vy: rnd(-22, -10), life: .7, c: ROLES[P.role].hex, g: 0, glow: true });
   }
   updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
+  if ((townCacheT += dt) >= 2) { townCacheT = 0; saveTownState(); }
   // monsters
   const w = want();
   for (const type of Object.keys(w)) {
@@ -1077,6 +1357,15 @@ const ICONS = {
   scroll: pix(16, 16, (x) => { R_(x, O, 2, 2, 12, 12); R_(x, '#F4E6C0', 3, 3, 10, 10); R_(x, '#C8A86A', 3, 3, 10, 2); R_(x, '#C8A86A', 3, 11, 10, 2); for (const y of [6, 8]) R_(x, '#8A6A3A', 5, y, 6, 1); }),
   shard: pix(16, 16, (x) => { for (const [a, b, w] of [[7, 0, 2], [6, 1, 4], [5, 2, 6], [4, 3, 8], [3, 4, 10], [2, 5, 12], [2, 6, 12], [3, 7, 10], [3, 8, 10], [4, 9, 8], [4, 10, 8], [5, 11, 6], [6, 12, 4], [7, 13, 2]]) { R_(x, O, a - 1, b, w + 2, 1); } for (const [a, b, w] of [[7, 1, 2], [6, 2, 4], [5, 3, 6], [4, 4, 8], [3, 5, 10], [3, 6, 10], [4, 7, 8], [4, 8, 8], [5, 9, 6], [5, 10, 6], [6, 11, 4], [7, 12, 2]]) R_(x, '#E0509A', a, b, w, 1); for (const [a, b, w] of [[7, 2, 1], [6, 3, 2], [5, 4, 3], [4, 5, 3], [4, 6, 2]]) R_(x, '#FFB8E0', a, b, w, 1); R_(x, '#FFFFFF', 6, 3, 1, 1); R_(x, '#A02868', 8, 9, 2, 3); }),
   chest: pix(16, 16, (x) => { R_(x, O, 1, 4, 14, 11); R_(x, '#8A5A34', 2, 5, 12, 9); R_(x, '#B87A44', 2, 5, 12, 3); R_(x, '#F2C14E', 2, 8, 12, 1); R_(x, '#F2C14E', 7, 7, 2, 4); R_(x, '#FFF2A8', 7, 8, 1, 1); }),
+  mango: pix(16, 16, (x) => { DISC(x, O, 8, 9, 5); DISC(x, O, 6, 10, 4); DISC(x, '#F2A528', 8, 9, 4); DISC(x, '#F2A528', 6, 10, 3); DISC(x, '#FFD45E', 7, 8, 3); R_(x, '#FFF2A8', 6, 6, 2, 2); R_(x, '#C86020', 9, 11, 2, 2); R_(x, O, 7, 2, 5, 3); R_(x, '#5AA04A', 8, 3, 3, 2); R_(x, '#8CE05A', 9, 3, 2, 1); R_(x, '#6A4024', 7, 3, 1, 2); }),
+  stew: pix(16, 16, (x) => { R_(x, O, 1, 7, 14, 5); R_(x, O, 3, 12, 10, 2); R_(x, '#7A4A28', 2, 8, 12, 4); R_(x, '#5A3420', 4, 12, 8, 1); R_(x, '#B87A44', 2, 8, 12, 1); R_(x, '#D8602A', 3, 6, 10, 2); R_(x, '#F29A38', 4, 6, 8, 1); R_(x, '#FFF2A8', 5, 6, 2, 1); R_(x, '#8CE05A', 9, 6, 2, 1); R_(x, '#E8E4F0', 5, 3, 1, 2); R_(x, '#E8E4F0', 8, 2, 1, 3); R_(x, '#E8E4F0', 11, 3, 1, 2); }),
+  potpack: pix(16, 16, (x) => { for (const [bx, by, c1, c2] of [[1, 3, '#E55378', '#F8A0B8'], [9, 3, '#E55378', '#F8A0B8'], [5, 1, '#E58FB8', '#FFD0E6']]) { R_(x, O, bx + 1, by, 4, 3); R_(x, O, bx, by + 3, 6, 7); R_(x, '#8A5A34', bx + 2, by + 1, 2, 1); R_(x, '#C9C2D8', bx + 2, by + 2, 2, 2); R_(x, c1, bx + 1, by + 4, 4, 5); R_(x, c2, bx + 1, by + 4, 2, 2); } }),
+  charm: pix(16, 16, (x) => { R_(x, O, 6, 1, 4, 3); R_(x, '#C8902E', 7, 2, 2, 2); DISC(x, O, 8, 9, 5); DISC(x, '#F2C14E', 8, 9, 4); DISC(x, '#FFE68A', 7, 8, 2); R_(x, '#5EC8B8', 7, 8, 2, 2); R_(x, '#FFFFFF', 7, 8, 1, 1); R_(x, '#FFF2A8', 2, 4, 1, 3); R_(x, '#FFF2A8', 1, 5, 3, 1); R_(x, '#FFF2A8', 13, 3, 1, 3); R_(x, '#FFF2A8', 12, 4, 3, 1); }),
+  boots: pix(16, 16, (x) => { R_(x, O, 3, 2, 7, 9); R_(x, O, 3, 10, 11, 5); R_(x, '#8A5A34', 4, 3, 5, 8); R_(x, '#B87A44', 4, 3, 2, 7); R_(x, '#8A5A34', 4, 11, 9, 3); R_(x, '#5A3420', 4, 13, 9, 1); R_(x, '#F2C14E', 4, 5, 5, 1); R_(x, O, 9, 3, 5, 5); R_(x, '#FFF2A8', 10, 4, 3, 1); R_(x, '#FFE68A', 10, 5, 4, 1); R_(x, '#F2C14E', 10, 6, 2, 1); }),
+  vest: pix(16, 16, (x) => { R_(x, O, 2, 1, 12, 14); R_(x, '#120D0B', 6, 1, 4, 3); R_(x, '#6A7A9A', 3, 2, 10, 12); R_(x, '#8A9AB8', 3, 2, 4, 5); R_(x, '#4A5A7A', 9, 6, 4, 8); R_(x, '#120D0B', 6, 2, 4, 2); R_(x, '#F2C14E', 7, 4, 2, 10); R_(x, '#B87A44', 3, 10, 10, 2); R_(x, '#FFE68A', 7, 10, 2, 2); }),
+  tonic: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 4); DISC(x, O, 8, 10, 6); R_(x, '#F2C14E', 6, 1, 4, 2); R_(x, '#C9C2D8', 6, 3, 4, 2); DISC(x, '#3EA88E', 8, 10, 5); DISC(x, '#7EE8C8', 7, 9, 3); R_(x, '#FFFFFF', 5, 8, 2, 2); R_(x, '#FFE68A', 12, 3, 1, 3); R_(x, '#FFE68A', 11, 4, 3, 1); }),
+  whetstone: pix(16, 16, (x) => { for (let i = 0; i < 8; i++) { R_(x, O, 1 + i, 9 - i, 7, 5); } for (let i = 0; i < 7; i++) { R_(x, '#6E788A', 2 + i, 9 - i, 5, 3); R_(x, '#9AA4B8', 2 + i, 9 - i, 5, 1); } R_(x, '#C8D2E4', 6, 5, 4, 1); R_(x, '#FFFFFF', 8, 4, 2, 1); R_(x, '#FFD45E', 12, 9, 2, 2); R_(x, '#FFF2A8', 10, 12, 1, 1); R_(x, '#F28A1E', 13, 6, 1, 1); }),
+  tome: pix(16, 16, (x) => { R_(x, O, 2, 1, 12, 14); R_(x, '#2E4A8A', 3, 2, 10, 12); R_(x, '#3E6AB8', 4, 2, 8, 10); R_(x, '#F4E6C0', 4, 12, 9, 2); R_(x, '#F2C14E', 3, 2, 2, 12); R_(x, '#F2C14E', 6, 5, 4, 4); R_(x, '#FFE68A', 7, 6, 2, 2); R_(x, '#E5534B', 9, 12, 2, 3); }),
 };
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
 function skillIcon(role, slot) {
@@ -1202,21 +1491,23 @@ const delves = store.get('eldmere-delves', { runs: 0, floors: 0, best: 0, kills:
 function claimRewards() {
   let r = null;
   try { r = JSON.parse(localStorage.getItem('eldmere-rewards') || 'null'); } catch (e) { r = null; }
-  if (!r || (!r.gold && !r.xp)) return;
+  if (!r || (!r.gold && !r.xp && !r.floors)) return;
   try { localStorage.removeItem('eldmere-rewards'); } catch (e) { /* ignore */ }
   delves.runs += r.runs || 0; delves.floors += r.floors || 0; delves.best = Math.max(delves.best, r.best || 0); delves.kills += r.kills || 0;
   store.set('eldmere-delves', delves);
-  P.gold += r.gold; store.set('eldmere-gold', P.gold);
+  P.gold += r.gold || 0; store.set('eldmere-gold', P.gold);
+  // Persist story & errand progress immediately so closing or reloading before the dialog ends never repeats a stage.
+  const followUp = afterDelve(r);
   startGame();
   setTimeout(() => {
     fx.push({ k: 'beam', x: P.x, y: P.y, t: 0, life: 1.4, c: [255, 214, 120], w: 24 }); burst(P.x, P.y - 20, '#FFE68A', 40, 170, .8); sfx.gift();
-    floats.push({ x: P.x, y: P.y - 60, text: `+${r.gold} gold`, c: '#F2C14E', life: 1.6, s: 1.6, vy: -30 });
-    gainXp(r.xp);
+    if (r.gold) floats.push({ x: P.x, y: P.y - 60, text: `+${r.gold} gold`, c: '#F2C14E', life: 1.6, s: 1.6, vy: -30 });
+    if (r.xp) gainXp(r.xp);
     const where = r.names && r.names.length ? r.names.join(', ') : 'the Deepwell';
     openDialog('Lolo Tomas', [
       `You came back from the Deepwell, apo! You made it through ${where}${r.runs ? ', and you cleared the whole dungeon!' : '.'}`,
-      `You brought home ${r.gold} gold and earned ${r.xp} XP. That is ${r.kills} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
-    ], () => afterDelve(r));
+      `You brought home ${r.gold || 0} gold and earned ${r.xp || 0} XP. That is ${r.kills || 0} monster${r.kills === 1 ? '' : 's'} that will not bother anyone again.`,
+    ], followUp);
   }, 900);
 }
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:show') claimRewards(); });
@@ -1465,18 +1756,87 @@ function drawPeerTags(now) {   // name tags (and waves) above everyone, after th
   if (myWave > 0) drawBubble(P.x, P.y - 70 - Math.sin(myWave * 8) * 1.5, 'Hi! *wave*', '#FFE68A');
 }
 
-// ---------------- Chapter 1: The Gloop Mother. Plus things to come back for: Pip's daily errands, Tess's request, the Journal (J).
-const CH1 = 8, SHARD_Q = 12, CH1_END = 14;   // quest steps: prologue 0-7, Chapter 1 is 8-13
-const CH2 = 14, SHARD2_Q = 18, CH2_END = 20;  // Chapter 2 is 14-19, step 20 waits for Chapter 3
+// ---------------- Chapters 1-6: The Six Fallen and the Heart Shards. Plus Pip's daily errands, Tess's request, the Journal (J).
+const CH1 = 8, SHARD_Q = 12, CH1_END = 14;
+const CH2 = 14, SHARD2_Q = 18, CH2_END = 20;
+const CH3 = 20, SHARD3_Q = 21, CH3_END = 23;
+const CH4 = 23, SHARD4_Q = 24, CH4_END = 26;
+const CH5 = 26, SHARD5_Q = 27, CH5_END = 29;
+const CH6 = 29, SHARD6_Q = 31, CH6_END = 33;
+const STORY_END = CH6_END;
 const SHARP_COST = 40;
 const FALLEN = ['Gloop Mother', 'Spore Queen', 'Hollow King', 'Ember Dragon', 'Rot Wyrm', 'Prismaurus'];
 const PROLOGUE_STEPS = ['Talk to Lolo Tomas', 'Follow Lolo Tomas', 'Choose your weapon', 'Defeat 3 slimes', 'Collect 30 gold', 'Report to Guildmaster Maren', 'Find the Mossy Grotto', 'Look down the Deepwell'];
 const CH1_STEPS = ['Report to Guildmaster Maren', 'Sharpen your weapon at the Forge', 'Pick 3 glowing herbs', 'Bring the herbs to Sister Lio', 'Defeat the Gloop Mother', 'Bring the Heart Shard to Maren'];
 const CH2_STEPS = ['Talk to Guildmaster Maren', 'Visit Farmer Tess', 'Defeat 4 sporecaps', 'Bring the spores to Sister Lio', 'Defeat the Spore Queen', 'Bring the Heart Shard to Maren'];
-const story = store.get('eldmere-story', { shards: 0, title: null, sharp: false, tess: 0, pipMet: false });
+const CH3_STEPS = ['Talk to Brannoc at the Forge', 'Defeat the Hollow King', 'Bring the Heart Shard to Maren'];
+const CH4_STEPS = ['Talk to the Wandering Delver', 'Defeat Ashmaw', 'Bring the Heart Shard to Maren'];
+const CH5_STEPS = ['Talk to Old Fisher Ben', 'Defeat the Rothand Wyrm', 'Bring the Heart Shard to Maren'];
+const CH6_STEPS = ['Pick 3 blue crystals', 'Bring the crystals to Sister Lio', 'Defeat Prismaurus', 'Return the final Heart Shard to Maren'];
+const CHAPTER_META = [
+  { start: 0, name: 'Prologue · A New Delver', short: 'Prologue', sub: '', cardLead: '', steps: PROLOGUE_STEPS },
+  { start: CH1, name: 'Chapter 1 · The Gloop Mother', short: 'Chapter 1', sub: 'The Gloop Mother', cardLead: 'Something stirs at the bottom of the Deepwell.', steps: CH1_STEPS },
+  { start: CH2, name: 'Chapter 2 · The Spore Queen', short: 'Chapter 2', sub: 'The Spore Queen', cardLead: 'Spores are drifting up from below, and the farm is the first to feel it.', steps: CH2_STEPS },
+  { start: CH3, name: 'Chapter 3 · The Hollow King', short: 'Chapter 3', sub: 'The Hollow King', cardLead: 'Heat and embers rise from the Molten Forge below.', steps: CH3_STEPS },
+  { start: CH4, name: 'Chapter 4 · The Ember Dragon', short: 'Chapter 4', sub: 'The Ember Dragon', cardLead: 'Ash and roar drift up from the Dragon\'s Roost.', steps: CH4_STEPS },
+  { start: CH5, name: 'Chapter 5 · The Rot Wyrm', short: 'Chapter 5', sub: 'The Rot Wyrm', cardLead: 'Foul poison seeps from the Rot Warrens below.', steps: CH5_STEPS },
+  { start: CH6, name: 'Chapter 6 · The Crystal Wastes', short: 'Chapter 6', sub: 'The Crystal Wastes', cardLead: 'A prism beam shines in the deepest dark.', steps: CH6_STEPS },
+];
+const SHARD_CHAPTERS = [
+  { shards: 1, bossQ: SHARD_Q, floor: 0, floorName: 'Sunken Cellar', title: 'Gloopbane',
+    beam: [255, 140, 200], ring: [255, 180, 220], spark: '#FF9AD0',
+    cardSub: 'One Heart Shard is home. Five Fallen still hold the rest.',
+    loloLines: ['Apo... is that what I think it is? You beat the Gloop Mother!', 'That glow in your hands is a Heart Shard. Hurry, take it to Maren at the Guild Hall!'],
+    marenAsk: ['Is that... a Heart Shard? After all these years.', 'Hold it over the Deepwell. The Heart remembers where it belongs.'],
+    marenPlaced: ['Feel that? The water in the well is warm again. One shard home, five to go.', 'For this, the Guild names you Gloopbane. Wear it proudly. Your crewmates will see it over your head.'],
+    reward: [150, 200, 0] },
+  { shards: 2, bossQ: SHARD2_Q, floor: 1, floorName: 'Fungal Caverns', title: 'Sporebane',
+    beam: [180, 255, 160], ring: [200, 255, 180], spark: '#A8F08A',
+    cardSub: 'Two Heart Shards are home. Four Fallen still wait below.',
+    loloLines: ['You are back, and awake! The Spore Queen is beaten?', 'Another Heart Shard... Go, apo, Maren is waiting!'],
+    marenAsk: ['The second shard. It is cold, like it has been asleep.', 'Hold it over the Deepwell, like before.'],
+    marenPlaced: ['Two shards. The air in town already smells cleaner. Tess will have her mushrooms back.', 'The Guild names you Sporebane. And this is from all of us.'],
+    reward: [250, 300, 2] },
+  { shards: 3, bossQ: SHARD3_Q, floor: 2, floorName: 'Molten Forge', title: 'Crownbreaker',
+    beam: [255, 170, 80], ring: [255, 200, 120], spark: '#FFB050',
+    cardSub: 'Three Heart Shards are home. Halfway to restoring the Heart.',
+    loloLines: ['You survived the Molten Forge, apo! The Hollow King is defeated?', 'That ember-hot Heart Shard belongs in the well. Take it to Maren!'],
+    marenAsk: ['This shard burns like a forge coal. The Hollow King guarded it for centuries.', 'Hold it over the Deepwell, Delver.'],
+    marenPlaced: ['Three shards home! Halfway there, and the hearths in town burn steadier already.', 'The Guild names you Crownbreaker. Speak to the Wandering Delver next — Ashmaw stirs below the forge.'],
+    reward: [300, 350, 1] },
+  { shards: 4, bossQ: SHARD4_Q, floor: 3, floorName: "Dragon's Roost", title: 'Dragonslayer',
+    beam: [255, 100, 70], ring: [255, 150, 100], spark: '#FF7048',
+    cardSub: 'Four Heart Shards are home. Only two Fallen remain.',
+    loloLines: ['You brought down Ashmaw?! Even the old songs did not dare that!', 'Take the fourth Heart Shard to Maren right away, apo!'],
+    marenAsk: ['A dragon\'s Heart Shard... Eldmere owes you more than coin can pay.', 'Set it into the Deepwell with the others.'],
+    marenPlaced: ['Four shards home! Even the smoke over the hills is clearing.', 'The Guild names you Dragonslayer. Old Fisher Ben saw something foul near the lake — go ask him.'],
+    reward: [400, 450, 2] },
+  { shards: 5, bossQ: SHARD5_Q, floor: 4, floorName: 'Rot Warrens', title: 'Wyrmbane',
+    beam: [140, 240, 120], ring: [180, 255, 150], spark: '#9BE870',
+    cardSub: 'Five Heart Shards are home. One last Fallen guards the final shard.',
+    loloLines: ['You made it out of the Rot Warrens alive, apo! The Wyrm is no more!', 'Bring that fifth Heart Shard to Maren — only one left after this!'],
+    marenAsk: ['The fifth shard. Even through the poison, its light is pure.', 'Hold it over the Deepwell, Delver.'],
+    marenPlaced: ['Five shards home! The lake runs clear again. Only Prismaurus remains in the Crystal Wastes.', 'The Guild names you Wyrmbane. Gather three blue crystals around town for Sister Lio before the final climb down.'],
+    reward: [500, 550, 2] },
+  { shards: 6, bossQ: SHARD6_Q, floor: 5, floorName: 'Crystal Wastes', title: 'Heartkeeper',
+    beam: [140, 220, 255], ring: [200, 240, 255], spark: '#9AD7F0',
+    cardSub: 'All six Heart Shards are home!',
+    loloLines: ['Prismaurus is defeated! Apo, you have all six Heart Shards!', 'Maren and the whole town are waiting. Place the last shard in the Deepwell!'],
+    marenAsk: ['The sixth and final Heart Shard... After all these years, the Heart can be whole again.', 'Hold it over the Deepwell, hero. Finish what you started.'],
+    marenPlaced: ['Look at the Deepwell! All six Heart Shards are home, and the Heart of Eldmere beats once more.', 'The Guild names you Heartkeeper, savior of Eldmere. Every floor below is now yours to delve anytime!'],
+    reward: [750, 800, 3] },
+];
+const story = store.get('eldmere-story', { shards: 0, title: null, sharp: false, tess: 0, pipMet: false, cleared: [] });
+if (!Array.isArray(story.cleared)) story.cleared = [];
+if (story.vest) { P.max = maxHpFor(P.lv); P.hp = P.max; }
 const say = (...a) => { openDialog(...a); return true; };
 function saveStory() { store.set('eldmere-story', story); }
-function chapterOf(i) { return i < CH1 ? { name: 'Prologue', step: i + 1, of: CH1 } : i < CH1_END ? { name: 'Chapter 1', step: i - CH1 + 1, of: CH1_END - CH1 } : i < CH2_END ? { name: 'Chapter 2', step: i - CH2 + 1, of: CH2_END - CH2 } : null; }
+function chapterOf(i) {
+  if (i >= STORY_END) return null;
+  let meta = CHAPTER_META[0];
+  for (const c of CHAPTER_META) if (i >= c.start) meta = c;
+  return { name: meta.short, step: i - meta.start + 1, of: meta.steps.length };
+}
 const WELL = { x: 48.5 * T, y: 34.6 * T };
 
 function chapterCard(label, title, sub, then) {   // a big title card, then the normal quest banner
@@ -1485,7 +1845,7 @@ function chapterCard(label, title, sub, then) {   // a big title card, then the 
   const b = $('qbanner'); b.classList.remove('show'); b.classList.add('chapter'); void b.offsetWidth; b.classList.add('show'); qbT = 4.4; sfx.level();
   setTimeout(() => { b.classList.remove('chapter'); if (then) then(); }, 4500);
 }
-function nearestHerb() { let b = null, bd = 1e9; for (const h of HERBS) if (!h.gone && h.k === 'herb') { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < bd) { bd = d; b = h; } } return b ? { x: b.x, y: b.y - 18 } : null; }
+function nearestHerb(kind = 'herb') { let b = null, bd = 1e9; for (const h of HERBS) if (!h.gone && h.k === kind) { const d = Math.hypot(h.x - P.x, h.y - P.y); if (d < bd) { bd = d; b = h; } } return b ? { x: b.x, y: b.y - 18 } : null; }
 function gift(gold, xp, pots) {
   if (gold) { P.gold += gold; store.set('eldmere-gold', P.gold); floats.push({ x: P.x, y: P.y - 60, text: `+${gold} gold`, c: '#F2C14E', life: 1.6, s: 1.5, vy: -30 }); sfx.coin(); }
   if (pots) { P.pots += pots; floats.push({ x: P.x - 14, y: P.y - 78, text: `+${pots} potion${pots > 1 ? 's' : ''}`, c: '#E58FB8', life: 1.6, s: 1.2, vy: -30 }); }
@@ -1495,11 +1855,13 @@ function gift(gold, xp, pots) {
 // ---------------- who has something for you (gold "!" over their head)
 function npcHasNews(name) {
   if (name === 'Lolo Tomas') return Q.i === 0;
-  if (name === 'Guildmaster Maren') return Q.i === 5 || Q.i === CH1 || Q.i === SHARD_Q + 1 || Q.i === CH2 || Q.i === SHARD2_Q + 1;
-  if (name === 'Brannoc') return Q.i === CH1 + 1 && P.gold >= SHARP_COST;
-  if (name === 'Sister Lio') return Q.i === CH1 + 3 || Q.i === CH2 + 3;
+  if (name === 'Guildmaster Maren') return Q.i === 5 || Q.i === CH1 || Q.i === CH2 || SHARD_CHAPTERS.some((c) => Q.i === c.bossQ + 1);
+  if (name === 'Brannoc') return (Q.i === CH1 + 1 && P.gold >= SHARP_COST) || Q.i === CH3;
+  if (name === 'Sister Lio') return Q.i === CH1 + 3 || Q.i === CH2 + 3 || Q.i === CH6 + 1;
   if (name === 'Pip') return Q.i >= CH1 && (!story.pipMet || errandsReady());
   if (name === 'Farmer Tess') return Q.i === CH2 + 1 || (Q.i > CH1 && Q.i < CH2 && (story.tess === 0 || story.tess === 2));
+  if (name === 'Wandering Delver') return Q.i === CH4;
+  if (name === 'Old Fisher Ben') return Q.i === CH5;
   return false;
 }
 
@@ -1507,21 +1869,25 @@ function npcHasNews(name) {
 function storyTalk(name) {
   const w = P.role ? ROLES[P.role].wname : 'weapon';
   if (name === 'Guildmaster Maren') {
+    const turnIn = SHARD_CHAPTERS.find((c) => Q.i === c.bossQ + 1);
+    if (turnIn) return say(name, turnIn.marenAsk, () => placeShardFor(turnIn));
     if (Q.i === CH1) return say(name, ['You saw something in the Deepwell? Lolo told me. Sit down, Delver, and listen.',
       'Long ago the Heart of Eldmere kept this valley warm and safe. Then it shattered into six Heart Shards, and six monsters swallowed them. We call them the Fallen.',
       'The first is the Gloop Mother. She nests at the bottom of the Sunken Cellar, and every slime in our fields is one of her children.',
       'Do not go down unready. Brannoc will sharpen your weapon, and Sister Lio knows her herbs. Then bring me that shard.'], () => advance());
     if (Q.i > CH1 && Q.i < SHARD_Q) return say(name, 'Get ready first: Brannoc at the Forge, then Sister Lio at the Moon Chapel. Then the Gloop Mother.');
     if (Q.i === SHARD_Q) return say(name, 'The Gloop Mother waits in the last room of the Sunken Cellar. Go down the Deepwell, Delver. She is bigger than she sounds.');
-    if (Q.i === SHARD_Q + 1) return say(name, ['Is that... a Heart Shard? After all these years.', 'Hold it over the Deepwell. The Heart remembers where it belongs.'], placeShard);
     if (Q.i === CH2) return say(name, ['Gloopbane. Good, you came. We have trouble, and it smells like mushrooms.',
       'Spores are drifting up the Deepwell at night. Under the Sunken Cellar lie the Fungal Caverns, and the second of the Fallen lives there: the Spore Queen.',
       'Farmer Tess saw it first. Her fields are getting sick. Go see her east of town, then we will plan.'], () => advance());
     if (Q.i > CH2 && Q.i < SHARD2_Q) return say(name, 'Help Tess and Sister Lio first. Spores in your lungs will put you to sleep down there.');
     if (Q.i === SHARD2_Q) return say(name, 'The Fungal Caverns are under the Sunken Cellar. Go down alone and the Deepwell takes you straight there. Keep that ward close.');
-    if (Q.i === SHARD2_Q + 1) return say(name, ['The second shard. It is cold, like it has been asleep.', 'Hold it over the Deepwell, like before.'], placeShard2);
-    if (Q.i >= CH2_END) return say(name, ['Two shards home, four to go. The next Fallen waits past the East Road, and the rockslide is still in the way.', `The road crew is digging day and night. Rest up, ${story.title || 'Delver'}.`]);
-    if (Q.i >= CH1_END) return say(name, `${story.shards} shard home, ${6 - story.shards} to go. Rest up, ${story.title || 'Delver'}.`);
+    if (Q.i >= CH3 && Q.i < CH3_END) return say(name, Q.i === CH3 ? 'Heat is rising from the Molten Forge. Talk to Brannoc at his forge first.' : 'The Hollow King waits at the bottom of the Molten Forge. Watch the lava and flame jets!');
+    if (Q.i >= CH4 && Q.i < CH4_END) return say(name, Q.i === CH4 ? 'Ashmaw rules the Dragon\'s Roost. Ask the Wandering Delver northwest of town how to survive it.' : 'Bring down Ashmaw in the Dragon\'s Roost and claim the fourth Heart Shard.');
+    if (Q.i >= CH5 && Q.i < CH5_END) return say(name, Q.i === CH5 ? 'Old Fisher Ben saw poison creeping into the lake. Talk to him south of town.' : 'The Rothand Wyrm lurks in the Rot Warrens. Watch where the ground cracks before it erupts!');
+    if (Q.i >= CH6 && Q.i < CH6_END) return say(name, Q.i < SHARD6_Q ? 'Gather three blue crystals and bring them to Sister Lio before facing Prismaurus.' : 'Prismaurus guards the final Heart Shard in the Crystal Wastes. Use the pillars as cover when it charges!');
+    if (Q.i >= STORY_END) return say(name, [`All six Heart Shards shine in the Deepwell again, ${story.title || 'Heartkeeper'}.`, 'Eldmere is safe, and you can choose any floor at the Deepwell whenever you want another adventure.']);
+    if (Q.i >= CH1_END) return say(name, `${story.shards} shard${story.shards === 1 ? '' : 's'} home, ${6 - story.shards} to go. Rest up, ${story.title || 'Delver'}.`);
     return false;
   }
   if (name === 'Brannoc') {
@@ -1530,17 +1896,24 @@ function storyTalk(name) {
       return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it that the Gloop Mother will remember.`], null, null,
         [{ label: `Pay ${SHARP_COST} gold`, fn: sharpen }, { label: 'Not yet', fn: null }]);
     }
+    if (Q.i === CH3) return say(name, ['Can you feel that heat from the well? Under the caverns lies the Molten Forge, and the Hollow King rules it.',
+      'Watch out for Rubble Golems down there — their stone shields block hits from the front. Circle behind them, and never linger on glowing vents.',
+      'Go down the Deepwell alone to enter the Molten Forge. Bring back that third Heart Shard!'], () => advance());
     if (story.sharp) return say(name, `That edge still holding? Good. Bring me ore and scales from below and we will talk about real gear.`);
     return false;
   }
   if (name === 'Sister Lio') {
     if (Q.i === CH1 + 2) return say(name, `Glowing herbs, child. The green ones. Pick ${3 - Q.n} more and bring them to me.`);
     if (Q.i === CH2 + 2) return say(name, `Sporecap spores, child, ${4 - Q.n} more. Whisperwood is full of them, west of town.`);
+    if (Q.i === CH6) return say(name, `Blue crystals, child. Pick ${3 - Q.n} more around Eldmere and bring them to me.`);
     if (Q.i === CH2 + 3) return say(name, ['Spores from Whisperwood... and they are the same ones in Tess\'s fields. The Spore Queen is waking.',
       '(Sister Lio mixes the spores with moonwater until they stop glowing.)',
       'A Spore Ward, and three potions with it. The Queen puts people to sleep with her clouds. Do not stand in them, and you will be fine.'], () => { gift(0, 60, 3); toast('Got a Spore Ward and 3 potions', 'Now the Spore Queen: Deepwell, Go down alone.'); advance(); });
     if (Q.i === CH1 + 3) return say(name, ['Glowcaps! Fresh ones, too. Give me a moment.', '(Sister Lio grinds the herbs and pours them into three little bottles.)',
       'Three healing potions. The Gloop Mother splits apart when she is hurt, and her little ones bite. Drink before you fall, not after.'], () => { gift(0, 40, 3); toast('Got 3 potions', 'Press R (or the Pot button) to drink one.'); advance(); });
+    if (Q.i === CH6 + 1) return say(name, ['Blue crystals! Feel how they hum against each other.',
+      '(Sister Lio shapes them into a Prism Charm and packs three fresh potions.)',
+      'Prismaurus fires a sweeping beam of crystal light. Hide behind the stone pillars when its spines glow, then strike!'], () => { gift(0, 120, 3); toast('Got a Prism Charm and 3 potions', 'Final Fallen: Prismaurus in the Crystal Wastes.'); advance(); });
     return false;
   }
   if (name === 'Pip') { talkPip(); return true; }
@@ -1557,7 +1930,20 @@ function storyTalk(name) {
     if (story.tess === 2) return say(name, ['You did it! The air smells like soil again instead of spores.', 'Here: 200 gold, and two bowls of stew for the road.'], () => { story.tess = 3; saveStory(); gift(200, 150, 2); });
     return say(name, 'My mushrooms are growing back! Come by any time, Delver.');
   }
-  if (name === 'Old Fisher Ben' && story.shards > 0) return say(name, 'The lake is warmer already. I caught three fish this morning! Whatever you did down there, keep doing it.');
+  if (name === 'Wandering Delver') {
+    if (Q.i === CH4) return say(name, ['I climbed out of Dragon\'s Roost with singed boots and a story. Ashmaw nests on a stone island over a sea of lava.',
+      'When it takes off into the sky, swords cannot reach it — keep moving out of the red meteor marks until it crashes down stunned!',
+      'The Deepwell leads straight to the Roost now. Good hunting, Delver.'], () => advance());
+    if (Q.i === SHARD4_Q) return say(name, 'Watch the outer rings of the Roost when Ashmaw rages — the stone crumbles into lava!');
+    return false;
+  }
+  if (name === 'Old Fisher Ben') {
+    if (Q.i === CH5) return say(name, ['Even the fish can smell it — sour green rot drifting up from the Rot Warrens below the Roost.',
+      'The Rothand Wyrm burrows under the mud before bursting up, and Rot Hands try to hold you in place. Keep dodging and stay clear of the acid trails!',
+      'Head down the Deepwell alone to reach the Rot Warrens.'], () => advance());
+    if (Q.i === SHARD5_Q) return say(name, 'Stay out of the green acid pools in the Rot Warrens, Delver!');
+    if (story.shards > 0) return say(name, 'The lake is warmer already. I caught three fish this morning! Whatever you did down there, keep doing it.');
+  }
   return false;
 }
 function storyLolo() {
@@ -1572,10 +1958,36 @@ function storyLolo() {
   if (Q.i === CH2 + 2) return 'Sporecaps walk in Whisperwood, west of town. More of them at night, apo.';
   if (Q.i === CH2 + 3) return 'Sister Lio is at the Moon Chapel. She will know what those spores are.';
   if (Q.i === SHARD2_Q) return 'The Spore Queen is in the Fungal Caverns. At the Deepwell, choose Go down alone and it takes you there, apo.';
-  if (Q.i === SHARD2_Q + 1) return 'Two shards, apo! Maren is waiting.';
-  if (Q.i >= CH2_END) return 'Two shards home. Past the rockslide on the East Road is the next one. Patience, apo.';
-  if (Q.i >= CH1_END) return 'The well feels alive again, apo. Five more shards. I may live to see the Heart whole after all.';
+  if (Q.i === CH3) return 'Brannoc knows about the Molten Forge. Talk to him at the forge east of the plaza, apo.';
+  if (Q.i === SHARD3_Q) return 'The Hollow King waits in the Molten Forge. Go down alone at the Deepwell, apo.';
+  if (Q.i === CH4) return 'Talk to the Wandering Delver northwest of town — he survived Dragon\'s Roost.';
+  if (Q.i === SHARD4_Q) return 'Ashmaw awaits in Dragon\'s Roost. Go down alone at the Deepwell, apo.';
+  if (Q.i === CH5) return 'Old Fisher Ben by the south lake noticed rot in the water. Go ask him, apo.';
+  if (Q.i === SHARD5_Q) return 'The Rothand Wyrm waits in the Rot Warrens. Go down alone at the Deepwell, apo.';
+  if (Q.i === CH6) return 'Blue glowing crystals grow around Eldmere. Pick three for Sister Lio, apo.';
+  if (Q.i === CH6 + 1) return 'Bring those blue crystals to Sister Lio at the Moon Chapel, apo.';
+  if (Q.i === SHARD6_Q) return 'Prismaurus is the last of the Fallen, in the Crystal Wastes. You can do it, apo!';
+  if (SHARD_CHAPTERS.some((c) => Q.i === c.bossQ + 1)) return 'Another Heart Shard, apo! Maren is waiting at the Guild Hall.';
+  if (Q.i >= STORY_END) return 'All six Heart Shards are home, apo! I never thought I would live to see the Heart whole again.';
+  if (Q.i >= CH1_END) return `The well feels alive again, apo. ${6 - story.shards} more shards. I may live to see the Heart whole after all.`;
   return null;
+}
+let placingShard = false;
+function placeShardFor(ch) {
+  if (placingShard || Q.i !== ch.bossQ + 1) return;
+  placingShard = true;
+  fx.push({ k: 'beam', x: WELL.x, y: WELL.y, t: 0, life: 2, c: ch.beam, w: 34 });
+  fx.push({ k: 'ring', x: WELL.x, y: WELL.y, r0: 6, r1: 120, t: 0, life: .9, c: ch.ring, w: 3 });
+  burst(WELL.x, WELL.y - 10, ch.spark, 60, 220, 1.1); burst(WELL.x, WELL.y - 10, '#FFE68A', 30, 160, .9); shakeIt(.6, 6); sfx.gift();
+  story.shards = Math.max(story.shards, ch.shards); story.title = ch.title; saveStory();
+  refreshTitle();
+  advance(true);
+  const [gold, xp, pots] = ch.reward;
+  gift(gold, xp, pots);
+  setTimeout(() => {
+    placingShard = false;
+    openDialog('Guildmaster Maren', ch.marenPlaced, () => showChapterCard(Q.i));
+  }, 1300);
 }
 function sharpen() {
   if (P.gold < SHARP_COST) return;
@@ -1584,38 +1996,33 @@ function sharpen() {
   sfx.clank(); shakeIt(.2, 3);
   toast('Weapon sharpened!', 'Your attacks hit 20% harder in Eldmere.'); advance();
 }
-function placeShard() {
-  fx.push({ k: 'beam', x: WELL.x, y: WELL.y, t: 0, life: 2, c: [255, 140, 200], w: 34 });
-  fx.push({ k: 'ring', x: WELL.x, y: WELL.y, r0: 6, r1: 120, t: 0, life: .9, c: [255, 180, 220], w: 3 });
-  burst(WELL.x, WELL.y - 10, '#FF9AD0', 60, 220, 1.1); burst(WELL.x, WELL.y - 10, '#FFE68A', 30, 160, .9); shakeIt(.6, 6); sfx.gift();
-  story.shards = Math.max(story.shards, 1); story.title = 'Gloopbane'; saveStory();
-  setTimeout(() => openDialog('Guildmaster Maren', ['Feel that? The water in the well is warm again. One shard home, five to go.',
-    'For this, the Guild names you Gloopbane. Wear it proudly. Your crewmates will see it over your head.'], () => { refreshTitle(); advance(); gift(150, 200, 0); }), 1300);
-}
-function placeShard2() {
-  fx.push({ k: 'beam', x: WELL.x, y: WELL.y, t: 0, life: 2, c: [180, 255, 160], w: 34 });
-  fx.push({ k: 'ring', x: WELL.x, y: WELL.y, r0: 6, r1: 120, t: 0, life: .9, c: [200, 255, 180], w: 3 });
-  burst(WELL.x, WELL.y - 10, '#A8F08A', 60, 220, 1.1); burst(WELL.x, WELL.y - 10, '#FFE68A', 30, 160, .9); shakeIt(.6, 6); sfx.gift();
-  story.shards = Math.max(story.shards, 2); story.title = 'Sporebane'; saveStory();
-  setTimeout(() => openDialog('Guildmaster Maren', ['Two shards. The air in town already smells cleaner. Tess will have her mushrooms back.',
-    'The Guild names you Sporebane. And this is from all of us.'], () => { refreshTitle(); advance(); gift(250, 300, 2); }), 1300);
-}
 function refreshTitle() { const R = P.role ? ROLES[P.role] : null; if (R) $('role').textContent = (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}`; }
 
 // ---------------- after a run: the town hears what happened below
 function afterDelve(r) {
   const names = r.names || [];
+  let changed = false;
+  for (const name of names) {
+    const idx = FLOOR_NAMES.indexOf(name);
+    if (idx >= 0 && !story.cleared.includes(idx)) { story.cleared.push(idx); changed = true; }
+  }
   if (Q.i === DEEPWELL_Q && r.floors > 0) advance();
   errand('dkills', r.kills); errand('dfloors', r.floors); errand('dgold', r.gold);
-  if (story.tess === 1 && names.includes('Fungal Caverns')) { story.tess = 2; saveStory(); toast('Tess will be glad', 'You cleared the Fungal Caverns. Go tell Farmer Tess!'); }
-  if (Q.i === SHARD_Q && names.includes('Sunken Cellar'))
-    openDialog('Lolo Tomas', ['Apo... is that what I think it is? You beat the Gloop Mother!', 'That glow in your hands is a Heart Shard. Hurry, take it to Maren at the Guild Hall!'], () => advance());
-  if (Q.i === SHARD2_Q && names.includes('Fungal Caverns'))
-    openDialog('Lolo Tomas', ['You are back, and awake! The Spore Queen is beaten?', 'Another Heart Shard... Go, apo, Maren is waiting!'], () => { if (story.tess === 1) { story.tess = 2; saveStory(); } advance(); });
+  if (story.tess === 1 && names.includes('Fungal Caverns')) { story.tess = 2; changed = true; toast('Tess will be glad', 'You cleared the Fungal Caverns. Go tell Farmer Tess!'); }
+  const ch = SHARD_CHAPTERS.find((c) => Q.i === c.bossQ && names.includes(c.floorName));
+  if (ch) {
+    if (ch.shards === 2 && story.tess === 1) { story.tess = 2; changed = true; }
+    if (changed) saveStory();
+    advance();
+    return () => openDialog('Lolo Tomas', ch.loloLines);
+  }
+  if (changed) saveStory();
+  return null;
 }
 function onHerbPicked(h) {
   errand('herbs');
   if (Q.i === CH1 + 2 && h.k === 'herb') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
+  if (Q.i === CH6 && h.k === 'crystal') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
 }
 
 // ---------------- Pip's errands: three a day, the same three for everyone on the same day
@@ -1684,12 +2091,16 @@ function renderJournal() {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   const sec = (title) => { const s = el('section'); s.append(el('h3', '', title)); box.append(s); return s; };
   // the story so far
-  const ch = Q.i >= CH2 ? 2 : Q.i >= CH1 ? 1 : 0;
-  const steps = [PROLOGUE_STEPS, CH1_STEPS, CH2_STEPS][ch], base = [0, CH1, CH2][ch];
-  const s1 = sec(['Prologue · A New Delver', 'Chapter 1 · The Gloop Mother', 'Chapter 2 · The Spore Queen'][ch]), ol = el('ol', 'jsteps');
-  steps.forEach((t, k) => { const i = base + k, li = el('li', i < Q.i ? 'done' : i === Q.i ? 'now' : 'later', i === Q.i ? QUESTS[Q.i].text() : t); ol.append(li); });
+  let meta = CHAPTER_META[0];
+  for (const c of CHAPTER_META) if (Q.i >= c.start) meta = c;
+  const s1 = sec(meta.name), ol = el('ol', 'jsteps');
+  meta.steps.forEach((t, k) => {
+    const i = meta.start + k;
+    const cls = i < Q.i ? 'done' : i === Q.i ? 'now' : 'later';
+    ol.append(el('li', cls, i === Q.i ? QUESTS[Q.i].text() : t));
+  });
   s1.append(ol);
-  if (Q.i >= CH2_END) s1.append(el('p', 'jnote', 'Chapter 2 complete! Chapter 3 opens when the East Road is cleared.'));
+  if (Q.i >= STORY_END) s1.append(el('p', 'jnote', 'Story complete! All six Heart Shards are home. Choose any floor at the Deepwell.'));
   // heart shards
   const s2 = sec(`Heart Shards · ${story.shards} / 6`), row = el('div', 'jshards');
   FALLEN.forEach((f, k) => { const d = el('div', k < story.shards ? 'got' : ''); d.append(el('i', 'ico shard'), el('span', '', k < story.shards ? f : '???')); row.append(d); });
@@ -1715,7 +2126,7 @@ function renderJournal() {
 
 // ---------------- in the world: the shard you carry, and the well once a shard is home
 function drawStoryFx(now) {
-  if (Q.i === SHARD_Q + 1) {
+  if (SHARD_CHAPTERS.some((c) => Q.i === c.bossQ + 1)) {
     const y = P.y - 64 + Math.sin(now / 300) * 3;
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,120,200,.25)'; ctx.beginPath(); ctx.arc(P.x, y, 10 + Math.sin(now / 200) * 2, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(ICONS.shard, Math.round(P.x - 8), Math.round(y - 8));
@@ -1780,9 +2191,15 @@ const NPC_LOOKS = {
   'Old Fisher Ben': { gender: 'boy', hair: 'short', hair_c: '#9A9AA8', beard: true, eyes: 'sleepy', fit: 'hoodie', main: '#3E6AB8', trim: '#E8C26A', pants: '#3A3452', boots: '#2A2230', skin: '#E3AE82', eye: '#3A2A1E', acc: 'none', hat: 'beanie', hat_c: '#C8302A' },
   'Wandering Delver': { gender: 'boy', hair: 'wolf', hair_c: '#1E1A22', eyes: 'sharp', fit: 'ranger', main: '#4A3A2A', trim: '#8A5A34', pants: '#2A2A34', boots: '#2A2230', skin: '#C98E62', eye: '#C8452E', acc: 'cape', acc_c: '#3A3446', hat: 'hood', hat_c: '#3A3446' },
 };
-const WIDLE = { sword: [.35, .5, -.35], wrench: [.35, .5, -.35], hammer: [.55, .75, -.55], staff: [.1, .15, -.1], holy: [.1, .15, -.1], bow: [0, 0, 0] };
+const WIDLE = { sword: [.35, .5, -.35], wrench: [.35, .5, -.35], hammer: [.55, .75, -.55], staff: [.1, .15, -.1], holy: [.1, .15, -.1], bow: [Math.PI + 0.9, Math.PI, Math.PI / 2] };
 function weaponAngle(wn, fc, flip, an = P.anim) {
   const ix = fc === 'down' ? 0 : fc === 'side' ? 1 : 2;
+  if (wn === 'bow') {
+    // bow sprite faces left (-x) with string on right (+x); +PI points the curved limbs toward the target and string toward the archer
+    const aim = an ? an.a : (mouseAim() ?? P.lastAim ?? FACE_A[P.face]);
+    let th = aim; if (flip) th = Math.PI - th;
+    return th + Math.PI;
+  }
   if (!an || an.kind === 'punch') return WIDLE[wn][ix];
   const p = 1 - an.t / an.dur;
   if (an.kind === 'swing' || an.kind === 'smash') {
@@ -1790,7 +2207,7 @@ function weaponAngle(wn, fc, flip, an = P.anim) {
     return r[0] + (r[1] - r[0]) * e;
   }
   let th = an.a; if (flip) th = Math.PI - th;
-  return wn === 'bow' ? th : th + Math.PI / 2;
+  return th + Math.PI / 2;
 }
 function drawWeapon(name, g, fc, f, ang) {
   const h = handAt(g, fc, f), [i, px, py] = AV.wpiv[name];
@@ -1874,12 +2291,15 @@ function drawFx(now) {
         ctx.globalAlpha = (1 - p) * .5; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
       }
       if (e.k === 'slash') {
-        const span = e.big ? 3.4 : 2.7, grow = Math.min(1, p * 3), a0 = e.a - span / 2, a1 = a0 + span * grow, fade = 1 - p;
-        for (const [w, al, col, dr] of [[12, .25, c, 0], [7, .55, c, 1], [3, .9, '255,255,255', 2]]) {
-          ctx.globalAlpha = al * fade; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = w * (e.big ? 1.3 : 1);
-          ctx.beginPath(); ctx.ellipse(e.x, e.y, e.r + dr, (e.r + dr) * .8, 0, Math.max(a0, a1 - span * .75), a1); ctx.stroke();
+        const span = e.big ? 2.6 : 2.2, half = span / 2, dir = e.flip ? -1 : 1;
+        const head = e.a + dir * (-half + span * Math.min(1, p * 1.6));
+        const tail = e.a + dir * (-half + span * Math.max(0, p * 1.6 - .75));
+        const a0 = Math.min(head, tail), a1 = Math.max(head, tail), fade = Math.min(1, (1 - p) * 1.6);
+        for (const [w, al, col, dr] of [[10, .24, c, 0], [5.5, .65, c, -1], [2, .95, '255,255,255', -2]]) {
+          ctx.globalAlpha = al * fade; ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = w * (e.big ? 1.25 : 1);
+          ctx.beginPath(); ctx.ellipse(e.x, e.y, Math.max(4, e.r + dr), Math.max(4, (e.r + dr) * .85), 0, a0, a1); ctx.stroke();
         }
-        drawGlow(e.c, e.x + Math.cos(a1) * e.r, e.y + Math.sin(a1) * e.r * .8, e.big ? 22 : 14, fade);
+        drawGlow(e.c, e.x + Math.cos(head) * e.r, e.y + Math.sin(head) * e.r * .85, e.big ? 20 : 12, fade);
       }
       if (e.k === 'beam') {
         const w = e.w * (1 - p * .6) * (1 + Math.sin(now / 40) * .08); ctx.globalAlpha = p < .15 ? p / .15 : 1 - (p - .15) / .85;
@@ -1890,10 +2310,17 @@ function drawFx(now) {
     for (const s of shots) {
       if (s.delay > 0) continue; const c = s.c || RC;
       for (let j = 0; j < s.trail.length; j++) { const t = s.trail[j], k = (j + 1) / s.trail.length; if (s.kind === 'rock' || s.kind === 'boulder') continue; drawGlow(c, t.x, t.y, (s.kind === 'fireball' ? 14 : s.kind === 'meteor' ? 16 : 7) * k, .5 * k); }
-      if (s.kind === 'arrow' || s.kind === 'fall' || s.kind === 'tbolt') {
-        const a = Math.atan2(s.vy, s.vx), L = s.kind === 'tbolt' ? 6 : 12; drawGlow(c, s.x, s.y, 10, .7, false);
-        ctx.globalAlpha = 1; ctx.strokeStyle = s.kind === 'tbolt' ? '#FFE6A0' : '#F4F0E0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - Math.cos(a) * L, s.y - Math.sin(a) * L); ctx.lineTo(s.x, s.y); ctx.stroke();
-        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
+      if (s.kind === 'arrow' || s.kind === 'fall') {
+        const a = Math.atan2(s.vy, s.vx), cx = Math.cos(a), cy = Math.sin(a), L = 12;
+        drawGlow([191, 240, 138], s.x, s.y, 10, .45, false);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = '#E9E4D4'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s.x - cx * L, s.y - cy * L); ctx.lineTo(s.x + cx * 3, s.y + cy * 3); ctx.stroke();
+        ctx.fillStyle = '#8CE05A'; ctx.beginPath(); ctx.moveTo(s.x - cx * L, s.y - cy * L); ctx.lineTo(s.x - cx * (L + 4) - cy * 3, s.y - cy * (L + 4) + cx * 3); ctx.lineTo(s.x - cx * (L + 4) + cy * 3, s.y - cy * (L + 4) - cx * 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(s.x + cx * 6, s.y + cy * 6); ctx.lineTo(s.x + cx * 1 - cy * 2.5, s.y + cy * 1 + cx * 2.5); ctx.lineTo(s.x + cx * 1 + cy * 2.5, s.y + cy * 1 - cx * 2.5); ctx.closePath(); ctx.fill();
+      }
+      if (s.kind === 'tbolt') {
+        drawGlow([242, 193, 78], s.x, s.y, 8, .75, false);
+        ctx.globalAlpha = 1; ctx.fillStyle = '#FFF1B8'; ctx.beginPath(); ctx.arc(s.x, s.y, 2, 0, 7); ctx.fill();
       }
       if (s.kind === 'bolt') { drawGlow(c, s.x, s.y, 16, 1); ctx.globalAlpha = 1; ctx.fillStyle = '#FFF6D0'; ctx.fillRect(s.x - 2, s.y - 2, 4, 4); }
       if (s.kind === 'orb') { const pu = 1 + Math.sin(now / 60) * .15; drawGlow(c, s.x, s.y, 18 * pu, 1); ctx.globalAlpha = 1; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, 7); ctx.fill(); }
@@ -1980,8 +2407,12 @@ function draw(now) {
     if (s.pot) { drawPot(s.pot); continue; }
     if (s.gad) { drawGadget(s.gad, now); continue; }
     if (s.shot) {
-      const r = s.shot, h = r.h || 0, sz = r.kind === 'boulder' ? 7 : 4; ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y - h)); ctx.rotate(r.spin || r.t * 10 || 0);
-      ctx.fillStyle = '#1A1424'; ctx.fillRect(-sz - 1, -sz - 1, sz * 2 + 2, sz * 2 + 2); ctx.fillStyle = '#8A8498'; ctx.fillRect(-sz, -sz, sz * 2, sz * 2); ctx.fillStyle = '#B8B2C8'; ctx.fillRect(-sz, -sz, sz, sz); ctx.fillStyle = '#5EC88A'; ctx.fillRect(-1, -1, 2, 2);
+      const r = s.shot, h = r.h || 0, rad = r.kind === 'boulder' ? 9 : 5; ctx.save(); ctx.translate(Math.round(r.x), Math.round(r.y - h));
+      ctx.fillStyle = '#120D0B'; ctx.beginPath(); ctx.arc(0, 0, rad + 1, 0, 7); ctx.fill();
+      ctx.fillStyle = r.kind === 'boulder' ? '#6E5A44' : '#7A6248'; ctx.beginPath(); ctx.arc(0, 0, rad, 0, 7); ctx.fill();
+      ctx.fillStyle = r.kind === 'boulder' ? '#8C7356' : '#A58A6A'; ctx.beginPath(); ctx.arc(-rad * .3, -rad * .3, rad * .45, 0, 7); ctx.fill();
+      if (r.kind === 'boulder') { ctx.strokeStyle = '#3E2A19'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(r.spin || 0) * (rad - 1), Math.sin(r.spin || 0) * (rad - 1)); ctx.stroke(); }
+      else { ctx.fillStyle = '#5EC88A'; ctx.fillRect(1, 1, 2, 2); }
       ctx.restore(); continue;
     }
     ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y - 1, 9, 3.5, 0, 0, 7); ctx.fill();

@@ -23,11 +23,11 @@
       <button type="button" class="hud-pause-btn" data-r="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
       </button>
-      <button type="button" class="hud-pause-btn hud-chat-btn" data-r="chatBtn" aria-label="Quick chat (T)" title="Quick chat (T)" aria-expanded="false">
+      <button type="button" class="hud-pause-btn hud-chat-btn" data-r="chatBtn" aria-label="Quick chat" title="Quick chat" aria-expanded="false">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       </button>
       <div class="chat-menu hidden" data-r="chatMenu" role="menu" aria-label="Quick chat">
-        <span class="chat-head">Quick chat <span class="muted">· T</span></span>
+        <span class="chat-head">Quick chat</span>
         ${DC.data.QUICK_CHAT.map((t, i) => `<button type="button" role="menuitem" data-chat="${i}"><kbd>${i + 1}</kbd>${t}</button>`).join('')}
       </div>
       <div class="hud-box hud-room">
@@ -99,8 +99,6 @@
     refs.chatMenu.addEventListener('click', (e) => { const b = e.target.closest('[data-chat]'); if (b) say(Number(b.dataset.chat)); });
     window.addEventListener('keydown', (e) => {
       if (App.screen !== 'game' || e.repeat || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
-      const k = e.key.toLowerCase();
-      if (k === 't') { setChat(!chatOpen()); e.preventDefault(); return; }
       if (!chatOpen()) return;
       const n = Number(e.key);
       if (n >= 1 && n <= DC.data.QUICK_CHAT.length) say(n - 1);

@@ -69,7 +69,7 @@
     const cards = r.players.map((p, i) => `
       <div class="res-card${p.id === App.me ? ' me' : ''}" style="animation-delay:${0.9 + i * 0.12}s; border-color:${COLORS[p.color]}">
         <div class="res-who">
-          <img src="assets/${p.heroClass}-${p.color}.png" width="56" height="56" alt="">
+          <img class="res-avatar" data-pid="${esc(p.id)}" data-cls="${esc(p.heroClass)}" src="assets/${p.heroClass}-${p.color}.png" width="56" height="56" alt="">
           <span><b>${esc(p.name)}</b><span class="muted small">${esc(HEROES[p.heroClass].name)} · Lv ${p.level}</span></span>
         </div>
         <div class="res-stats">
@@ -91,6 +91,13 @@
         <div class="res-cards">${cards}</div>
       </div>`;
     root.classList.remove('hidden', 'leaving');
+    if (window.AvatarUI) {
+      for (const imgEl of root.querySelectorAll('.res-avatar')) {
+        const pid = imgEl.dataset.pid, cls = imgEl.dataset.cls;
+        const lk = (App.looks && App.looks[pid]) || (pid === App.me ? App.myLook : null) || AvatarUI.DEFAULT_LOOK();
+        AvatarUI.applyToImg(imgEl, lk, cls);
+      }
+    }
     countUp(root.querySelectorAll('.res-num'));
 
     sound('fanfare');

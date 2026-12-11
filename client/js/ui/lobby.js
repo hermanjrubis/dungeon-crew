@@ -110,20 +110,26 @@
 
     $('room-code').textContent = s.code;
 
-    // Hero cards
+    // Hero cards (each card shows YOUR custom avatar wielding that class's weapon)
+    const myLook = mine.look || App.myLook || (window.AvatarUI ? AvatarUI.savedLook() : null);
     const list = $('hero-list');
-    list.replaceChildren(...CLASSES.map((cls) => el('button', {
-      type: 'button',
-      class: 'hero-card' + (cls === hero ? ' selected' : ''),
-      'aria-pressed': String(cls === hero),
-      onclick: () => !locked && pick({ heroClass: cls })
-    }, [
-      el('img', { src: img(cls, mine.color), alt: '', width: 64, height: 64 }),
-      el('span', { class: 'hero-card-text' }, [
-        el('span', { class: 'hero-card-name', text: HEROES[cls].name }),
-        el('span', { class: 'muted small', text: INFO[cls].role })
-      ])
-    ])));
+    list.replaceChildren(...CLASSES.map((cls) => {
+      const cardImg = el('img', { alt: '', width: 48, height: 48 });
+      if (window.AvatarUI && myLook) AvatarUI.applyToImg(cardImg, myLook, cls);
+      else cardImg.src = img(cls, mine.color);
+      return el('button', {
+        type: 'button',
+        class: 'hero-card' + (cls === hero ? ' selected' : ''),
+        'aria-pressed': String(cls === hero),
+        onclick: () => !locked && pick({ heroClass: cls })
+      }, [
+        cardImg,
+        el('span', { class: 'hero-card-text' }, [
+          el('span', { class: 'hero-card-name', text: HEROES[cls].name }),
+          el('span', { class: 'muted small', text: INFO[cls].role })
+        ])
+      ]);
+    }));
     list.classList.toggle('locked', locked);
 
     // Colors (each color once per room)
@@ -140,12 +146,16 @@
     const taken = Object.entries(takenBy).map(([c, n]) => `${c} is taken by ${n}`);
     $('color-note').textContent = taken.join(' · ');
 
-    // Big preview
-    $('preview-img').src = img(hero, mine.color);
-    $('preview-img').alt = `${HEROES[hero].name} in ${mine.color}`;
+    // Big preview (custom avatar holding the chosen hero's weapon)
+    const prevImg = $('preview-img');
+    prevImg.alt = `${HEROES[hero].name} avatar`;
+    if (window.AvatarUI && myLook) AvatarUI.applyToImg(prevImg, myLook, hero);
+    else prevImg.src = img(hero, mine.color);
     $('preview-name').textContent = HEROES[hero].name;
     $('preview-name').style.color = COLORS[mine.color];
     document.documentElement.style.setProperty('--me', COLORS[mine.color]);
+    const editBtn = $('edit-avatar-btn');
+    if (editBtn) editBtn.disabled = locked;
 
     // Details
     $('hero-desc').textContent = INFO[hero].desc;
@@ -163,12 +173,19 @@
       ])
     ])));
 
-    // Team strip
-    const slots = s.players.map((p) => el('div', { class: 'team-slot' }, [
-      el('span', { class: 'team-dot', style: `background:${COLORS[p.color]}` }),
-      el('span', { class: 'team-name', text: p.id === mine.id ? `${p.name} (you)` : p.name }),
-      el('span', { class: 'muted small', text: `${HEROES[p.heroClass].name} · ${p.locked ? 'ready' : 'picking'}${p.id === s.hostId ? ' · host' : ''}` })
-    ]));
+    // Team strip (shows each crewmate's custom avatar portrait)
+    const slots = s.players.map((p) => {
+      const avImg = el('img', { class: 'team-avatar', width: 28, height: 28, alt: '' });
+      const plook = p.look || (p.id === mine.id ? myLook : null) || (window.AvatarUI ? AvatarUI.DEFAULT_LOOK() : null);
+      if (window.AvatarUI && plook) AvatarUI.applyToImg(avImg, plook, p.heroClass, { portrait: true });
+      else avImg.src = img(p.heroClass, p.color);
+      return el('div', { class: 'team-slot' }, [
+        el('span', { class: 'team-dot', style: `background:${COLORS[p.color]}` }),
+        avImg,
+        el('span', { class: 'team-name', text: p.id === mine.id ? `${p.name} (you)` : p.name }),
+        el('span', { class: 'muted small', text: `${HEROES[p.heroClass].name} · ${p.locked ? 'ready' : 'picking'}${p.id === s.hostId ? ' · host' : ''}` })
+      ]);
+    });
     for (let i = s.players.length; i < 4; i++) slots.push(el('div', { class: 'team-slot empty', text: s.roomLocked ? 'Locked' : 'Empty' }));
     $('team-strip').replaceChildren(...slots);
 
@@ -221,6 +238,17 @@
         $('lobby-error').textContent = res.ok ? '' : res.error;
       });
       $('lobby-settings').addEventListener('click', () => Settings.open());
+      const editBtn = $('edit-avatar-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', () => {
+          const mine = me();
+          if (!mine || mine.locked || !window.AvatarUI) return;
+          AvatarUI.openEditor(mine.heroClass, (newLook) => {
+            if (App.setMyLook) App.setMyLook(newLook);
+            if (state) render(state);
+          });
+        });
+      }
     },
     render
   };

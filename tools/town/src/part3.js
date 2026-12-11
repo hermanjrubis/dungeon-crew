@@ -34,7 +34,7 @@ function closeLook() {
     P.gold -= LOOK_PRICE; store.set('eldmere-gold', P.gold); sfx.coin();
     floats.push({ x: P.x, y: P.y - 60, text: '-' + LOOK_PRICE + ' gold', c: '#F2C14E', life: 1.4, s: 1.3, vy: -30 });
   }
-  if (changed || !lookMade()) { store.set('eldmere-look4', LOOK); store.set('eldmere-look-made', true); }
+  if (changed || !lookMade()) { store.set('eldmere-look4', LOOK); store.set('eldmere-look-made', true); toParent({ type: 'dc:look', look: curLook() }); }
   shutLook();
 }
 function renderLook() {
@@ -94,31 +94,53 @@ $('lrand').addEventListener('click', () => {
 
 // ---------------- role picker
 let roleSel = null;
-// Once you have a calling, the Circle shows only yours. Changing it is possible, but it costs gold.
+// Walking up to a weapon shows ONLY that weapon + Not yet / Become a <Class>.
+// Once you have a calling, the Circle shows yours and lets you switch for 100 gold.
 const CALL_PRICE = 100;
 let rolesAll = false;
-function openRoles(role) { rolesOpen = true; rolesAll = !P.role; roleSel = P.role || role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
+function openRoles(role) { rolesOpen = true; rolesAll = false; roleSel = P.role || role || 'knight'; $('roles').style.display = 'flex'; renderRoles(); }
 function closeRoles() { rolesOpen = false; $('roles').style.display = 'none'; }
 function renderRoles() {
   const box = $('rolecards'); box.innerHTML = '';
-  box.classList.toggle('one', !rolesAll);
-  $('roles').querySelector('.sub').textContent = !P.role ? 'Each weapon gives you a different attack, skill and special. Pick the one that calls to you. Choose well: changing later costs ' + CALL_PRICE + ' gold.'
+  const single = !rolesAll;
+  box.classList.toggle('one', single);
+  $('roles').querySelector('.panel').classList.toggle('single', single);
+  const selR = ROLES[roleSel];
+  const art = (n) => (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
+  $('roles').querySelector('h2').textContent = !P.role && single ? selR.wname : 'Circle of Callings';
+  $('roles').querySelector('.sub').textContent = !P.role
+    ? `The ${selR.wname} hums in your hands. Claim it and become ${art(selR.name)}? (Changing later costs ${CALL_PRICE} gold.)`
     : rolesAll ? 'Changing your calling costs ' + CALL_PRICE + ' gold. You have ' + P.gold + '.' : 'This is your calling. The other weapons stay quiet unless you choose to change.';
   for (const r of ROLE_ORDER) {
-    if (!rolesAll && r !== P.role) continue;
+    if (single && r !== roleSel) continue;
     const R = ROLES[r], b = document.createElement('button'); b.className = 'rc' + (r === roleSel ? ' on' : '') + (r === P.role ? ' mine' : ''); b.dataset.r = r; b.style.setProperty('--rc', R.hex);
-    const ic = weaponIcon(R.weapon, 24); const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
+    const ic = weaponIcon(R.weapon, 24); ic.className = 'rc-weap';
+    const nm = document.createElement('b'); nm.textContent = R.name; const sm = document.createElement('small'); sm.textContent = R.wname + ' · ' + R.tag;
     const ul = document.createElement('ul');
-    for (const [k, n, d] of [['Click', R.sk[0], R.atk], ['Q', R.sk[1], R.q], ['Space', R.sk[2], R.f]]) { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = `${k} ${n}: `; li.append(em, d); ul.append(li); }
+    for (const [slot, k, n, d] of [['a', 'Click', R.sk[0], R.atk], ['q', 'Q', R.sk[1], R.q], ['f', 'Space', R.sk[2], R.f]]) {
+      const li = document.createElement('li'); li.className = 'rc-sk';
+      const ico = document.createElement('canvas'); ico.width = 16; ico.height = 16; ico.className = 'rc-sk-ico';
+      paintIcon(ico, skillIcon(r, slot));
+      const txt = document.createElement('div'); txt.className = 'rc-sk-txt';
+      const em = document.createElement('em'); em.textContent = `${k} · ${n}`;
+      const desc = document.createElement('span'); desc.textContent = d;
+      txt.append(em, desc);
+      li.append(ico, txt);
+      ul.append(li);
+    }
     b.append(ic, nm, sm, ul); box.append(b);
   }
-  $('rchoose').textContent = !rolesAll ? 'Change calling' : roleSel === P.role ? 'Keep ' + ROLES[roleSel].name : 'Become a ' + ROLES[roleSel].name + (P.role ? ` (${CALL_PRICE} gold)` : '');
+  $('rchoose').textContent = !P.role
+    ? 'Become ' + art(selR.name)
+    : !rolesAll ? 'Change calling'
+    : roleSel === P.role ? 'Keep ' + selR.name
+    : 'Become ' + art(selR.name) + ` (${CALL_PRICE} gold)`;
   $('rclose').textContent = P.role ? 'Close' : 'Not yet';
 }
-$('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
+$('rolecards').addEventListener('click', (e) => { const b = e.target.closest('.rc'); if (!b || !rolesAll) return; roleSel = b.dataset.r; renderRoles(); sfx.talk(); });
 $('rclose').addEventListener('click', closeRoles);
 $('rchoose').addEventListener('click', () => {
-  if (!rolesAll) { rolesAll = true; renderRoles(); return; }
+  if (P.role && !rolesAll) { rolesAll = true; renderRoles(); return; }
   const r = roleSel;
   if (r === P.role) return closeRoles();
   if (P.role) {
@@ -141,7 +163,7 @@ const hotFor = (c) => HOT[c] || (HOT[c] = glowSprite(c.join(','), [[0, 1], [.25,
 const FLY = glowSprite('190,255,120', [[0, .5], [1, 0]]);
 // ---------------- day and night
 const night = () => { const h = clock / 60 % 24; if (h >= 20 || h < 5) return 1; if (h >= 17) return (h - 17) / 3; if (h < 7) return 1 - (h - 5) / 2; return 0; };
-function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60), mm = m % 60; return `Day ${Math.floor(clock / 1440) + 1} · ${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
+function clockText() { const m = Math.floor(clock) % 1440, h = Math.floor(m / 60), mm = Math.floor((m % 60) / 30) * 30; return `Day ${Math.floor(clock / 1440) + 1} · ${((h + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }
 
 // ---------------- input
 addEventListener('keydown', (e) => {
@@ -151,6 +173,7 @@ addEventListener('keydown', (e) => {
   if (bigOpen) { if (k === 'escape' || k === 'm') closeBigMap(); return; }
   if (partyOpen) { if (k === 'escape') closeParty(); return; }
   if (journalOpen) { if (k === 'escape' || k === 'j') closeJournal(); return; }
+  if (shopOpen) { if (k === 'escape') closeShop(); return; }
   if (['e', 'enter'].includes(k)) act();
   else if (dialog && k === ' ') nextDialog();
   // the same keys as the dungeon: click attacks, right click or Q is skill 1, Space (or F) is skill 2

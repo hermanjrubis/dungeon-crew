@@ -252,8 +252,8 @@ DOORS.append(('Farmhouse', 'Farmer Tess lives here. Her fields feed Hearthhold.'
 # market stalls
 def stall(sx, sy, a):
     WA.stall(G, O, tx(sx), tx(sy), a)
-    block(sx, sy - 1, sx + 2, sy + 1)   # the row behind it too: from there the awning would look like it is under your feet
-    for y in (sy - 1, sy, sy + 1):
+    block(sx, sy, sx + 2, sy + 1)
+    for y in (sy, sy + 1):
         for x in range(sx, sx + 3): low[y][x] = True
 stall(50, 36, '#C8402A'); stall(54, 36, '#3E6AB8')
 
