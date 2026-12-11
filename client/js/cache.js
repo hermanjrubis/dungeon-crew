@@ -138,6 +138,20 @@
   }
   function lastScreen() { return lsGet(SCREEN_KEY); }
 
+  function clearEldmere() {
+    for (const k of MIRROR_KEYS) {
+      if (k.startsWith('eldmere-')) lsSet(k, null);
+    }
+    try {
+      const extra = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('eldmere-')) extra.push(k);
+      }
+      for (const k of extra) lsSet(k, null);
+    } catch (e) { /* ignore */ }
+  }
+
   const ready = hydrate();
   window.addEventListener('pagehide', syncAll);
   window.addEventListener('beforeunload', syncAll);
@@ -147,6 +161,7 @@
     saveRun, savedRun, forgetRun,
     saveCheckpoint, savedCheckpoint,
     setLastScreen, lastScreen,
+    clearEldmere,
     MIRROR_KEYS
   };
 })();

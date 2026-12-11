@@ -481,6 +481,10 @@ function closeCutscene() {
   cutsceneOpen = false;
   $('cutscene').classList.remove('show');
   store.set('eldmere-intro-seen', true);
+  if (!store.get('eldmere-guide-seen', false)) {
+    store.set('eldmere-guide-seen', true);
+    $('helpcard').style.display = 'block';
+  }
 }
 function csAdvance() {
   unlock();

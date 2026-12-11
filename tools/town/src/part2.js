@@ -62,7 +62,11 @@ function sfxOut() {
 let shakeOn = readPref('dc-pref-shake', true);
 function refreshPrefs() { shakeOn = readPref('dc-pref-shake', true); if (SFX_OUT) SFX_OUT.gain.setValueAtTime(sfxLevel(), AC.currentTime); }
 window.addEventListener('storage', refreshPrefs);
-window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'dc:prefs') refreshPrefs(); });
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'dc:prefs') refreshPrefs();
+  if (e.data.type === 'dc:reset-town') restartingTown = true;
+});
 
 // Ambient morning (songbirds + dawn rooster) and night (kuliglig/crickets + distant owl) soundscapes.
 let ambT = 1.2, ambRareT = 10;
@@ -195,8 +199,9 @@ function gainXp(n) {
     if (Number.isFinite(st.clock)) clock = st.clock;
   }
 }
-let townCacheT = 0;
+let townCacheT = 0, restartingTown = false;
 function saveTownState() {
+  if (restartingTown) return;
   const sx = inGrotto && grottoSaved ? grottoSaved.x : P.x;
   const sy = inGrotto && grottoSaved ? grottoSaved.y : P.y;
   store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });

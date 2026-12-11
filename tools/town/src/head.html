@@ -58,11 +58,21 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 #quest small { color: #F2C14E; font-size: 15px; display: block; } #quest em { font-style: normal; color: #B39C80; font-size: 14px; }
 #quest.flash { border-color: #F2C14E; }
 #tip { bottom: 148px; left: 50%; transform: translateX(-50%); font-size: 20px; padding: 6px 16px; color: #FFF0D6; display: none; border-color: #9AD7F0; max-width: 90vw; text-align: center; z-index: 35; }
-#helpcard { z-index: 60; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 14px 20px; width: min(480px, 90vw); display: none; pointer-events: auto; }
-#helpcard h2 { margin: 0 0 6px; font-weight: normal; color: #F2C14E; font-size: 30px; }
-#helpcard table { width: 100%; font-size: 19px; border-collapse: collapse; } #helpcard td { padding: 3px 0; } #helpcard td:first-child { color: #F2C14E; padding-right: 12px; white-space: nowrap; }
-#helpcard p { font-size: 17px; color: #D8C3A6; margin: 8px 0; }
-#helpcard button, .panel .actions button { font-size: 22px; background: #F2C14E; color: #2A1404; border: 2px solid #B8862E; padding: 6px 18px; min-height: 44px; }
+#helpcard { z-index: 60; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 14px 20px; width: min(640px, 94vw); max-height: 90vh; overflow-y: auto; display: none; pointer-events: auto; }
+#helpcard h2 { margin: 0 0 4px; font-weight: normal; color: #F2C14E; font-size: 30px; }
+.hsub { margin: 0 0 10px; font-size: 16px; color: #D8C3A6; }
+.hgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; margin-bottom: 10px; }
+.hcard { display: flex; align-items: flex-start; gap: 9px; background: #1A130F; border: 2px solid #3A2E27; padding: 7px 9px; }
+.hcard kbd { flex: none; min-width: 56px; text-align: center; padding: 3px 6px; background: #120D0B; border: 2px solid #7A6656; color: #F2C14E; font-family: 'Tiny5', monospace; font-size: 12px; line-height: 1.15; }
+.hcard b { display: block; font-weight: normal; font-size: 18px; color: #FFF0D6; line-height: 1.05; }
+.hcard span { display: block; font-size: 14px; color: #B39C80; line-height: 1.2; margin-top: 2px; }
+.hfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.hfoot-left { display: flex; gap: 6px; flex-wrap: wrap; }
+#helpcard .hghost { font-size: 16px !important; min-height: 36px !important; padding: 4px 12px !important; background: #2A211C !important; color: #FFF0D6 !important; border: 2px solid #4A3D34 !important; }
+#helpcard .hghost.gold { color: #F2B33D !important; border-color: #7A6656 !important; }
+@media (max-width: 560px) { .hgrid { grid-template-columns: 1fr; } }
+#helpcard p { font-size: 16px; color: #D8C3A6; margin: 6px 0; }
+#helpcard button, .panel .actions button { font-size: 20px; background: #F2C14E; color: #2A1404; border: 2px solid #B8862E; padding: 6px 18px; min-height: 42px; }
 #prompt { font-size: 18px; background: rgba(30,22,18,.92); border: 2px solid #F2C14E; color: #F2C14E; padding: 1px 8px; display: none; transform: translate(-50%, -100%); white-space: nowrap; }
 #dialog { left: 50%; bottom: 148px; transform: translateX(-50%); width: min(720px, 94vw); padding: 12px 18px 14px 12px; display: none; pointer-events: auto; cursor: pointer; border-color: #F2C14E; box-sizing: border-box; z-index: 40; }
 #dialog.show { display: flex; gap: 14px; align-items: flex-start; animation: rise .18s ease-out; }
@@ -374,11 +384,30 @@ body.touch #c { cursor: default; }
 <div id="quest" class="ui frame"><div class="qh"><i class="ico scroll"></i><span>Quest</span><b id="qstep"></b></div><div id="qtext"></div><div id="qhint"></div><div class="qbar" id="qbarw"><i id="qbar"></i></div><div class="qnav"><i class="ico arrow" id="qarrow"></i><span id="qdist"></span><b id="qkey"></b></div></div>
 <div id="qbanner" class="ui"><small id="qbl">New quest</small><div id="qbt"></div><p id="qbh"></p></div><div id="vig" class="ui"></div><button id="pchip" class="ui frame"></button>
 <div id="tip" class="ui frame"></div>
-<div id="helpcard" class="ui frame"><h2>How to play</h2><table>
-<tr><td>Walk</td><td>WASD or arrows &middot; drag on a phone</td></tr><tr><td>Run</td><td>Shift &middot; drag farther</td></tr>
-<tr><td>Attack</td><td>Left click, aims at the cursor &middot; Hit button</td></tr><tr><td>Skill</td><td>Right click or Q &middot; Q button</td></tr><tr><td>Special</td><td>Space &middot; F button</td></tr>
-<tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Journal</td><td>J &middot; tap the quest box</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Full screen</td><td>Full button &middot; on iPhone: Share, then Add to Home Screen</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
-<p>Esc closes panels. <button id="hintro" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#F2B33D;border:2px solid #7A6656">Watch Story Intro</button> <button id="hmenu" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Back to main menu</button> <button id="hset" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Settings</button></p><p>Your weapon decides your attacks. Lolo Tomas will take you to the Circle of Callings to choose one, and you can switch there anytime. The town is safe: monsters never come in.</p><button id="hclose">Got it</button></div>
+<div id="helpcard" class="ui frame">
+  <h2>Quick Guide &amp; Controls</h2>
+  <p class="hsub">Claim a Guardian's weapon at Starfall Hill to unlock your class skills — they work identically in Eldmere, Mossy Grotto, and the Deepwell.</p>
+  <div class="hgrid">
+    <div class="hcard"><kbd>WASD</kbd><div><b>Move &amp; Sprint</b><span>Walk with WASD / Arrows (or drag joystick). Hold <b>Shift</b> to run.</span></div></div>
+    <div class="hcard"><kbd>Click</kbd><div><b>Basic Attack</b><span>Left-click aims &amp; attacks toward your cursor (weapon attack).</span></div></div>
+    <div class="hcard"><kbd>Q / R-Clk</kbd><div><b>Skill 1</b><span>Your class tactical skill (Shield Bash, Arrow Rain, Fireball, Boulder, Turret, Heal).</span></div></div>
+    <div class="hcard"><kbd>Space</kbd><div><b>Special Skill</b><span>Your class ultimate/utility skill (Taunt, Dodge Roll, Meteors, Quake, Mine, Blessing).</span></div></div>
+    <div class="hcard"><kbd>R</kbd><div><b>Health Potion</b><span>Drink a potion from your bag to restore +40 HP right away.</span></div></div>
+    <div class="hcard"><kbd>E</kbd><div><b>Interact</b><span>Talk to NPCs, buy from shops, open chests, enter Mossy Grotto &amp; Deepwell.</span></div></div>
+    <div class="hcard"><kbd>C</kbd><div><b>Customize Avatar</b><span>Change hair, outfit, colors, hat &amp; cape — synced in Story &amp; Multiplayer.</span></div></div>
+    <div class="hcard"><kbd>M / J</kbd><div><b>Map &amp; Journal</b><span><b>M</b> opens the full map of Eldmere; <b>J</b> tracks chapters, Heart Shards &amp; errands.</span></div></div>
+    <div class="hcard"><kbd>P / G</kbd><div><b>Party &amp; Wave</b><span><b>P</b> creates/joins a party in Eldmere; <b>G</b> waves to friends.</span></div></div>
+    <div class="hcard"><kbd>T / Esc</kbd><div><b>Time &amp; Menus</b><span><b>T</b> fast-forwards morning/night; <b>Esc</b> closes any open window.</span></div></div>
+  </div>
+  <div class="hfoot">
+    <div class="hfoot-left">
+      <button id="hintro" class="hghost gold" type="button">Watch Story Intro</button>
+      <button id="hset" class="hghost" type="button">Settings</button>
+      <button id="hmenu" class="hghost" type="button">Main Menu</button>
+    </div>
+    <button id="hclose" type="button">Got it!</button>
+  </div>
+</div>
 <div id="zone" class="ui frame"></div>
 <div id="prompt" class="ui"></div>
 <div id="dialog" class="ui frame"><canvas id="dface" width="24" height="24"></canvas><div class="dt"><b></b><p></p><div id="dchoice"></div><i></i></div></div>

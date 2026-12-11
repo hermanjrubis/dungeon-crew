@@ -71,10 +71,21 @@
       resetArmed = setTimeout(() => { resetArmed = null; resetBtn.textContent = 'Restart'; resetBtn.classList.remove('armed'); }, 4000);
       return;
     }
-    clearTimeout(resetArmed); resetArmed = null; Prefs.resetEldmere();
+    clearTimeout(resetArmed); resetArmed = null;
+    toTown({ type: 'dc:reset-town' });
+    Prefs.resetEldmere();
+    if (window.Cache) Cache.clearEldmere();
     resetBtn.textContent = 'Done! Eldmere starts over'; resetBtn.classList.remove('armed'); Sound.play('click');
     const frame = document.getElementById('town-frame');
-    if (frame.getAttribute('src')) { frame.removeAttribute('src'); if (App.screen === 'town') { Settings.close(); Town.open(); } }
+    if (frame.getAttribute('src')) {
+      frame.removeAttribute('src');
+      // Clear once more after iframe detaches so no late unload write can survive.
+      setTimeout(() => {
+        Prefs.resetEldmere();
+        if (window.Cache) Cache.clearEldmere();
+        if (App.screen === 'town') { Settings.close(); Town.open(); }
+      }, 30);
+    }
     setTimeout(() => { resetBtn.textContent = 'Restart'; }, 2500);
   });
   Menu.init();
