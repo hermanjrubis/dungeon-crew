@@ -174,19 +174,34 @@ function update(dt) {
   updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
   if ((townCacheT += dt) >= 2) { townCacheT = 0; saveTownState(); }
   // monsters
-  const w = want();
-  for (const type of Object.keys(w)) {
-    const alive = mobs.filter((m) => m.type === type && !m.dead && !m.leaving);
-    if (alive.length < w[type] && Math.random() < dt * 1.5) spawnMob(type);
-    // when morning comes, extra monsters out of sight slip away
-    if (alive.length > w[type] && Math.random() < dt * .5) { const m = alive.find((q) => Math.hypot(q.x - P.x, q.y - P.y) > 320); if (m) m.leaving = 1; }
+  if (inGrotto) {
+    const alive = mobs.filter((m) => !m.dead);
+    if (!grottoCleared && alive.length === 0) {
+      grottoCleared = true;
+      grottoState.day = grottoToday();
+      store.set('eldmere-grotto', grottoState);
+      sfx.level(); shakeIt(.25, 3);
+      for (const c of grottoChests) {
+        fx.push({ k: 'ring', x: c.x, y: c.y, r0: 6, r1: 36, t: 0, life: .6, c: [255, 220, 120], w: 3, flat: true });
+        burst(c.x, c.y - 6, '#FFE68A', 16, 110, .6);
+      }
+      toast('Mossy Grotto cleared!', 'The 3 treasure chests at the north alcove are now unlocked!');
+    }
+  } else {
+    const w = want();
+    for (const type of Object.keys(w)) {
+      const alive = mobs.filter((m) => m.type === type && !m.dead && !m.leaving);
+      if (alive.length < w[type] && Math.random() < dt * 1.5) spawnMob(type);
+      // when morning comes, extra monsters out of sight slip away
+      if (alive.length > w[type] && Math.random() < dt * .5) { const m = alive.find((q) => Math.hypot(q.x - P.x, q.y - P.y) > 320); if (m) m.leaving = 1; }
+    }
   }
   for (const m of mobs) if (m.leaving && (m.leaving -= dt) <= 0) m.gone = true;
   for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].gone) mobs.splice(i, 1);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], k = KIND[m.type]; m.t += dt; m.hurt = Math.max(0, m.hurt - dt);
     if (m.dead) { m.dead -= dt; if (m.dead <= 0) mobs.splice(i, 1); continue; }
-    if (m.type === 'bat' && night() < .2) { m.dead = .01; continue; }
+    if (m.type === 'bat' && !inGrotto && night() < .2) { m.dead = .01; continue; }
     if (m.stun > 0) { m.stun -= dt; moveBody(m, m.kx * dt, m.ky * dt, k.fly); m.kx *= .85; m.ky *= .85; m.moving = false; continue; }
     const dx = P.x - m.x, dy = P.y - m.y, d = Math.hypot(dx, dy);
     let sp = k.speed, dir = m.dir;

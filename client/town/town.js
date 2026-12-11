@@ -292,7 +292,9 @@ function gainXp(n) {
 }
 let townCacheT = 0;
 function saveTownState() {
-  store.set('eldmere-state', { x: Math.round(P.x), y: Math.round(P.y), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
+  const sx = inGrotto && grottoSaved ? grottoSaved.x : P.x;
+  const sy = inGrotto && grottoSaved ? grottoSaved.y : P.y;
+  store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
   store.set('eldmere-gold', P.gold);
   if (typeof toParent === 'function') toParent({ type: 'dc:cache-sync' });
 }
@@ -563,6 +565,11 @@ let target = null;
 function nearest() {
   let best = null, bd = 1e9;
   const consider = (kind, item, x, y, reach) => { const d = Math.hypot(P.x - x, P.y - 6 - y); if (d < reach && d < bd) { bd = d; best = { kind, item, x, y }; } };
+  if (inGrotto) {
+    consider('gexit', { title: 'Exit Mossy Grotto' }, GROTTO_EXIT.x, GROTTO_EXIT.y - 8, 34);
+    for (const c of grottoChests) if (!c.open) consider('gchest', c, c.x, c.y - 4, 30);
+    return best;
+  }
   WORLD.npcs.forEach((n, i) => { if (i === LOLO_I) consider('npc', n, LOLO.x, LOLO.y - 10, 38); else consider('npc', n, n.x * T + 12, n.y * T + 12, 36); });
   for (const s of WORLD.signs) consider('sign', s, s.x * T + 12, s.y * T + 12, 32);
   for (const st of STALLS) {
@@ -595,6 +602,8 @@ function act() {
     }
     return openDialog(it.name, it.line);
   }
+  if (target.kind === 'gexit') return exitGrotto();
+  if (target.kind === 'gchest') return openGrottoChest(it);
   if (target.kind === 'sign') return openDialog('Signpost', it.text, null, ICONS.scroll);
   if (target.kind === 'stall') return openStall(it);
   if (target.kind === 'chest') return openChest(it);
@@ -625,7 +634,20 @@ function act() {
     return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
       [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
-  openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
+  if (it.title === 'Mossy Grotto') {
+    if (Q.i === 6) advance();
+    const ready = grottoState.day !== grottoToday();
+    const msg = !P.role
+      ? ['Cool air and a faint teal glow drift from inside the Mossy Grotto. Monsters guard treasure chests deep within.', 'You have no weapon yet! Enter with fists anyway, or come back after choosing a weapon?']
+      : ready
+      ? ['Cool air and a faint teal glow drift from inside the Mossy Grotto.', 'Cave monsters and the Moss Guardian guard 3 treasure chests inside. Step into the cavern?']
+      : ['The Mossy Grotto is quiet — you already cleared its monsters today.', 'Step back inside to check the cavern, or return tomorrow for fresh treasures?'];
+    return openDialog('Mossy Grotto', msg, null, ICONS.chest, [
+      { label: 'Enter Mossy Grotto', fn: enterGrotto },
+      { label: 'Not yet', fn: null }
+    ]);
+  }
+  openDialog(it.title, it.text, null, null);
 }
 
 // ---------------- look editor: Boy / Girl, then pick by picture
@@ -875,8 +897,100 @@ const KIND = {
   gloop: { xp: 6, hp: 30, speed: 26, chase: 52, dmg: 7, gold: [3, 8], walk: [4, 4], idle: [0, 4], hurt: 16, death: [17, 3], fly: false, blood: '#C76BD9' },
   sporecap: { xp: 9, hp: 42, speed: 18, chase: 40, dmg: 9, gold: [5, 11], walk: [2, 2], idle: [0, 2], hurt: 6, death: [7, 3], fly: false, blood: '#5EC8B8' },
   bat: { xp: 7, hp: 24, speed: 50, chase: 70, dmg: 5, gold: [4, 9], walk: [4, 4], idle: [0, 4], hurt: 21, death: [22, 3], fly: true, blood: '#B89AF0' },
+  mossboss: { xp: 40, hp: 120, speed: 30, chase: 54, dmg: 12, gold: [16, 28], walk: [4, 4], idle: [0, 4], hurt: 16, death: [17, 3], fly: false, blood: '#5EC8B8', scale: 1.55 },
 };
-function inTown(x, y) { const z = WORLD.zones[0], tx = x / T, ty = y / T; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
+// ---------------- Mossy Grotto playable mini-cave (22x15 underground cavern)
+const GROTTO_MAP = [
+  '######################',
+  '######..........######',
+  '####..............####',
+  '###................###',
+  '##...##........##...##',
+  '##..................##',
+  '##..................##',
+  '###......####......###',
+  '##..................##',
+  '##..................##',
+  '##...##........##...##',
+  '###................###',
+  '#####............#####',
+  '#########....#########',
+  '######################',
+];
+const GW = GROTTO_MAP[0].length, GH = GROTTO_MAP.length, GPX = GW * T, GPY = GH * T;
+const GROTTO_EXIT = { x: 11 * T, y: 13.2 * T };
+const GROTTO_TORCHES = [[7.5, 2.5], [14.5, 2.5], [3.5, 6.5], [18.5, 6.5], [6.5, 11.5], [15.5, 11.5]].map(([x, y]) => ({ x: x * T, y: y * T }));
+let inGrotto = false, grottoSaved = null, grottoCleared = false;
+let grottoState = store.get('eldmere-grotto', { day: -1, opened: [] });
+const grottoToday = () => Math.floor(clock / 1440);
+let grottoChests = [];
+function grottoBlocked(tx, ty) {
+  return tx < 0 || ty < 0 || tx >= GW || ty >= GH || GROTTO_MAP[ty][tx] === '#';
+}
+function enterGrotto() {
+  if (inGrotto) return;
+  const today = grottoToday();
+  if (grottoState.day !== today) { grottoState = { day: -1, opened: [] }; store.set('eldmere-grotto', grottoState); }
+  grottoSaved = {
+    x: P.x, y: P.y,
+    mobs: mobs.slice(), loot: loot.slice(), shots: shots.slice(), gadgets: gadgets.slice(), zones: zones.slice(),
+  };
+  mobs.length = 0; loot.length = 0; shots.length = 0; gadgets.length = 0; zones.length = 0;
+  inGrotto = true;
+  P.x = 11 * T; P.y = 12.2 * T; P.face = 'up'; P.kx = 0; P.ky = 0;
+  cam.x = P.x - cv.width / zoom / 2; cam.y = P.y - cv.height / zoom / 2;
+  grottoChests = [
+    { i: 0, x: 9.2 * T, y: 2.8 * T, open: grottoState.opened.includes(0) },
+    { i: 1, x: 11.0 * T, y: 2.4 * T, open: grottoState.opened.includes(1) },
+    { i: 2, x: 12.8 * T, y: 2.8 * T, open: grottoState.opened.includes(2) },
+  ];
+  grottoCleared = grottoState.day === today;
+  if (!grottoCleared) {
+    const spawns = [
+      ['gloop', 5, 6], ['gloop', 16, 6], ['gloop', 11, 9],
+      ['sporecap', 6, 9], ['sporecap', 15, 9],
+      ['bat', 7, 5], ['bat', 14, 5],
+      ['mossboss', 11, 5],
+    ];
+    for (const [type, tx, ty] of spawns) {
+      mobs.push({ type, x: tx * T + 12, y: ty * T + 12, hp: KIND[type].hp, t: Math.random() * 9, dir: Math.random() * 6.28, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 });
+    }
+    toast('Mossy Grotto', 'Defeat the cave monsters and Moss Guardian to unlock the 3 treasure chests!');
+  } else {
+    toast('Mossy Grotto', 'The cave is quiet today. New monsters and treasures return tomorrow!');
+  }
+  sfx.chime();
+}
+function exitGrotto() {
+  if (!inGrotto) return;
+  inGrotto = false;
+  mobs.length = 0; loot.length = 0; shots.length = 0; gadgets.length = 0; zones.length = 0;
+  if (grottoSaved) {
+    P.x = grottoSaved.x; P.y = grottoSaved.y; P.face = 'down'; P.kx = 0; P.ky = 0;
+    mobs.push(...grottoSaved.mobs); loot.push(...grottoSaved.loot);
+    shots.push(...grottoSaved.shots); gadgets.push(...grottoSaved.gadgets); zones.push(...grottoSaved.zones);
+    grottoSaved = null;
+  }
+  cam.x = P.x - cv.width / zoom / 2; cam.y = P.y - cv.height / zoom / 2;
+  sfx.talk();
+}
+function openGrottoChest(c) {
+  if (c.open) return;
+  if (!grottoCleared) {
+    sfx.thud();
+    floats.push({ x: c.x, y: c.y - 26, text: 'Sealed! Clear monsters first', c: '#FF9A8A', life: 1.3, s: 1.1, vy: -18 });
+    return;
+  }
+  c.open = true;
+  if (!grottoState.opened.includes(c.i)) { grottoState.opened.push(c.i); store.set('eldmere-grotto', grottoState); }
+  const extra = c.i === 1 ? ['potion', 'potion', 'heart'] : ['potion', 'heart'];
+  dropLoot(c.x, c.y + 4, 6, [6, 12], extra);
+  fx.push({ k: 'beam', x: c.x, y: c.y, t: 0, life: 1.1, c: [120, 235, 200], w: 16 });
+  fx.push({ k: 'flash', x: c.x, y: c.y - 6, r: 44, t: 0, life: .4, c: [255, 214, 120] });
+  burst(c.x, c.y - 6, '#FFE68A', 30, 150, .7); sfx.gift(); gainXp(c.i === 1 ? 50 : 30);
+}
+
+function inTown(x, y) { if (inGrotto) return false; const z = WORLD.zones[0], tx = x / T, ty = y / T; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
 function spawnMob(type) {
   for (let tries = 0; tries < 20; tries++) {
     const [tx, ty] = pick(WORLD.spawns[type]); const x = tx * T + 12, y = ty * T + 18;
@@ -886,11 +1000,14 @@ function spawnMob(type) {
 }
 // Few monsters by day, many at night.
 function want() { const n = night(); return { gloop: Math.round(3 + 6 * n), sporecap: Math.round(2 + 6 * n), bat: Math.round(7 * n) }; }
-function solid(x, y) { return isBlocked(Math.floor(x / T), Math.floor(y / T)); }
+function solid(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return inGrotto ? grottoBlocked(tx, ty) : isBlocked(tx, ty); }
 // Tall things stop shots (walls, houses, trees); low ones don't (water, stalls, benches, fences, crates).
-function tall(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return isBlocked(tx, ty) && !(WORLD.low && WORLD.low[ty] && WORLD.low[ty][tx] === '1'); }
+function tall(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); if (inGrotto) return grottoBlocked(tx, ty); return isBlocked(tx, ty) && !(WORLD.low && WORLD.low[ty] && WORLD.low[ty][tx] === '1'); }
 function moveBody(o, dx, dy, fly) {
-  if (fly) { o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return; }
+  if (fly) {
+    if (inGrotto) { o.x = clamp(o.x + dx, T * 2.5, GPX - T * 2.5); o.y = clamp(o.y + dy, T * 2.5, GPY - T * 2.5); return; }
+    o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return;
+  }
   if (!solid(o.x + dx + Math.sign(dx) * 6, o.y) && !solid(o.x + dx + Math.sign(dx) * 6, o.y - 5)) o.x += dx; else o.dir += Math.PI / 2;
   if (!solid(o.x, o.y + dy + Math.sign(dy) * 3) && !solid(o.x - 6, o.y + dy) && !solid(o.x + 6, o.y + dy)) o.y += dy; else o.dir += Math.PI / 2;
 }
@@ -925,7 +1042,12 @@ function hitMob(m, mult, o = {}) {
 }
 function killMob(m) {
   m.dead = 0.6; const k = KIND[m.type];
-  if (m.type === 'king') { dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']); fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: [255, 214, 120], w: 20 }); shakeIt(.4, 5); toast('King Gloop defeated!', 'Grab the loot before it disappears.'); }
+  if (m.type === 'king' || m.type === 'mossboss') {
+    const title = m.type === 'mossboss' ? 'Moss Guardian defeated!' : 'King Gloop defeated!';
+    dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']);
+    fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: m.type === 'mossboss' ? [120, 235, 200] : [255, 214, 120], w: 20 });
+    shakeIt(.4, 5); toast(title, 'Grab the loot before it disappears.');
+  }
   burst(m.x, m.y - 10, k.blood, 22, 150, .6, false); fx.push({ k: 'ring', x: m.x, y: m.y - 4, r0: 4, r1: 28, t: 0, life: .35, c: [255, 255, 255], w: 2 });
   gainXp(k.xp); errand('tkills'); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
   if (Q.i === CH2 + 2 && m.type === 'sporecap') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 4) advance(); }
@@ -1096,6 +1218,7 @@ function hurtPlayer(dmg, from) {
   if (P.hp <= 0) faint();
 }
 function faint() {
+  if (inGrotto) exitGrotto();
   const lost = Math.floor(P.gold * .1); P.gold -= lost; P.hp = P.max; P.x = WORLD.spawn.x * T; P.y = WORLD.spawn.y * T; P.inv = 2; P.shield = null;
   toast('You fainted', `Lolo Tomas dragged you back to town${lost ? ` (dropped ${lost} gold)` : ''}.`);
 }
@@ -1281,19 +1404,34 @@ function update(dt) {
   updateLolo(dt); updateGift(dt); updateWorld(dt); typeTick(dt); updateGuide(dt); updateParty(dt); updateStoryHud(); updateSong(dt); updateShots(dt); updateZones(dt); updateGadgets(dt);
   if ((townCacheT += dt) >= 2) { townCacheT = 0; saveTownState(); }
   // monsters
-  const w = want();
-  for (const type of Object.keys(w)) {
-    const alive = mobs.filter((m) => m.type === type && !m.dead && !m.leaving);
-    if (alive.length < w[type] && Math.random() < dt * 1.5) spawnMob(type);
-    // when morning comes, extra monsters out of sight slip away
-    if (alive.length > w[type] && Math.random() < dt * .5) { const m = alive.find((q) => Math.hypot(q.x - P.x, q.y - P.y) > 320); if (m) m.leaving = 1; }
+  if (inGrotto) {
+    const alive = mobs.filter((m) => !m.dead);
+    if (!grottoCleared && alive.length === 0) {
+      grottoCleared = true;
+      grottoState.day = grottoToday();
+      store.set('eldmere-grotto', grottoState);
+      sfx.level(); shakeIt(.25, 3);
+      for (const c of grottoChests) {
+        fx.push({ k: 'ring', x: c.x, y: c.y, r0: 6, r1: 36, t: 0, life: .6, c: [255, 220, 120], w: 3, flat: true });
+        burst(c.x, c.y - 6, '#FFE68A', 16, 110, .6);
+      }
+      toast('Mossy Grotto cleared!', 'The 3 treasure chests at the north alcove are now unlocked!');
+    }
+  } else {
+    const w = want();
+    for (const type of Object.keys(w)) {
+      const alive = mobs.filter((m) => m.type === type && !m.dead && !m.leaving);
+      if (alive.length < w[type] && Math.random() < dt * 1.5) spawnMob(type);
+      // when morning comes, extra monsters out of sight slip away
+      if (alive.length > w[type] && Math.random() < dt * .5) { const m = alive.find((q) => Math.hypot(q.x - P.x, q.y - P.y) > 320); if (m) m.leaving = 1; }
+    }
   }
   for (const m of mobs) if (m.leaving && (m.leaving -= dt) <= 0) m.gone = true;
   for (let i = mobs.length - 1; i >= 0; i--) if (mobs[i].gone) mobs.splice(i, 1);
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], k = KIND[m.type]; m.t += dt; m.hurt = Math.max(0, m.hurt - dt);
     if (m.dead) { m.dead -= dt; if (m.dead <= 0) mobs.splice(i, 1); continue; }
-    if (m.type === 'bat' && night() < .2) { m.dead = .01; continue; }
+    if (m.type === 'bat' && !inGrotto && night() < .2) { m.dead = .01; continue; }
     if (m.stun > 0) { m.stun -= dt; moveBody(m, m.kx * dt, m.ky * dt, k.fly); m.kx *= .85; m.ky *= .85; m.moving = false; continue; }
     const dx = P.x - m.x, dy = P.y - m.y, d = Math.hypot(dx, dy);
     let sp = k.speed, dir = m.dir;
@@ -2750,43 +2888,109 @@ function drawFx(now) {
   });
   if (P.gift && P.gift.t < 1.1) { const R = ROLES[P.gift.role], k = P.gift.t / 1.1, [i] = AV.wpiv[R.weapon]; ctx.save(); ctx.translate(P.x, P.y - 80 + k * 50); ctx.rotate(k * 6.28 * 2); ctx.drawImage(WEAP, i * 24, 0, 24, 24, -12, -12, 24, 24); ctx.restore(); }
 }
+function drawGrottoFloor(now) {
+  ctx.fillStyle = '#080C0E'; ctx.fillRect(0, 0, GPX, GPY);
+  for (let ty = 0; ty < GH; ty++) {
+    for (let tx = 0; tx < GW; tx++) {
+      const x = tx * T, y = ty * T;
+      if (GROTTO_MAP[ty][tx] === '#') {
+        const belowFloor = ty + 1 < GH && GROTTO_MAP[ty + 1][tx] === '.';
+        ctx.fillStyle = belowFloor ? '#2C3836' : '#161D1E';
+        ctx.fillRect(x, y, T, T);
+        if (belowFloor) {
+          ctx.fillStyle = '#3B4D48'; ctx.fillRect(x, y, T, 7);
+          ctx.fillStyle = '#4E8258'; ctx.fillRect(x + 2, y + 4, 8, 4); ctx.fillRect(x + 14, y + 5, 7, 3);
+          ctx.fillStyle = '#1A2221'; ctx.fillRect(x, y + T - 3, T, 3);
+        } else {
+          ctx.fillStyle = '#1E2728'; ctx.fillRect(x + 2, y + 2, T - 4, T - 4);
+        }
+      } else {
+        const h = ((tx * 37 + ty * 17) & 3);
+        ctx.fillStyle = ['#232E2D', '#25312F', '#212C2B', '#273432'][h];
+        ctx.fillRect(x, y, T, T);
+        ctx.fillStyle = '#1B2423'; ctx.fillRect(x, y, T, 1); ctx.fillRect(x, y, 1, T);
+        if (h === 0) { ctx.fillStyle = '#354944'; ctx.fillRect(x + 6, y + 9, 3, 2); }
+        if (ty <= 3 && tx >= 8 && tx <= 13) { // raised mossy treasure alcove
+          ctx.fillStyle = 'rgba(94,200,184,.08)'; ctx.fillRect(x, y, T, T);
+        }
+      }
+    }
+  }
+  // Glowing teal crystal clusters & cave mushrooms
+  for (const [cx, cy] of [[4.5, 3.2], [17.5, 3.2], [3.5, 9.2], [18.5, 9.2], [8.2, 2.2], [13.8, 2.2]]) {
+    const x = Math.round(cx * T), y = Math.round(cy * T), p = 0.6 + 0.4 * Math.sin(now / 350 + cx);
+    ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 4, y - 7, 8, 9);
+    ctx.fillStyle = '#3EA88E'; ctx.fillRect(x - 3, y - 6, 6, 7);
+    ctx.fillStyle = `rgba(168,255,235,${p})`; ctx.fillRect(x - 2, y - 5, 3, 4);
+  }
+  // Flickering cave torches
+  for (const tr of GROTTO_TORCHES) {
+    const x = Math.round(tr.x), y = Math.round(tr.y), fl = Math.sin(now / 70 + x) * 1.5;
+    ctx.fillStyle = '#4A2E1A'; ctx.fillRect(x - 2, y - 6, 4, 12);
+    ctx.fillStyle = '#F28A1E'; ctx.fillRect(x - 3, y - 11, 6, 6);
+    ctx.fillStyle = '#FFF2A8'; ctx.fillRect(x - 1, y - 10 + fl * 0.4, 3, 3);
+  }
+  // South exit archway (warm forest light streaming in!)
+  const ex = Math.round(GROTTO_EXIT.x), ey = Math.round(GROTTO_EXIT.y);
+  ctx.fillStyle = 'rgba(180,235,160,.25)'; ctx.beginPath(); ctx.ellipse(ex, ey - 4, 24, 10, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#A8E89A'; ctx.fillRect(ex - 14, ey + 2, 28, 6);
+  ctx.fillStyle = '#FFF6D0'; ctx.fillRect(ex - 10, ey + 4, 20, 3);
+}
+function drawGrottoChest(c, now) {
+  const x = Math.round(c.x), y = Math.round(c.y);
+  ctx.fillStyle = 'rgba(10,6,16,.45)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 10, 3.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 9, y - 12, 18, 13);
+  ctx.fillStyle = c.open ? '#5A3A20' : '#8A5A34'; ctx.fillRect(x - 8, y - 11, 16, 11);
+  ctx.fillStyle = c.open ? '#3A2212' : '#B87A44'; ctx.fillRect(x - 8, y - 11, 16, 4);
+  ctx.fillStyle = '#F2C14E'; ctx.fillRect(x - 8, y - 7, 16, 2); ctx.fillRect(x - 2, y - 8, 4, 4);
+  if (!c.open && !grottoCleared) {
+    // Shimmering teal magic seal until monsters are defeated
+    const a = 0.45 + 0.3 * Math.sin(now / 220 + c.i);
+    ctx.strokeStyle = `rgba(94,200,184,${a})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(x, y - 4, 13, 8, 0, 0, 7); ctx.stroke();
+  } else if (!c.open) {
+    const a = 0.6 + 0.4 * Math.sin(now / 180 + c.i);
+    ctx.fillStyle = `rgba(255,235,140,${a})`; ctx.fillRect(x - 1, y - 16, 2, 2);
+  }
+}
+
 function draw(now) {
   const vw = cv.width / zoom, vh = cv.height / zoom;
+  const maxW = inGrotto ? GPX : WPX, maxH = inGrotto ? GPY : WPY;
   let tx = P.x - vw / 2, ty = P.y - 20 - vh / 2;
-  tx = clamp(tx, 0, WPX - vw); ty = clamp(ty, 0, WPY - vh);
-  if (vw > WPX) tx = (WPX - vw) / 2; if (vh > WPY) ty = (WPY - vh) / 2;
+  tx = clamp(tx, 0, maxW - vw); ty = clamp(ty, 0, maxH - vh);
+  if (vw > maxW) tx = (maxW - vw) / 2; if (vh > maxH) ty = (maxH - vh) / 2;
   cam.x += (tx - cam.x) * 0.15; cam.y += (ty - cam.y) * 0.15;
   let cx = Math.round(cam.x), cy = Math.round(cam.y);
   if (shake.t > 0) { cx += Math.round(rnd(-shake.m, shake.m)); cy += Math.round(rnd(-shake.m, shake.m)); }
   ctx.setTransform(zoom, 0, 0, zoom, -cx * zoom, -cy * zoom); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#0C0806'; ctx.fillRect(cx, cy, vw, vh);
-  ctx.drawImage(IM.ground, 0, 0);
-  // Seamless L-shaped wooden pier for Old Fisher Ben (replaces the disconnected dock cleanly)
-  {
-    const vx = Math.round(44.6 * T), vy = Math.round(50.0 * T), vw2 = Math.round(1.8 * T), vh2 = Math.round(4.0 * T);
-    const hx = vx + vw2 - 1, hy = vy, hw = Math.round(2.45 * T), hh = Math.round(1.65 * T);
-    // Water shadow under both arms of the pier
-    ctx.fillStyle = 'rgba(10,14,24,.30)';
-    ctx.fillRect(vx + 2, vy + vh2, vw2, 3);
-    ctx.fillRect(hx, hy + hh, hw - 8, 3);
-    // Single unified dark wood outline around the whole L-shape (no inner seam)
-    ctx.fillStyle = '#3A2418';
-    ctx.fillRect(vx - 1, vy - 1, vw2 + 2, vh2 + 2);
-    ctx.fillRect(hx, hy - 1, hw + 1, hh + 2);
-    // Unified wood fill
-    ctx.fillStyle = '#9A7A52';
-    ctx.fillRect(vx, vy, vw2, vh2);
-    ctx.fillRect(hx - 1, hy, hw + 1, hh);
-    // Matching plank seams every 6px (horizontal on main pier, vertical on shore walkway)
-    ctx.fillStyle = '#6E5638';
-    for (let py = vy + 6; py < vy + vh2; py += 6) ctx.fillRect(vx, py, vw2, 1);
-    for (let px = hx + 5; px < hx + hw; px += 6) ctx.fillRect(px, hy, 1, hh);
-    // Clean joint line only where the two plank directions meet
-    ctx.fillRect(hx, hy, 1, hh);
-  }
-  // Enhanced Farmer Tess's Farm: rich tilled soil & animated pixel-art crops (both plots)
-  if (P.x > 60 * T && P.y > 16 * T && P.y < 52 * T) {
-    drawEnhancedFarm(now);
+  if (inGrotto) {
+    drawGrottoFloor(now);
+  } else {
+    ctx.drawImage(IM.ground, 0, 0);
+    // Seamless L-shaped wooden pier for Old Fisher Ben (replaces the disconnected dock cleanly)
+    {
+      const vx = Math.round(44.6 * T), vy = Math.round(50.0 * T), vw2 = Math.round(1.8 * T), vh2 = Math.round(4.0 * T);
+      const hx = vx + vw2 - 1, hy = vy, hw = Math.round(2.45 * T), hh = Math.round(1.65 * T);
+      ctx.fillStyle = 'rgba(10,14,24,.30)';
+      ctx.fillRect(vx + 2, vy + vh2, vw2, 3);
+      ctx.fillRect(hx, hy + hh, hw - 8, 3);
+      ctx.fillStyle = '#3A2418';
+      ctx.fillRect(vx - 1, vy - 1, vw2 + 2, vh2 + 2);
+      ctx.fillRect(hx, hy - 1, hw + 1, hh + 2);
+      ctx.fillStyle = '#9A7A52';
+      ctx.fillRect(vx, vy, vw2, vh2);
+      ctx.fillRect(hx - 1, hy, hw + 1, hh);
+      ctx.fillStyle = '#6E5638';
+      for (let py = vy + 6; py < vy + vh2; py += 6) ctx.fillRect(vx, py, vw2, 1);
+      for (let px = hx + 5; px < hx + hw; px += 6) ctx.fillRect(px, hy, 1, hh);
+      ctx.fillRect(hx, hy, 1, hh);
+    }
+    // Enhanced Farmer Tess's Farm: rich tilled soil & animated pixel-art crops (both plots)
+    if (P.x > 60 * T && P.y > 16 * T && P.y < 52 * T) {
+      drawEnhancedFarm(now);
+    }
   }
   // things on the ground: water sparkles, loot, mines, shadows of falling meteors and boulders
   for (const p of parts) if (p.spark) { const a = Math.max(0, p.life / .7); ctx.fillStyle = `rgba(232,244,255,${a})`; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 1, 3, 1); ctx.fillRect(Math.round(p.x), Math.round(p.y) + 2, 1, 1); }
@@ -2797,29 +3001,33 @@ function draw(now) {
     else if (l.kind === 'heart') { ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 4, y - 3, 9, 6); ctx.fillRect(x - 2, y + 3, 5, 2); ctx.fillStyle = '#E5534B'; ctx.fillRect(x - 3, y - 2, 3, 3); ctx.fillRect(x + 1, y - 2, 3, 3); ctx.fillRect(x - 2, y + 1, 5, 2); ctx.fillRect(x, y + 3, 1, 1); }
     else { ctx.fillStyle = '#120D0B'; ctx.fillRect(x - 3, y - 5, 7, 10); ctx.fillStyle = '#E58FB8'; ctx.fillRect(x - 2, y - 1, 5, 5); ctx.fillStyle = '#C9C2D8'; ctx.fillRect(x - 1, y - 4, 3, 3); }
   }
-  drawTrail(now);
+  if (!inGrotto) drawTrail(now);
   for (const g of gadgets) if (g.kind === 'mine') drawGadget(g, now);
-  for (const h of HERBS) if (Math.abs(h.x - P.x) < 500 && Math.abs(h.y - P.y) < 350) drawHerb(h, now);
+  if (!inGrotto) for (const h of HERBS) if (Math.abs(h.x - P.x) < 500 && Math.abs(h.y - P.y) < 350) drawHerb(h, now);
   for (const s of shots) {
     if (s.kind === 'meteor') { const k = 1 - s.life / .45; ctx.fillStyle = `rgba(10,6,16,${.15 + k * .35})`; ctx.beginPath(); ctx.ellipse(s.tx, s.ty, 4 + k * 12, 2 + k * 5, 0, 0, 7); ctx.fill(); }
     if (s.kind === 'boulder') { ctx.fillStyle = 'rgba(10,6,16,.35)'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 4, 9, 3.5, 0, 0, 7); ctx.fill(); }
   }
   // sprites sorted by feet
   const list = [];
-  WORLD.npcs.forEach((n, i) => {
-    if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: npcHasNews('Lolo Tomas') }); return; }
-    const x = n.x * T + 12, y = n.y * T + 22, d = Math.hypot(P.x - x, P.y - y);
-    const face = d < 70 ? (Math.abs(P.x - x) > Math.abs(P.y - y) ? (P.x < x ? 'left' : 'right') : (P.y < y ? 'up' : 'down')) : 'down';
-    list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: npcHasNews(n.name) });
-  });
+  if (inGrotto) {
+    for (const c of grottoChests) list.push({ gchest: c, x: c.x, y: c.y });
+  } else {
+    WORLD.npcs.forEach((n, i) => {
+      if (i === LOLO_I) { list.push({ npc: i, x: LOLO.x, y: LOLO.y, face: LOLO.face, f: LOLO.moving ? [1, 0, 2, 0][Math.floor(LOLO.t / .16) % 4] : 0, quest: npcHasNews('Lolo Tomas') }); return; }
+      const x = n.x * T + 12, y = n.y * T + 22, d = Math.hypot(P.x - x, P.y - y);
+      const face = d < 70 ? (Math.abs(P.x - x) > Math.abs(P.y - y) ? (P.x < x ? 'left' : 'right') : (P.y < y ? 'up' : 'down')) : 'down';
+      list.push({ npc: i, x, y, face, f: 0, bob: Math.round(Math.sin(now / 500 + i) * .6), quest: npcHasNews(n.name) });
+    });
+    for (const p of PEDS) list.push({ ped: p, x: p.x, y: p.y });
+    for (const c of CHESTS) if (Math.abs(c.x - P.x) < 500 && Math.abs(c.y - P.y) < 350) list.push({ chest: c, x: c.x, y: c.y });
+    for (const p of POTS) if (Math.abs(p.x - P.x) < 500 && Math.abs(p.y - P.y) < 350) list.push({ pot: p, x: p.x, y: p.y - (p.broken ? 30 : 0) });
+    for (const p of livePeers()) list.push({ peer: p, x: p.x, y: p.y });
+    list.push({ scarecrow: true, x: 79.5 * T, y: 29.8 * T });
+  }
   for (const m of mobs) list.push({ mob: m, x: m.x, y: m.y });
-  for (const p of PEDS) list.push({ ped: p, x: p.x, y: p.y });
-  for (const c of CHESTS) if (Math.abs(c.x - P.x) < 500 && Math.abs(c.y - P.y) < 350) list.push({ chest: c, x: c.x, y: c.y });
-  for (const p of POTS) if (Math.abs(p.x - P.x) < 500 && Math.abs(p.y - P.y) < 350) list.push({ pot: p, x: p.x, y: p.y - (p.broken ? 30 : 0) });
   for (const g of gadgets) if (g.kind === 'turret') list.push({ gad: g, x: g.x, y: g.y });
   for (const s of shots) if (s.kind === 'rock' || s.kind === 'boulder') list.push({ shot: s, x: s.x, y: s.y + 6 });
-  for (const p of livePeers()) list.push({ peer: p, x: p.x, y: p.y });
-  list.push({ scarecrow: true, x: 79.5 * T, y: 29.8 * T });
   list.push({ me: true, x: P.x, y: P.y });
   list.sort((a, b) => a.y - b.y);
   const g = LOOK.gender, W = P.role && !P.gift ? ROLES[P.role].weapon : null;
@@ -2833,13 +3041,14 @@ function draw(now) {
       ctx.translate(0, Math.round(m.y)); ctx.scale(sc / sq, sc * sq); ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32);
       if (m.hurt > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .7; ctx.drawImage(img, i * 32, 0, 32, 32, -16, -30 + hy, 32, 32); ctx.globalCompositeOperation = 'source-over'; }
       ctx.restore(); ctx.globalAlpha = 1;
-      if (m.type === 'king' && !m.dead) { const cy = Math.round(m.y - 31 + hy * 1.8), cx = Math.round(m.x); R_(ctx, O, cx - 7, cy - 1, 14, 7); R_(ctx, O, cx - 7, cy - 4, 3, 4); R_(ctx, O, cx - 2, cy - 5, 4, 5); R_(ctx, O, cx + 4, cy - 4, 3, 4); R_(ctx, '#F2C14E', cx - 6, cy, 12, 5); R_(ctx, '#F2C14E', cx - 6, cy - 3, 1, 3); R_(ctx, '#F2C14E', cx - 1, cy - 4, 2, 4); R_(ctx, '#F2C14E', cx + 5, cy - 3, 1, 3); R_(ctx, '#E5534B', cx - 1, cy + 1, 2, 2); R_(ctx, '#FFF2A8', cx - 5, cy, 3, 1); }
+      if ((m.type === 'king' || m.type === 'mossboss') && !m.dead) { const cy = Math.round(m.y - 31 + hy * 1.8), cx = Math.round(m.x), cr = m.type === 'mossboss' ? '#5EC8B8' : '#F2C14E'; R_(ctx, O, cx - 7, cy - 1, 14, 7); R_(ctx, O, cx - 7, cy - 4, 3, 4); R_(ctx, O, cx - 2, cy - 5, 4, 5); R_(ctx, O, cx + 4, cy - 4, 3, 4); R_(ctx, cr, cx - 6, cy, 12, 5); R_(ctx, cr, cx - 6, cy - 3, 1, 3); R_(ctx, cr, cx - 1, cy - 4, 2, 4); R_(ctx, cr, cx + 5, cy - 3, 1, 3); R_(ctx, '#E5534B', cx - 1, cy + 1, 2, 2); R_(ctx, '#FFF2A8', cx - 5, cy, 3, 1); }
       if (m.stun > 0 && !m.dead) for (let k = 0; k < 3; k++) { const a = now / 150 + k * 2.09; ctx.fillStyle = k % 2 ? '#FFF2A8' : '#F2C14E'; ctx.fillRect(Math.round(m.x + Math.cos(a) * 7) - 1, Math.round(m.y - 30 + hy + Math.sin(a) * 2), 2, 2); }
-      if (!m.dead && (m.hp < KIND[m.type].hp || m.type === 'king')) { const sc = KIND[m.type].scale || 1, bw = Math.round(18 * sc), by = Math.round(m.y - (m.type === 'king' ? 44 : 35) + hy); ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(m.x) - bw / 2, by, bw, 4); ctx.fillStyle = m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(Math.round(m.x) - bw / 2 + 1, by + 1, Math.max(0, Math.round((bw - 2) * m.hp / KIND[m.type].hp)), 2); }
+      if (!m.dead && (m.hp < KIND[m.type].hp || m.type === 'king' || m.type === 'mossboss')) { const sc = KIND[m.type].scale || 1, bw = Math.round(18 * sc), by = Math.round(m.y - (m.type === 'king' || m.type === 'mossboss' ? 44 : 35) + hy); ctx.fillStyle = '#120D0B'; ctx.fillRect(Math.round(m.x) - bw / 2, by, bw, 4); ctx.fillStyle = m.type === 'mossboss' ? '#5EC8B8' : m.type === 'king' ? '#F2C14E' : '#E5534B'; ctx.fillRect(Math.round(m.x) - bw / 2 + 1, by + 1, Math.max(0, Math.round((bw - 2) * m.hp / KIND[m.type].hp)), 2); }
       continue;
     }
     if (s.ped) { drawPedestal(s.ped, now); continue; }
     if (s.peer) { drawPeer(s.peer, now); continue; }
+    if (s.gchest) { drawGrottoChest(s.gchest, now); continue; }
     if (s.chest) { drawChest(s.chest, now); continue; }
     if (s.pot) { drawPot(s.pot); continue; }
     if (s.gad) { drawGadget(s.gad, now); continue; }
@@ -2869,8 +3078,7 @@ function draw(now) {
       drawAvatar(heroFrames, g, P.x, P.y + (P.gift ? -Math.sin(Math.min(1, P.gift.t / 1.1) * Math.PI) * 4 : 0), P.face, f, { weapon: P.anim && P.anim.kind === 'punch' ? null : W, rot });
     }
   }
-  ctx.drawImage(IM.overlay, 0, 0);
-  drawSky(now);
+  if (!inGrotto) { ctx.drawImage(IM.overlay, 0, 0); drawSky(now); }
   // particles above
   for (const p of parts) {
     if (p.spark || p.glow) continue;
@@ -2913,7 +3121,15 @@ function draw(now) {
   }
   // glowing things sit on top of the night so they really shine
   additive(() => { for (const p of parts) if (p.glow) { const a = clamp(p.life * 2, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); ctx.globalAlpha = a * .35; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 4, 4); } });
-  drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); drawAimRing(now); drawFx(now); drawStoryFx(now); drawPeerTags(now);
+  if (!inGrotto) { drawWorldGlows(now); drawTrailGlow(now); drawBeacon(now); }
+  else {
+    additive(() => {
+      for (const tr of GROTTO_TORCHES) drawGlow([255, 190, 90], tr.x, tr.y - 8, 36 + Math.sin(now / 110 + tr.x) * 3, .45, false);
+      for (const c of grottoChests) if (!c.open) drawGlow(grottoCleared ? [255, 220, 120] : [94, 200, 184], c.x, c.y - 6, 26, .45, false);
+      drawGlow([160, 240, 190], GROTTO_EXIT.x, GROTTO_EXIT.y, 34, .45, false);
+    });
+  }
+  drawAimRing(now); drawFx(now); if (!inGrotto) { drawStoryFx(now); drawPeerTags(now); }
   // floating numbers: they pop, then drift
   ctx.textAlign = 'center';
   for (const f of floats) {
@@ -2949,12 +3165,20 @@ function draw(now) {
   const pr = $('prompt');
   if (target) {
     const sx = (target.x - cx) * zoom / dpr, sy = (target.y - 40 - cy) * zoom / dpr;
-    const verb = target.kind === 'npc' ? 'Talk to ' + target.item.name : target.kind === 'sign' ? 'Read sign' : target.kind === 'chest' ? 'Open the chest' : target.kind === 'stall' ? 'Shop at the ' + target.item.name.toLowerCase() : target.kind === 'ped' ? (P.role ? 'The Circle of Callings' : 'Feel the ' + ROLES[target.item.role].wname) : 'Look: ' + target.item.title;
+    const verb = target.kind === 'gexit' ? 'Exit Mossy Grotto'
+      : target.kind === 'gchest' ? (grottoCleared ? 'Open treasure chest' : 'Sealed treasure chest')
+      : target.kind === 'npc' ? 'Talk to ' + target.item.name
+      : target.kind === 'sign' ? 'Read sign'
+      : target.kind === 'chest' ? 'Open the chest'
+      : target.kind === 'stall' ? 'Shop at the ' + target.item.name.toLowerCase()
+      : target.kind === 'ped' ? (P.role ? 'The Circle of Callings' : 'Feel the ' + ROLES[target.item.role].wname)
+      : target.item.title === 'Mossy Grotto' ? 'Enter Mossy Grotto'
+      : 'Look: ' + target.item.title;
     pr.textContent = 'E: ' + verb; pr.style.left = sx + 'px'; pr.style.top = sy + 'px'; pr.style.display = 'block';
   } else pr.style.display = 'none';
   // minimap
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (showMap) {
+  if (showMap && !inGrotto) {
     const short = innerHeight <= 520, s = touch ? (short ? .55 : .75) : 1, mw = Math.round(IM.mini.width * s * dpr), mh = Math.round(IM.mini.height * s * dpr), mx = cv.width - mw - 14 * dpr, my = (touch ? (short ? 50 : 66) : 14) * dpr;
     ctx.globalAlpha = .93; ctx.drawImage(IM.mini, mx, my, mw, mh); ctx.globalAlpha = 1;
     if (n > .05) { ctx.fillStyle = `rgba(12,14,46,${.5 * n})`; ctx.fillRect(mx, my, mw, mh); }
@@ -2989,6 +3213,7 @@ function frame(now) {
   const bar = $('loadBar');
   [IM.ground, IM.overlay, IM.mini, IM.gloop, IM.sporecap, IM.bat, ATLAS, WEAP] = await Promise.all(srcs.map((u) => load(u).then((i) => { done++; if (bar) bar.style.width = Math.round(done / srcs.length * 100) + '%'; return i; })));
   IM.king = IM.gloop;
+  IM.mossboss = IM.gloop;
   buildHero();
   IM.npcFrames = WORLD.npcs.map((n) => frameSet(NPC_LOOKS[n.name] || PRESETS.boy[0][1]));
   for (const b of $('gtabs').children) { const c = b.querySelector('canvas'), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(composeAvatar({ gender: b.dataset.g, ...PRESETS[b.dataset.g][0][1] }, 'down', 0), 4, 0, 26, 26, 0, 0, 22, 22); }

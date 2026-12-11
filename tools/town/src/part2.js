@@ -197,7 +197,9 @@ function gainXp(n) {
 }
 let townCacheT = 0;
 function saveTownState() {
-  store.set('eldmere-state', { x: Math.round(P.x), y: Math.round(P.y), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
+  const sx = inGrotto && grottoSaved ? grottoSaved.x : P.x;
+  const sy = inGrotto && grottoSaved ? grottoSaved.y : P.y;
+  store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
   store.set('eldmere-gold', P.gold);
   if (typeof toParent === 'function') toParent({ type: 'dc:cache-sync' });
 }
@@ -468,6 +470,11 @@ let target = null;
 function nearest() {
   let best = null, bd = 1e9;
   const consider = (kind, item, x, y, reach) => { const d = Math.hypot(P.x - x, P.y - 6 - y); if (d < reach && d < bd) { bd = d; best = { kind, item, x, y }; } };
+  if (inGrotto) {
+    consider('gexit', { title: 'Exit Mossy Grotto' }, GROTTO_EXIT.x, GROTTO_EXIT.y - 8, 34);
+    for (const c of grottoChests) if (!c.open) consider('gchest', c, c.x, c.y - 4, 30);
+    return best;
+  }
   WORLD.npcs.forEach((n, i) => { if (i === LOLO_I) consider('npc', n, LOLO.x, LOLO.y - 10, 38); else consider('npc', n, n.x * T + 12, n.y * T + 12, 36); });
   for (const s of WORLD.signs) consider('sign', s, s.x * T + 12, s.y * T + 12, 32);
   for (const st of STALLS) {
@@ -500,6 +507,8 @@ function act() {
     }
     return openDialog(it.name, it.line);
   }
+  if (target.kind === 'gexit') return exitGrotto();
+  if (target.kind === 'gchest') return openGrottoChest(it);
   if (target.kind === 'sign') return openDialog('Signpost', it.text, null, ICONS.scroll);
   if (target.kind === 'stall') return openStall(it);
   if (target.kind === 'chest') return openChest(it);
@@ -530,5 +539,18 @@ function act() {
     return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
       [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
-  openDialog(it.title, it.text, null, null); if (it.title === 'Mossy Grotto' && Q.i === 6) advance();
+  if (it.title === 'Mossy Grotto') {
+    if (Q.i === 6) advance();
+    const ready = grottoState.day !== grottoToday();
+    const msg = !P.role
+      ? ['Cool air and a faint teal glow drift from inside the Mossy Grotto. Monsters guard treasure chests deep within.', 'You have no weapon yet! Enter with fists anyway, or come back after choosing a weapon?']
+      : ready
+      ? ['Cool air and a faint teal glow drift from inside the Mossy Grotto.', 'Cave monsters and the Moss Guardian guard 3 treasure chests inside. Step into the cavern?']
+      : ['The Mossy Grotto is quiet — you already cleared its monsters today.', 'Step back inside to check the cavern, or return tomorrow for fresh treasures?'];
+    return openDialog('Mossy Grotto', msg, null, ICONS.chest, [
+      { label: 'Enter Mossy Grotto', fn: enterGrotto },
+      { label: 'Not yet', fn: null }
+    ]);
+  }
+  openDialog(it.title, it.text, null, null);
 }

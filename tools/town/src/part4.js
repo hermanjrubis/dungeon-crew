@@ -4,8 +4,100 @@ const KIND = {
   gloop: { xp: 6, hp: 30, speed: 26, chase: 52, dmg: 7, gold: [3, 8], walk: [4, 4], idle: [0, 4], hurt: 16, death: [17, 3], fly: false, blood: '#C76BD9' },
   sporecap: { xp: 9, hp: 42, speed: 18, chase: 40, dmg: 9, gold: [5, 11], walk: [2, 2], idle: [0, 2], hurt: 6, death: [7, 3], fly: false, blood: '#5EC8B8' },
   bat: { xp: 7, hp: 24, speed: 50, chase: 70, dmg: 5, gold: [4, 9], walk: [4, 4], idle: [0, 4], hurt: 21, death: [22, 3], fly: true, blood: '#B89AF0' },
+  mossboss: { xp: 40, hp: 120, speed: 30, chase: 54, dmg: 12, gold: [16, 28], walk: [4, 4], idle: [0, 4], hurt: 16, death: [17, 3], fly: false, blood: '#5EC8B8', scale: 1.55 },
 };
-function inTown(x, y) { const z = WORLD.zones[0], tx = x / T, ty = y / T; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
+// ---------------- Mossy Grotto playable mini-cave (22x15 underground cavern)
+const GROTTO_MAP = [
+  '######################',
+  '######..........######',
+  '####..............####',
+  '###................###',
+  '##...##........##...##',
+  '##..................##',
+  '##..................##',
+  '###......####......###',
+  '##..................##',
+  '##..................##',
+  '##...##........##...##',
+  '###................###',
+  '#####............#####',
+  '#########....#########',
+  '######################',
+];
+const GW = GROTTO_MAP[0].length, GH = GROTTO_MAP.length, GPX = GW * T, GPY = GH * T;
+const GROTTO_EXIT = { x: 11 * T, y: 13.2 * T };
+const GROTTO_TORCHES = [[7.5, 2.5], [14.5, 2.5], [3.5, 6.5], [18.5, 6.5], [6.5, 11.5], [15.5, 11.5]].map(([x, y]) => ({ x: x * T, y: y * T }));
+let inGrotto = false, grottoSaved = null, grottoCleared = false;
+let grottoState = store.get('eldmere-grotto', { day: -1, opened: [] });
+const grottoToday = () => Math.floor(clock / 1440);
+let grottoChests = [];
+function grottoBlocked(tx, ty) {
+  return tx < 0 || ty < 0 || tx >= GW || ty >= GH || GROTTO_MAP[ty][tx] === '#';
+}
+function enterGrotto() {
+  if (inGrotto) return;
+  const today = grottoToday();
+  if (grottoState.day !== today) { grottoState = { day: -1, opened: [] }; store.set('eldmere-grotto', grottoState); }
+  grottoSaved = {
+    x: P.x, y: P.y,
+    mobs: mobs.slice(), loot: loot.slice(), shots: shots.slice(), gadgets: gadgets.slice(), zones: zones.slice(),
+  };
+  mobs.length = 0; loot.length = 0; shots.length = 0; gadgets.length = 0; zones.length = 0;
+  inGrotto = true;
+  P.x = 11 * T; P.y = 12.2 * T; P.face = 'up'; P.kx = 0; P.ky = 0;
+  cam.x = P.x - cv.width / zoom / 2; cam.y = P.y - cv.height / zoom / 2;
+  grottoChests = [
+    { i: 0, x: 9.2 * T, y: 2.8 * T, open: grottoState.opened.includes(0) },
+    { i: 1, x: 11.0 * T, y: 2.4 * T, open: grottoState.opened.includes(1) },
+    { i: 2, x: 12.8 * T, y: 2.8 * T, open: grottoState.opened.includes(2) },
+  ];
+  grottoCleared = grottoState.day === today;
+  if (!grottoCleared) {
+    const spawns = [
+      ['gloop', 5, 6], ['gloop', 16, 6], ['gloop', 11, 9],
+      ['sporecap', 6, 9], ['sporecap', 15, 9],
+      ['bat', 7, 5], ['bat', 14, 5],
+      ['mossboss', 11, 5],
+    ];
+    for (const [type, tx, ty] of spawns) {
+      mobs.push({ type, x: tx * T + 12, y: ty * T + 12, hp: KIND[type].hp, t: Math.random() * 9, dir: Math.random() * 6.28, think: 0, hurt: 0, dead: 0, kx: 0, ky: 0, stun: 0 });
+    }
+    toast('Mossy Grotto', 'Defeat the cave monsters and Moss Guardian to unlock the 3 treasure chests!');
+  } else {
+    toast('Mossy Grotto', 'The cave is quiet today. New monsters and treasures return tomorrow!');
+  }
+  sfx.chime();
+}
+function exitGrotto() {
+  if (!inGrotto) return;
+  inGrotto = false;
+  mobs.length = 0; loot.length = 0; shots.length = 0; gadgets.length = 0; zones.length = 0;
+  if (grottoSaved) {
+    P.x = grottoSaved.x; P.y = grottoSaved.y; P.face = 'down'; P.kx = 0; P.ky = 0;
+    mobs.push(...grottoSaved.mobs); loot.push(...grottoSaved.loot);
+    shots.push(...grottoSaved.shots); gadgets.push(...grottoSaved.gadgets); zones.push(...grottoSaved.zones);
+    grottoSaved = null;
+  }
+  cam.x = P.x - cv.width / zoom / 2; cam.y = P.y - cv.height / zoom / 2;
+  sfx.talk();
+}
+function openGrottoChest(c) {
+  if (c.open) return;
+  if (!grottoCleared) {
+    sfx.thud();
+    floats.push({ x: c.x, y: c.y - 26, text: 'Sealed! Clear monsters first', c: '#FF9A8A', life: 1.3, s: 1.1, vy: -18 });
+    return;
+  }
+  c.open = true;
+  if (!grottoState.opened.includes(c.i)) { grottoState.opened.push(c.i); store.set('eldmere-grotto', grottoState); }
+  const extra = c.i === 1 ? ['potion', 'potion', 'heart'] : ['potion', 'heart'];
+  dropLoot(c.x, c.y + 4, 6, [6, 12], extra);
+  fx.push({ k: 'beam', x: c.x, y: c.y, t: 0, life: 1.1, c: [120, 235, 200], w: 16 });
+  fx.push({ k: 'flash', x: c.x, y: c.y - 6, r: 44, t: 0, life: .4, c: [255, 214, 120] });
+  burst(c.x, c.y - 6, '#FFE68A', 30, 150, .7); sfx.gift(); gainXp(c.i === 1 ? 50 : 30);
+}
+
+function inTown(x, y) { if (inGrotto) return false; const z = WORLD.zones[0], tx = x / T, ty = y / T; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
 function spawnMob(type) {
   for (let tries = 0; tries < 20; tries++) {
     const [tx, ty] = pick(WORLD.spawns[type]); const x = tx * T + 12, y = ty * T + 18;
@@ -15,11 +107,14 @@ function spawnMob(type) {
 }
 // Few monsters by day, many at night.
 function want() { const n = night(); return { gloop: Math.round(3 + 6 * n), sporecap: Math.round(2 + 6 * n), bat: Math.round(7 * n) }; }
-function solid(x, y) { return isBlocked(Math.floor(x / T), Math.floor(y / T)); }
+function solid(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return inGrotto ? grottoBlocked(tx, ty) : isBlocked(tx, ty); }
 // Tall things stop shots (walls, houses, trees); low ones don't (water, stalls, benches, fences, crates).
-function tall(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); return isBlocked(tx, ty) && !(WORLD.low && WORLD.low[ty] && WORLD.low[ty][tx] === '1'); }
+function tall(x, y) { const tx = Math.floor(x / T), ty = Math.floor(y / T); if (inGrotto) return grottoBlocked(tx, ty); return isBlocked(tx, ty) && !(WORLD.low && WORLD.low[ty] && WORLD.low[ty][tx] === '1'); }
 function moveBody(o, dx, dy, fly) {
-  if (fly) { o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return; }
+  if (fly) {
+    if (inGrotto) { o.x = clamp(o.x + dx, T * 2.5, GPX - T * 2.5); o.y = clamp(o.y + dy, T * 2.5, GPY - T * 2.5); return; }
+    o.x = clamp(o.x + dx, 8, WPX - 8); o.y = clamp(o.y + dy, 8, WPY - 8); return;
+  }
   if (!solid(o.x + dx + Math.sign(dx) * 6, o.y) && !solid(o.x + dx + Math.sign(dx) * 6, o.y - 5)) o.x += dx; else o.dir += Math.PI / 2;
   if (!solid(o.x, o.y + dy + Math.sign(dy) * 3) && !solid(o.x - 6, o.y + dy) && !solid(o.x + 6, o.y + dy)) o.y += dy; else o.dir += Math.PI / 2;
 }
@@ -54,7 +149,12 @@ function hitMob(m, mult, o = {}) {
 }
 function killMob(m) {
   m.dead = 0.6; const k = KIND[m.type];
-  if (m.type === 'king') { dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']); fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: [255, 214, 120], w: 20 }); shakeIt(.4, 5); toast('King Gloop defeated!', 'Grab the loot before it disappears.'); }
+  if (m.type === 'king' || m.type === 'mossboss') {
+    const title = m.type === 'mossboss' ? 'Moss Guardian defeated!' : 'King Gloop defeated!';
+    dropLoot(m.x, m.y - 10, 8, [8, 18], ['potion', 'heart', 'heart']);
+    fx.push({ k: 'beam', x: m.x, y: m.y, t: 0, life: 1.2, c: m.type === 'mossboss' ? [120, 235, 200] : [255, 214, 120], w: 20 });
+    shakeIt(.4, 5); toast(title, 'Grab the loot before it disappears.');
+  }
   burst(m.x, m.y - 10, k.blood, 22, 150, .6, false); fx.push({ k: 'ring', x: m.x, y: m.y - 4, r0: 4, r1: 28, t: 0, life: .35, c: [255, 255, 255], w: 2 });
   gainXp(k.xp); errand('tkills'); if (Q.i === 3 && m.type === 'gloop') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 3) advance(); }
   if (Q.i === CH2 + 2 && m.type === 'sporecap') { Q.n++; store.set('eldmere-quest2', Q); if (Q.n >= 4) advance(); }
@@ -225,6 +325,7 @@ function hurtPlayer(dmg, from) {
   if (P.hp <= 0) faint();
 }
 function faint() {
+  if (inGrotto) exitGrotto();
   const lost = Math.floor(P.gold * .1); P.gold -= lost; P.hp = P.max; P.x = WORLD.spawn.x * T; P.y = WORLD.spawn.y * T; P.inv = 2; P.shield = null;
   toast('You fainted', `Lolo Tomas dragged you back to town${lost ? ` (dropped ${lost} gold)` : ''}.`);
 }
