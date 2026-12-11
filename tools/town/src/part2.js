@@ -160,11 +160,11 @@ function updateAmbientAudio(dt) {
 const P = { x: WORLD.spawn.x * T, y: WORLD.spawn.y * T, face: 'down', moving: false, t: 0, hp: 100, max: 100, lv: 1, xp: 0, gold: store.get('eldmere-gold', 0), pots: 2, inv: 0, kx: 0, ky: 0,
   role: store.get('eldmere-role', null), cds: { a: 0, q: 0, f: 0 }, anim: null, combo: 0, comboT: 0, dash: null, roll: null, taunt: 0, shield: null, regen: 0, gift: null, ghosts: [] };
 const keys = {};
-let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = false, rolesOpen = false, hitstop = 0;
+let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = false, rolesOpen = false, cutsceneOpen = false, hitstop = 0;
 let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
 const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
 const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
-const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen || shopOpen;
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen || shopOpen || cutsceneOpen;
 
 // ---------------- progression (balancing formulas)
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...

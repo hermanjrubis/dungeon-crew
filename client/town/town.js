@@ -255,11 +255,11 @@ function updateAmbientAudio(dt) {
 const P = { x: WORLD.spawn.x * T, y: WORLD.spawn.y * T, face: 'down', moving: false, t: 0, hp: 100, max: 100, lv: 1, xp: 0, gold: store.get('eldmere-gold', 0), pots: 2, inv: 0, kx: 0, ky: 0,
   role: store.get('eldmere-role', null), cds: { a: 0, q: 0, f: 0 }, anim: null, combo: 0, comboT: 0, dash: null, roll: null, taunt: 0, shield: null, regen: 0, gift: null, ghosts: [] };
 const keys = {};
-let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = false, rolesOpen = false, hitstop = 0;
+let joy = null, dialog = null, showMap = !touch, started = false, lookOpen = false, rolesOpen = false, cutsceneOpen = false, hitstop = 0;
 let clock = 16 * 60, fast = false;          // minutes since midnight; a full day takes 6 real minutes
 const cam = { x: P.x, y: P.y }, shake = { t: 0, m: 2 };
 const mobs = [], loot = [], parts = [], floats = [], fx = [], shots = [], gadgets = [], zones = [];
-const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen || shopOpen;
+const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || journalOpen || shopOpen || cutsceneOpen;
 
 // ---------------- progression (balancing formulas)
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
@@ -2178,6 +2178,289 @@ $('hset').addEventListener('click', () => { $('helpcard').style.display = 'none'
   document.addEventListener('fullscreenchange', () => label(!!document.fullscreenElement));
 }
 
+
+// ---------------- Story Intro Cutscene: The Legend of Eldmere & The Six Lost Guardians
+const CS_GUARDIANS = [
+  { role: 'warden',   file: '../assets/warden-orange.png',   weapon: 'hammer', col: '#5EC88A', name: 'Warden' },
+  { role: 'engineer', file: '../assets/engineer-teal.png',   weapon: 'wrench', col: '#E8C878', name: 'Engineer' },
+  { role: 'cleric',   file: '../assets/cleric-blue.png',     weapon: 'holy',   col: '#7AC8F0', name: 'Cleric' },
+  { role: 'archer',   file: '../assets/archer-pink.png',     weapon: 'bow',    col: '#8CE05A', name: 'Archer' },
+  { role: 'mage',     file: '../assets/mage-teal.png',       weapon: 'staff',  col: '#FF8A2A', name: 'Mage' },
+  { role: 'knight',   file: '../assets/knight-orange.png',   weapon: 'sword',  col: '#F2C14E', name: 'Knight' },
+];
+const CS_SHARDS = ['#FF9AD0', '#A8F08A', '#FFB050', '#FF7048', '#9BE870', '#9AD7F0'];
+const CS_SCENES = [
+  { title: 'The Valley of Eldmere', dur: 5.8, text: 'Long ago, the Heart of Eldmere shone above the town, keeping this quiet valley warm, bright, and safe.' },
+  { title: 'The Six Guardians', dur: 6.2, text: 'Six Guardians protected Eldmere — the Warden, Engineer, Cleric, Archer, Mage, and Knight — each wielding a legendary weapon.' },
+  { title: 'The Shattering of the Heart', dur: 6.2, text: 'Then darkness rose from the Deepwell. The Heart shattered into six glowing Shards, swallowed by six monstrous Fallen below.' },
+  { title: 'The Vanished Guardians', dur: 6.5, text: 'The Six Guardians marched into the Deepwell to save the valley... and never returned. Only their six weapons remained on Starfall Hill.' },
+  { title: 'The Deepwell Stirs', dur: 5.8, text: 'Years passed in uneasy peace. Last night, the Deepwell glowed again — the six Fallen are waking in the dark.' },
+  { title: 'A New Delver Awakens', dur: 6.0, text: 'Step forward, Delver. Claim a Guardian\'s weapon, recover the six Heart Shards, and restore the Heart of Eldmere!' },
+];
+const csImgs = [];
+let csLoaded = false, csIdx = 0, csT = 0, csSparks = [];
+function loadCsImgs() {
+  if (csLoaded) return;
+  csLoaded = true;
+  CS_GUARDIANS.forEach((g, i) => { load(g.file).then((im) => { csImgs[i] = im; }); });
+}
+function csSound(idx) {
+  if (!AC || AC.state !== 'running') return;
+  if (idx === 0) sfx.chime();
+  else if (idx === 1) sfx.level();
+  else if (idx === 2) sfx.boom();
+  else if (idx === 3) sfx.chime();
+  else if (idx === 4) sfx.thud();
+  else if (idx === 5) sfx.gift();
+}
+function csSetScene(i) {
+  csIdx = i; csT = 0; csSparks = [];
+  const sc = CS_SCENES[csIdx];
+  $('cstitle').textContent = sc.title;
+  $('cstext').textContent = '';
+  $('csnext').textContent = csIdx >= CS_SCENES.length - 1 ? 'Begin Story' : 'Next';
+  const dots = $('csdots'); dots.innerHTML = '';
+  CS_SCENES.forEach((_, k) => {
+    const el = document.createElement('i');
+    if (k < csIdx) el.className = 'done';
+    else if (k === csIdx) el.className = 'on';
+    dots.append(el);
+  });
+  csSound(csIdx);
+}
+function openCutscene() {
+  loadCsImgs();
+  cutsceneOpen = true;
+  $('cutscene').classList.add('show');
+  csSetScene(0);
+}
+function closeCutscene() {
+  cutsceneOpen = false;
+  $('cutscene').classList.remove('show');
+  store.set('eldmere-intro-seen', true);
+}
+function csAdvance() {
+  unlock();
+  const sc = CS_SCENES[csIdx];
+  if (csT * 42 < sc.text.length) { csT = Math.max(csT, sc.text.length / 42 + 0.1); $('cstext').textContent = sc.text; return; }
+  if (csIdx < CS_SCENES.length - 1) csSetScene(csIdx + 1);
+  else closeCutscene();
+}
+$('csnext').addEventListener('click', (e) => { e.stopPropagation(); csAdvance(); });
+$('csskip').addEventListener('click', (e) => { e.stopPropagation(); closeCutscene(); });
+$('cscv').addEventListener('click', () => csAdvance());
+$('hintro').addEventListener('click', () => { $('helpcard').style.display = 'none'; openCutscene(); });
+$('jintro').addEventListener('click', () => { closeJournal(); openCutscene(); });
+window.addEventListener('keydown', (e) => {
+  if (!cutsceneOpen) return;
+  const k = e.key.toLowerCase();
+  if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); closeCutscene(); }
+  else if (k === ' ' || k === 'enter' || k === 'e') { e.preventDefault(); e.stopImmediatePropagation(); csAdvance(); }
+}, true);
+
+function drawHeartCrystal(x, cx, cy, r, col, crack) {
+  x.save(); x.translate(Math.round(cx), Math.round(cy));
+  x.fillStyle = col;
+  x.beginPath(); x.moveTo(0, -r); x.lineTo(r * 0.72, 0); x.lineTo(0, r); x.lineTo(-r * 0.72, 0); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.55)';
+  x.beginPath(); x.moveTo(0, -r * 0.8); x.lineTo(r * 0.35, -r * 0.1); x.lineTo(0, r * 0.1); x.lineTo(-r * 0.35, -r * 0.1); x.closePath(); x.fill();
+  if (crack > 0) {
+    x.strokeStyle = '#FFF0D6'; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(0, -r * 0.7); x.lineTo(-r * 0.2, -r * 0.1); x.lineTo(r * 0.25, r * 0.25); x.lineTo(-r * 0.1, r * 0.7); x.stroke();
+  }
+  x.restore();
+}
+
+function drawCutscene(dt, now) {
+  const sc = CS_SCENES[csIdx];
+  csT += dt;
+  const shown = Math.min(sc.text.length, Math.floor(csT * 42));
+  if ($('cstext').textContent.length !== shown) $('cstext').textContent = sc.text.slice(0, shown);
+  if (csT >= sc.dur) {
+    if (csIdx < CS_SCENES.length - 1) csSetScene(csIdx + 1);
+    else { closeCutscene(); return; }
+  }
+  const c = $('cscv'), x = c.getContext('2d'), W = 320, H = 180;
+  x.imageSmoothingEnabled = false;
+  const t = csT;
+
+  // Sky + backdrop per scene
+  const grad = x.createLinearGradient(0, 0, 0, H);
+  if (csIdx === 0 || csIdx === 5) { grad.addColorStop(0, '#1D2948'); grad.addColorStop(0.55, '#5A3E52'); grad.addColorStop(1, '#263829'); }
+  else if (csIdx === 1) { grad.addColorStop(0, '#18243E'); grad.addColorStop(0.6, '#364A5E'); grad.addColorStop(1, '#223326'); }
+  else if (csIdx === 2) { grad.addColorStop(0, '#1A0812'); grad.addColorStop(0.6, '#481420'); grad.addColorStop(1, '#140A12'); }
+  else { grad.addColorStop(0, '#090714'); grad.addColorStop(0.65, '#1B1330'); grad.addColorStop(1, '#0F1518'); }
+  x.fillStyle = grad; x.fillRect(0, 0, W, H);
+
+  // Twinkling pixel stars
+  for (let i = 0; i < 28; i++) {
+    const sx = (i * 53 + 17) % W, sy = (i * 29 + 7) % 86;
+    const al = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now / 350 + i * 1.7));
+    x.fillStyle = `rgba(255,244,214,${al})`; x.fillRect(sx, sy, 1, 1);
+  }
+
+  // Rolling hills + village silhouette
+  x.fillStyle = csIdx === 2 ? '#22101A' : '#1B2B22';
+  for (let i = 0; i < W; i += 4) {
+    const h = 112 + Math.sin(i * 0.025 + 1) * 10 + Math.cos(i * 0.05) * 4;
+    x.fillRect(i, h, 4, H - h);
+  }
+  x.fillStyle = csIdx === 2 ? '#160B12' : '#263B28';
+  x.fillRect(0, 126, W, 54);
+
+  // Subtle houses on horizon in scenes 0, 1, 5
+  if (csIdx === 0 || csIdx === 1 || csIdx === 5) {
+    for (const [hx, hy, hw, hh] of [[32, 108, 22, 18], [64, 112, 18, 14], [238, 110, 24, 16], [272, 114, 18, 12]]) {
+      x.fillStyle = '#1C1514'; x.fillRect(hx, hy, hw, hh);
+      x.fillStyle = '#4A2B24'; x.beginPath(); x.moveTo(hx - 3, hy); x.lineTo(hx + hw / 2, hy - 9); x.lineTo(hx + hw + 3, hy); x.closePath(); x.fill();
+      x.fillStyle = '#F2C14E'; x.fillRect(hx + 5, hy + 6, 3, 4); x.fillRect(hx + hw - 8, hy + 6, 3, 4);
+    }
+  }
+
+  // The Deepwell stone rim in center-bottom
+  const wx = 160, wy = 144;
+  x.fillStyle = '#3A3342'; x.beginPath(); x.ellipse(wx, wy, 36, 12, 0, 0, 7); x.fill();
+  x.fillStyle = '#120D18'; x.beginPath(); x.ellipse(wx, wy, 26, 8, 0, 0, 7); x.fill();
+
+  // ---- Scene-specific animations ----
+  if (csIdx === 0) {
+    // Glowing golden Heart of Eldmere floating above the town + drifting fireflies
+    const bob = Math.sin(t * 2.5) * 4;
+    const g = x.createRadialGradient(wx, 72 + bob, 4, wx, 72 + bob, 56);
+    g.addColorStop(0, 'rgba(255,220,120,.85)'); g.addColorStop(1, 'rgba(255,180,80,0)');
+    x.fillStyle = g; x.fillRect(wx - 56, 16 + bob, 112, 112);
+    drawHeartCrystal(x, wx, 72 + bob, 20, '#F2C14E', 0);
+    for (let i = 0; i < 16; i++) {
+      const fx2 = (wx + Math.sin(t * 0.9 + i * 2.1) * 95 + W) % W;
+      const fy2 = 128 - ((t * 14 + i * 19) % 85);
+      x.fillStyle = i % 2 ? '#FFE68A' : '#9AD7F0'; x.fillRect(Math.round(fx2), Math.round(fy2), 2, 2);
+    }
+  } else if (csIdx === 1) {
+    // The 6 classic Guardians march in from both sides around the Heart!
+    const bob = Math.sin(t * 2.5) * 3;
+    drawHeartCrystal(x, wx, 52 + bob, 14, '#F2C14E', 0);
+    const enter = Math.min(1, t / 1.4);
+    const ease = 1 - Math.pow(1 - enter, 3);
+    CS_GUARDIANS.forEach((gd, i) => {
+      const targetX = 48 + i * 44;
+      const startX = i < 3 ? -30 - i * 18 : W + 30 + (5 - i) * 18;
+      const gx = startX + (targetX - startX) * ease;
+      const step = enter < 1 ? Math.abs(Math.sin(t * 14 + i)) * 3 : Math.sin(t * 3 + i) * 1;
+      const gy = 114 - step;
+      // Aura glow behind guardian
+      const ag = x.createRadialGradient(gx, gy + 12, 2, gx, gy + 12, 22);
+      ag.addColorStop(0, gd.col + '55'); ag.addColorStop(1, gd.col + '00');
+      x.fillStyle = ag; x.fillRect(gx - 22, gy - 10, 44, 44);
+      x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.ellipse(gx, 134, 11, 3.5, 0, 0, 7); x.fill();
+      if (csImgs[i]) x.drawImage(csImgs[i], Math.round(gx - 16), Math.round(gy - 4), 32, 32);
+      // Floating weapon emblem above each guardian
+      if (WEAP && AV.wpiv[gd.weapon] && enter > 0.7) {
+        const [wi] = AV.wpiv[gd.weapon];
+        x.globalAlpha = Math.min(1, (enter - 0.7) / 0.3);
+        x.drawImage(WEAP, wi * 24, 0, 24, 24, Math.round(gx - 10), Math.round(gy - 24 + Math.sin(t * 3.5 + i) * 2), 20, 20);
+        x.globalAlpha = 1;
+      }
+    });
+  } else if (csIdx === 2) {
+    // The Heart cracks, flashes, and shatters into 6 Heart Shards falling into the Deepwell!
+    const shatterAt = 1.6;
+    const shakeX = t > 0.8 && t < 2.2 ? (Math.random() - 0.5) * 6 : 0;
+    const shakeY = t > 0.8 && t < 2.2 ? (Math.random() - 0.5) * 4 : 0;
+    x.save(); x.translate(shakeX, shakeY);
+    if (t < shatterAt) {
+      const pulse = 1 + Math.sin(t * 18) * 0.08;
+      drawHeartCrystal(x, wx, 64, 20 * pulse, '#F2A541', t > 0.6 ? 1 : 0);
+    } else {
+      const k = Math.min(1, (t - shatterAt) / 2.2);
+      if (t - shatterAt < 0.35) {
+        x.fillStyle = `rgba(255,240,214,${1 - (t - shatterAt) / 0.35})`;
+        x.fillRect(0, 0, W, H);
+      }
+      CS_SHARDS.forEach((col, i) => {
+        const ang = (i / 6) * Math.PI * 2 + 0.3;
+        const spread = Math.sin(Math.min(1, k * 1.4) * Math.PI) * 78;
+        const sx = wx + Math.cos(ang) * spread * (1 - k * 0.75);
+        const sy = 64 + Math.sin(ang) * spread * 0.35 + k * k * 84;
+        if (sy < wy + 6) {
+          drawHeartCrystal(x, sx, sy, 7, col, 0);
+          x.fillStyle = col; x.fillRect(Math.round(sx - 1), Math.round(sy - 10), 2, 6);
+        }
+      });
+    }
+    x.restore();
+  } else if (csIdx === 3) {
+    // The 6 Guardians walk into the Deepwell vortex and vanish, leaving their 6 weapons on pedestals!
+    const vg = x.createRadialGradient(wx, wy, 4, wx, wy, 44);
+    vg.addColorStop(0, 'rgba(184,110,240,.65)'); vg.addColorStop(1, 'rgba(184,110,240,0)');
+    x.fillStyle = vg; x.fillRect(wx - 44, wy - 44, 88, 88);
+    const march = Math.min(1, t / 2.6);
+    CS_GUARDIANS.forEach((gd, i) => {
+      const sx = 46 + i * 45;
+      const gx = sx + (wx - sx) * march;
+      const gy = 116 + (wy - 116) * march - Math.abs(Math.sin(t * 10 + i)) * 2;
+      const alpha = Math.max(0, 1 - Math.max(0, (t - 1.7) / 1.0));
+      if (alpha > 0.02 && csImgs[i]) {
+        x.globalAlpha = alpha;
+        x.drawImage(csImgs[i], Math.round(gx - 15), Math.round(gy - 16), 30, 30);
+        x.globalAlpha = 1;
+      }
+      // After they vanish, their 6 glowing weapons rise onto pedestals on Starfall Hill!
+      if (t > 2.2 && WEAP && AV.wpiv[gd.weapon]) {
+        const rise = Math.min(1, (t - 2.2) / 1.4);
+        const px = 46 + i * 45, py = 96;
+        x.globalAlpha = rise;
+        x.fillStyle = '#5E586C'; x.fillRect(px - 8, py + 12, 16, 10);
+        x.fillStyle = gd.col; x.fillRect(px - 3, py + 16, 6, 3);
+        const [wi] = AV.wpiv[gd.weapon];
+        x.drawImage(WEAP, wi * 24, 0, 24, 24, Math.round(px - 11), Math.round(py - 12 + (1 - rise) * 20 + Math.sin(t * 3 + i) * 2), 22, 22);
+        x.globalAlpha = 1;
+      }
+    });
+  } else if (csIdx === 4) {
+    // Night over the Deepwell: purple embers rise + 6 pairs of Fallen monster eyes open!
+    const eg = x.createRadialGradient(wx, wy, 4, wx, wy, 64);
+    eg.addColorStop(0, 'rgba(224,80,154,.6)'); eg.addColorStop(1, 'rgba(224,80,154,0)');
+    x.fillStyle = eg; x.fillRect(wx - 64, wy - 64, 128, 128);
+    for (let i = 0; i < 20; i++) {
+      const ex = wx + Math.sin(t * 2 + i * 1.9) * (10 + (i % 5) * 7);
+      const ey = wy - ((t * 26 + i * 17) % 120);
+      x.fillStyle = CS_SHARDS[i % 6]; x.fillRect(Math.round(ex), Math.round(ey), 2, 2);
+    }
+    const eyePos = [[62, 74], [104, 52], [160, 40], [216, 52], [258, 74], [160, 82]];
+    eyePos.forEach(([ex, ey], i) => {
+      const open = Math.max(0, Math.min(1, (t - 0.5 - i * 0.45) / 0.5));
+      if (open <= 0) return;
+      x.globalAlpha = open;
+      x.fillStyle = CS_SHARDS[i];
+      const eh = Math.max(1, Math.round(3 * open));
+      x.fillRect(ex - 7, ey, 4, eh); x.fillRect(ex + 3, ey, 4, eh);
+      x.globalAlpha = 1;
+    });
+  } else if (csIdx === 5) {
+    // Dawn breaks: YOUR custom avatar stands illuminated with the 6 weapons orbiting behind!
+    const beam = x.createLinearGradient(wx, 0, wx, 150);
+    beam.addColorStop(0, 'rgba(255,230,140,0)'); beam.addColorStop(0.5, 'rgba(255,220,120,.32)'); beam.addColorStop(1, 'rgba(255,220,120,0)');
+    x.fillStyle = beam; x.fillRect(wx - 28, 0, 56, 150);
+    CS_GUARDIANS.forEach((gd, i) => {
+      if (!WEAP || !AV.wpiv[gd.weapon]) return;
+      const a = t * 0.9 + (i / 6) * Math.PI * 2;
+      const ox = wx + Math.cos(a) * 62, oy = 84 + Math.sin(a) * 20;
+      const [wi] = AV.wpiv[gd.weapon];
+      x.drawImage(WEAP, wi * 24, 0, 24, 24, Math.round(ox - 10), Math.round(oy - 10), 20, 20);
+    });
+    if (heroFrames && heroFrames.down && heroFrames.down[0]) {
+      x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.ellipse(wx, 126, 14, 4, 0, 0, 7); x.fill();
+      x.drawImage(heroFrames.down[0], Math.round(wx - 22), Math.round(66 + Math.sin(t * 2.5) * 1.5), 44, 62);
+    }
+  }
+
+  // Smooth fade-in / fade-out between scenes
+  const fadeIn = Math.min(1, t / 0.45);
+  const fadeOut = Math.min(1, Math.max(0, (sc.dur - t) / 0.45));
+  const fade = Math.min(fadeIn, fadeOut);
+  if (fade < 1) { x.fillStyle = `rgba(9,6,10,${1 - fade})`; x.fillRect(0, 0, W, H); }
+}
+
 // ---------------- draw
 const IM = {};
 const NPC_LOOKS = {
@@ -2539,6 +2822,7 @@ function frame(now) {
   else { update(dt); ambient(dt, now, { w: cv.width / zoom, h: cv.height / zoom }); }
   if (lookOpen) drawLookPreview(dt);
   if (bigOpen) drawBigMap(now);
+  if (cutsceneOpen) drawCutscene(dt, now);
   if (hitstop > 0) typeTick(dt);
   draw(now);
   requestAnimationFrame(frame);
@@ -2557,6 +2841,7 @@ function frame(now) {
   updateSkillUI(true);
   if (Q.i > 0) startGame();   // the welcome card is for new players only
   claimRewards();
+  if (!store.get('eldmere-intro-seen', false)) openCutscene();
   window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);

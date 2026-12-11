@@ -360,6 +360,7 @@ function frame(now) {
   else { update(dt); ambient(dt, now, { w: cv.width / zoom, h: cv.height / zoom }); }
   if (lookOpen) drawLookPreview(dt);
   if (bigOpen) drawBigMap(now);
+  if (cutsceneOpen) drawCutscene(dt, now);
   if (hitstop > 0) typeTick(dt);
   draw(now);
   requestAnimationFrame(frame);
@@ -378,6 +379,7 @@ function frame(now) {
   updateSkillUI(true);
   if (Q.i > 0) startGame();   // the welcome card is for new players only
   claimRewards();
+  if (!store.get('eldmere-intro-seen', false)) openCutscene();
   window.__eld = { world: () => WORLD, PARTY, openParty, story, errandsToday, errand, openJournal, afterDelve, dayPick, storyTalk, trail, spawnKing, CHESTS, POTS, HERBS, openBigMap, render: (grids) => grids.map((rows) => {   // debug: draw composites in a grid, 6x
     const sc = 6, c = document.createElement('canvas'); c.width = Math.max(...rows.map((r) => r.length)) * 36 * sc; c.height = rows.length * 50 * sc;
     const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#466E46'; x.fillRect(0, 0, c.width, c.height);

@@ -287,6 +287,21 @@ canvas#c { display: block; width: 100vw; height: 100vh; }
 .sk.ready { border-color: #7A6656 !important; box-shadow: inset 0 0 0 2px #120D0B !important; }
 .sk.ready canvas { filter: drop-shadow(0 0 4px rgba(242,179,61,.55)); }
 #loading { position: fixed; inset: 0; z-index: 100; background: #140E0B; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-family: 'Jersey 15', monospace; color: #D8C3A6; }
+#cutscene { position: fixed; inset: 0; z-index: 95; background: #09060A; display: none; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; }
+#cutscene.show { display: flex; }
+#cscv { width: min(960px, 100vw); aspect-ratio: 16 / 9; max-height: 70vh; image-rendering: pixelated; border-top: 3px solid #4A3D34; border-bottom: 3px solid #4A3D34; background: #0C0810; display: block; }
+.cs-bar { width: min(920px, 94vw); margin-top: 12px; padding: 12px 18px; background: rgba(24,18,14,.95); border: 3px solid #7A6656; box-shadow: inset 0 0 0 2px #120D0B, 0 4px 0 rgba(0,0,0,.6); box-sizing: border-box; }
+#cstitle { font-family: 'Tiny5', monospace; font-size: 26px; color: #F2B33D; text-transform: uppercase; letter-spacing: .04em; text-shadow: 2px 2px 0 #000; }
+#cstext { margin: 6px 0 0; font-size: 22px; line-height: 1.3; color: #FFF0D6; min-height: 58px; }
+.cs-foot { width: min(920px, 94vw); margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#csdots { display: flex; gap: 8px; }
+#csdots i { width: 12px; height: 12px; background: #2A211C; border: 2px solid #4A3D34; display: block; }
+#csdots i.on { background: #F2B33D; border-color: #FFF0D6; }
+#csdots i.done { background: #8A6A3A; border-color: #B8862E; }
+.cs-btns { display: flex; gap: 10px; }
+.cs-btns button { font-family: 'Tiny5', monospace; font-size: 16px; text-transform: uppercase; padding: 8px 18px; cursor: pointer; border: 2px solid #7A6656; background: #2A211C; color: #D8C3A6; }
+#csnext { background: #F28A1E; color: #2A1404; border-color: #A84C0C; }
+@media (max-height: 540px) { #cscv { max-height: 56vh; } .cs-bar { padding: 8px 12px; margin-top: 6px; } #cstitle { font-size: 20px; } #cstext { font-size: 17px; min-height: 40px; } }
 #loading b { font: 34px/1 'Tiny5', monospace; color: #F2B33D; text-shadow: 3px 3px 0 #000; }
 #loading .track { width: min(320px, 70vw); height: 16px; border: 3px solid #4A3D34; background: #120D0B; box-shadow: inset 0 0 0 2px #2A211C; }
 #loading .track i { display: block; height: 100%; width: 4%; background: #F28A1E; box-shadow: inset 0 -3px 0 #A84C0C; transition: width .2s; }
@@ -338,6 +353,20 @@ body.touch #c { cursor: default; }
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite"><b>Eldmere</b><div class="track"><i id="loadBar"></i></div><span>Loading the town...</span></div>
+<div id="cutscene" role="dialog" aria-label="The Legend of Eldmere">
+  <canvas id="cscv" width="320" height="180"></canvas>
+  <div class="cs-bar">
+    <div id="cstitle"></div>
+    <p id="cstext"></p>
+  </div>
+  <div class="cs-foot">
+    <div id="csdots"></div>
+    <div class="cs-btns">
+      <button id="csskip" type="button">Skip</button>
+      <button id="csnext" type="button">Next</button>
+    </div>
+  </div>
+</div>
 <canvas id="c"></canvas>
 <div id="hud" class="ui frame"><div id="portrait"><canvas id="face" width="24" height="24"></canvas><div id="lvb"><span id="lv">1</span></div></div><div class="hinfo"><div class="hname" id="role">No weapon yet</div><div class="bar hp"><i id="hpbar" style="width:100%"></i><u id="shbar" style="width:0%"></u><em><span id="hpn">100</span> / <span id="hpm">100</span></em></div><div class="bar xp"><i id="xpbar" style="width:0%"></i><em id="xpt">XP 0 / 50</em></div><div class="chips"><span class="chip"><i class="ico coin"></i><span id="gold">0</span></span><span class="chip"><i class="ico potion"></i><span id="pots">2</span></span><span class="chip" id="shardchip" style="display:none" title="Heart Shards"><i class="ico shard"></i><span id="shards" style="color:#FF9AD0">0/6</span></span><span class="chip"><i class="ico sun" id="sunico"></i><span id="clock" style="color:#9AD7F0">Day 1</span></span></div></div></div>
 <div id="quest" class="ui frame"><div class="qh"><i class="ico scroll"></i><span>Quest</span><b id="qstep"></b></div><div id="qtext"></div><div id="qhint"></div><div class="qbar" id="qbarw"><i id="qbar"></i></div><div class="qnav"><i class="ico arrow" id="qarrow"></i><span id="qdist"></span><b id="qkey"></b></div></div>
@@ -347,7 +376,7 @@ body.touch #c { cursor: default; }
 <tr><td>Walk</td><td>WASD or arrows &middot; drag on a phone</td></tr><tr><td>Run</td><td>Shift &middot; drag farther</td></tr>
 <tr><td>Attack</td><td>Left click, aims at the cursor &middot; Hit button</td></tr><tr><td>Skill</td><td>Right click or Q &middot; Q button</td></tr><tr><td>Special</td><td>Space &middot; F button</td></tr>
 <tr><td>Potion</td><td>R &middot; Pot button</td></tr><tr><td>Talk, read, next</td><td>E &middot; E button</td></tr><tr><td>Change your look</td><td>C &middot; Look button</td></tr><tr><td>World map</td><td>M &middot; Map button</td></tr><tr><td>Journal</td><td>J &middot; tap the quest box</td></tr><tr><td>Party</td><td>P &middot; Party button</td></tr><tr><td>Full screen</td><td>Full button &middot; on iPhone: Share, then Add to Home Screen</td></tr><tr><td>Wave</td><td>G</td></tr><tr><td>Skip time</td><td>T</td></tr></table>
-<p>Esc closes panels. <button id="hmenu" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Back to main menu</button> <button id="hset" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Settings</button></p><p>Your weapon decides your attacks. Lolo Tomas will take you to the Circle of Callings to choose one, and you can switch there anytime. The town is safe: monsters never come in.</p><button id="hclose">Got it</button></div>
+<p>Esc closes panels. <button id="hintro" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#F2B33D;border:2px solid #7A6656">Watch Story Intro</button> <button id="hmenu" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Back to main menu</button> <button id="hset" style="font-size:17px;min-height:34px;padding:2px 12px;background:#2A211C;color:#FFF0D6;border:2px solid #4A3D34">Settings</button></p><p>Your weapon decides your attacks. Lolo Tomas will take you to the Circle of Callings to choose one, and you can switch there anytime. The town is safe: monsters never come in.</p><button id="hclose">Got it</button></div>
 <div id="zone" class="ui frame"></div>
 <div id="prompt" class="ui"></div>
 <div id="dialog" class="ui frame"><canvas id="dface" width="24" height="24"></canvas><div class="dt"><b></b><p></p><div id="dchoice"></div><i></i></div></div>
@@ -360,7 +389,7 @@ body.touch #c { cursor: default; }
   <div><div class="tabs" id="cats"></div><div id="lookopts"></div></div>
 </div></div>
 <div id="bigmap" class="ui modal"><div class="panel frame"><h2>Map of Eldmere</h2><canvas id="bmc" width="576" height="384"></canvas><div class="legend" id="legend"></div><div class="actions"><button id="bmclose">Close</button></div></div></div>
-<div id="journal" class="ui modal"><div class="panel frame"><h2>Journal</h2><div id="jbody"></div><div class="actions"><button id="jclose" class="ghost">Close</button></div></div></div>
+<div id="journal" class="ui modal"><div class="panel frame"><h2>Journal</h2><div id="jbody"></div><div class="actions"><button id="jintro" class="ghost">Watch Story Intro</button><button id="jclose" class="ghost">Close</button></div></div></div>
 <div id="party" class="ui modal"><div class="panel frame"><h2>Party</h2><div id="pbody"></div><p id="pmsg" role="alert"></p><div class="actions"><button id="pclose" class="ghost">Close</button></div></div></div>
 <div id="roles" class="ui modal"><div class="panel frame"><h2>Circle of Callings</h2><p class="sub"></p><div id="rolecards"></div><div class="actions"><button id="rclose" class="ghost">Not yet</button><button id="rchoose">Choose</button></div></div></div>
 <div id="shopmodal" class="ui modal"><div class="panel frame"><div class="shead"><div class="shead-who"><canvas id="sface" width="24" height="24"></canvas><div><h2 id="stitle">Store</h2><small id="swho"></small></div></div><span class="sgold"><i class="ico coin"></i><b id="sgold">0</b></span></div><div id="sgrid" class="sgrid"></div><p id="smsg"></p><div class="actions"><button id="slook" class="ghost" style="display:none">Change look</button><button id="sclose" class="ghost">Close</button></div></div></div>
