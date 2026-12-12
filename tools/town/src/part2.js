@@ -204,7 +204,7 @@ function saveTownState() {
   if (restartingTown) return;
   const sx = inGrotto && grottoSaved ? grottoSaved.x : P.x;
   const sy = inGrotto && grottoSaved ? grottoSaved.y : P.y;
-  store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
+  store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock), savedAt: Date.now() });
   store.set('eldmere-gold', P.gold);
   if (typeof toParent === 'function') toParent({ type: 'dc:cache-sync' });
 }

@@ -297,7 +297,7 @@ function saveTownState() {
   if (restartingTown) return;
   const sx = inGrotto && grottoSaved ? grottoSaved.x : P.x;
   const sy = inGrotto && grottoSaved ? grottoSaved.y : P.y;
-  store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock) });
+  store.set('eldmere-state', { x: Math.round(sx), y: Math.round(sy), hp: Math.ceil(P.hp), pots: P.pots, clock: Math.round(clock), savedAt: Date.now() });
   store.set('eldmere-gold', P.gold);
   if (typeof toParent === 'function') toParent({ type: 'dc:cache-sync' });
 }
@@ -900,7 +900,13 @@ addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 const tap = (id, fn) => $(id).addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); unlock(); fn(); });
 function toggleHelp() { const h = $('helpcard'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; }
 $('hclose').addEventListener('click', toggleHelp);
-$('hmenu').addEventListener('click', () => { toggleHelp(); embedded ? toParent({ type: 'dc:menu' }) : toast('Main menu', 'Open Eldmere from the Dungeon Crew main menu.'); }); $('bH').addEventListener('click', toggleHelp);
+$('hmenu').addEventListener('click', () => {
+  saveTownState();
+  if (typeof saveStory === 'function') saveStory();
+  toggleHelp();
+  if (embedded) toParent({ type: 'dc:save-exit' });
+  else toast('Progress saved!', 'Your Story Mode progress is saved in this browser.');
+}); $('bH').addEventListener('click', toggleHelp);
 $('dialog').addEventListener('click', () => nextDialog());
 tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap());
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });

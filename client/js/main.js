@@ -9,6 +9,7 @@
       App.screen = id;
       for (const s of SCREENS) document.getElementById(s).classList.toggle('hidden', s !== id);
       if (window.Cache) Cache.setLastScreen(id);
+      if (id === 'menu' && window.Menu && Menu.refreshStory) Menu.refreshStory();
       if (window.Comms) Comms.updateVisibility();
       if (window.__syncFsBtn) window.__syncFsBtn();
       if (window.__syncTopSlots) window.__syncTopSlots();
@@ -58,38 +59,51 @@
     }
   };
   window.__syncTopSlots = syncTopSlots;
+  const menuFullBtn = document.getElementById('menu-full');
+  const fsSupported = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   const syncFsBtn = () => {
-    if (!fsBtn) return;
-    const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-    if (!supported) { fsBtn.classList.add('hidden'); return; }
     const on = !!fsEl();
+    if (menuFullBtn) {
+      menuFullBtn.textContent = on ? 'Exit fullscreen' : 'Fullscreen';
+      menuFullBtn.classList.toggle('fs-on', on);
+    }
+    if (!fsBtn) return;
     fsBtn.title = on ? 'Exit fullscreen' : 'Fullscreen';
     fsBtn.setAttribute('aria-label', on ? 'Exit fullscreen' : 'Fullscreen');
     fsBtn.classList.toggle('fs-on', on);
     fsBtn.querySelector('.fs-enter-ico').classList.toggle('hidden', on);
     fsBtn.querySelector('.fs-exit-ico').classList.toggle('hidden', !on);
-    fsBtn.classList.remove('in-game', 'in-lobby', 'in-town', 'in-shop', 'in-end');
-    if (App.screen === 'game') fsBtn.classList.add('in-game');
+    const lbl = fsBtn.querySelector('.fs-label');
+    if (lbl) lbl.textContent = on ? 'Exit' : 'Fullscreen';
+    fsBtn.classList.remove('in-menu', 'in-game', 'in-lobby', 'in-town', 'in-shop', 'in-end');
+    if (App.screen === 'menu') fsBtn.classList.add('in-menu');
+    else if (App.screen === 'game') fsBtn.classList.add('in-game');
     else if (App.screen === 'lobby') fsBtn.classList.add('in-lobby');
     else if (App.screen === 'town') fsBtn.classList.add('in-town');
     else if (App.screen === 'shop') fsBtn.classList.add('in-shop');
     else if (App.screen === 'end') fsBtn.classList.add('in-end');
-    // Hide during dungeon loading/title card
+    // Hide during dungeon loading/title card; on iOS show on menu only so tap explains Home Screen fullscreen
     const gameLoading = App.screen === 'game' && (!lastSnap || !!lastSnap.transition);
-    fsBtn.classList.toggle('hidden', gameLoading);
+    const hideUnsupported = !fsSupported() && App.screen !== 'menu';
+    fsBtn.classList.toggle('hidden', gameLoading || hideUnsupported);
     syncTopSlots();
   };
   window.__syncFsBtn = syncFsBtn;
   const syncFull = () => { fullBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Go fullscreen'; syncFsBtn(); };
-  if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) fullBtn.closest('.set-row').hidden = true;
+  if (!fsSupported()) fullBtn.closest('.set-row').hidden = true;
   const toggleFull = () => {
     const d = document.documentElement;
+    if (!fsSupported()) {
+      Menu.showNote('On iPhone/iPad: tap Share, then "Add to Home Screen" to play fullscreen.');
+      return;
+    }
     if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else Promise.resolve((d.requestFullscreen || d.webkitRequestFullscreen).call(d))
       .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});   // phones: stay sideways
   };
   fullBtn.addEventListener('click', toggleFull);
   if (fsBtn) fsBtn.addEventListener('click', toggleFull);
+  if (menuFullBtn) menuFullBtn.addEventListener('click', toggleFull);
   window.__toggleFull = toggleFull;
   const onFull = () => { syncFull(); toTown({ type: 'dc:fullstate', on: !!fsEl() }); };
   document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull); syncFull();
@@ -103,7 +117,8 @@
     clearTimeout(resetArmed); resetArmed = null;
     toTown({ type: 'dc:reset-town' });
     Prefs.resetEldmere();
-    if (window.Cache) Cache.clearEldmere();
+    if (window.Cache) { Cache.clearEldmere(); Cache.forgetRun(); }
+    if (window.Menu && Menu.refreshStory) Menu.refreshStory();
     resetBtn.textContent = 'Done! Eldmere starts over'; resetBtn.classList.remove('armed'); Sound.play('click');
     const frame = document.getElementById('town-frame');
     if (frame.getAttribute('src')) {
@@ -111,7 +126,8 @@
       // Clear once more after iframe detaches so no late unload write can survive.
       setTimeout(() => {
         Prefs.resetEldmere();
-        if (window.Cache) Cache.clearEldmere();
+        if (window.Cache) { Cache.clearEldmere(); Cache.forgetRun(); }
+        if (window.Menu && Menu.refreshStory) Menu.refreshStory();
         if (App.screen === 'town') { Settings.close(); Town.open(); }
       }, 30);
     }
@@ -157,7 +173,16 @@
   Net.on('lobby:state', (s) => { if (s.phase === 'lobby') { bankedFloor = -1; finished = false; } });
   // "Back to Eldmere" on the end screen reloads the page with ?to=eldmere (leaving the room), then opens the town
   if (new URLSearchParams(location.search).get('to') === 'eldmere') { history.replaceState(null, '', location.pathname); Town.open(); }
-  document.getElementById('town-btn').addEventListener('click', () => Town.open());
+  document.getElementById('town-btn').addEventListener('click', async () => {
+    const cp = window.Cache ? Cache.savedCheckpoint() : null;
+    if (cp && cp.story) {
+      Menu.showNote('Resuming your Deepwell run...');
+      const restored = await Net.restore(cp);
+      if (restored && restored.ok) { Menu.showNote(''); return; }
+      Menu.showNote('');
+    }
+    Town.open();
+  });
 
   // A party in Eldmere is a room that has not started yet: the town tells us where you are,
   // we pass it to the server, and pass your crewmates back to the town.
@@ -188,6 +213,11 @@
     if (e.origin !== location.origin || !e.data || typeof e.data.type !== 'string') return;
     const d = e.data;
     if (d.type === 'dc:menu') App.show('menu');
+    if (d.type === 'dc:save-exit') {
+      if (window.Cache) { Cache.syncAll(); Cache.setLastScreen('menu'); }
+      App.show('menu');
+      Menu.showNote('Story progress saved! Tap Continue Story whenever you want to play again.');
+    }
     if (d.type === 'dc:hello') toTown(partyMsg());
     if (d.type === 'dc:here') { myTown = d; if (party && party.phase === 'lobby') Net.townHere({ x: d.x, y: d.y, face: d.face, moving: d.moving, role: d.role, lv: d.lv, look: d.look, title: d.title }); }
     if (d.type === 'dc:wave' && party) Net.townWave();
@@ -277,19 +307,20 @@
   // ---------- dropped mid-run (refresh, accidental close, server restart): recover automatically ----------
   let lastCpSave = 0;
   let activeStoryMeta = null;
-  function saveRunCheckpoint(source, phase) {
+  function saveRunCheckpoint(source, phase, force) {
     if (!window.Cache || !App.me || !source) return;
     const me = (source.players || []).find((p) => p.id === App.me);
     if (!me) return;
     const now = Date.now();
-    if (phase === 'playing' && now - lastCpSave < 2000) return;
+    if (!force && phase === 'playing' && now - lastCpSave < 2000) return;
     lastCpSave = now;
+    const storyMeta = activeStoryMeta || (source.story ? { floor: source.floorIndex || 0, level: me.level || 1 } : null);
     Cache.saveCheckpoint({
       name: me.name,
       heroClass: me.heroClass,
       color: me.color,
       look: App.myLook || savedLook(),
-      story: activeStoryMeta,
+      story: storyMeta,
       phase,
       floorIndex: source.floorIndex || 0,
       roomIndex: source.roomIndex || 0,
@@ -308,6 +339,16 @@
     });
   }
 
+  window.__saveAndExitRun = (snap) => {
+    if (snap) saveRunCheckpoint(snap, 'playing', true);
+    if (window.Cache) {
+      Cache.forgetActiveRunOnly();
+      Cache.setLastScreen('menu');
+      Cache.syncAll();
+    }
+    location.href = location.pathname;
+  };
+
   Net.on('game:start', ({ code, token }) => {
     if (token) Net.saveRun(code, token);
     try { sessionStorage.removeItem('dc-retry'); } catch (e) { /* ignore */ }
@@ -316,6 +357,7 @@
   Net.on('game:done', () => { activeStoryMeta = null; Net.forgetRun(); });
   Net.on('connect', async () => {
     if (window.Cache) await Cache.ready;
+    if (window.Menu && Menu.refreshStory) Menu.refreshStory();
     const params = new URLSearchParams(location.search);
     if (params.has('to')) return;
     const run = Net.savedRun();
@@ -333,7 +375,7 @@
       Menu.showError(res.error === 'That run is over' ? 'Your last run is over. Start a new one!' : res.error);
       return;
     }
-    // If the player was in Story Mode before refresh/accidental close, return straight to Eldmere!
+    // If the player was in Story Mode before an accidental refresh/crash (not an intentional Save & Exit), return straight to Eldmere!
     if (window.Cache && Cache.lastScreen() === 'town' && App.screen === 'menu' && !params.has('room')) {
       Town.open();
     }

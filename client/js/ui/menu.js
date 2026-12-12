@@ -38,6 +38,29 @@
     $('menu-error').textContent = res.ok ? '' : res.error;
   }
 
+  const FLOOR_NAMES = ['Sunken Cellar', 'Fungal Caverns', 'Molten Forge', "Dragon's Roost", 'Rot Warrens', 'Crystal Wastes'];
+
+  function refreshStory() {
+    const btn = $('town-btn');
+    const badge = $('story-resume');
+    if (!btn || !badge) return;
+    const sum = window.Cache && Cache.storySummary ? Cache.storySummary() : null;
+    if (!sum) {
+      btn.textContent = 'Play story';
+      badge.textContent = '';
+      badge.classList.add('hidden');
+      return;
+    }
+    btn.textContent = 'Continue story';
+    if (sum.inDungeon) {
+      const fname = FLOOR_NAMES[sum.floorIndex] || `Floor ${(sum.floorIndex || 0) + 1}`;
+      badge.textContent = `Saved in ${fname} (Room ${(sum.roomIndex || 0) + 1}) · Lv ${sum.lv} ${sum.cls}`;
+    } else {
+      badge.textContent = `Saved: Lv ${sum.lv} ${sum.cls} · ${sum.shards}/6 Heart Shards`;
+    }
+    badge.classList.remove('hidden');
+  }
+
   window.Menu = {
     init() {
       $('name-input').value = savedName();
@@ -47,7 +70,10 @@
       $('create-btn').addEventListener('click', create);
       $('menu-form').addEventListener('submit', join);
       $('code-input').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
+      refreshStory();
+      if (window.Cache && Cache.ready) Cache.ready.then(refreshStory);
     },
+    refreshStory,
     showError(text) {
       $('menu-error').textContent = text;
     },

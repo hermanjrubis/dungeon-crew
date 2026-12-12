@@ -26,6 +26,7 @@
         <label for="name-input" class="sr-only">Your name</label>
         <input id="name-input" type="text" maxlength="12" placeholder="Your name">
         <button id="town-btn" type="button" class="btn btn-primary btn-big">Play story</button>
+        <p id="story-resume" class="story-resume hidden" role="status"></p>
         <p id="menu-note" class="menu-note hidden" role="status"></p>
         <button id="create-btn" type="button" class="btn btn-outline btn-big">Play with friends</button>
         <div class="join-row">
@@ -33,7 +34,10 @@
           <input id="code-input" type="text" maxlength="4" placeholder="Room code" class="code-input">
           <button id="join-btn" type="submit" class="btn btn-outline">Join</button>
         </div>
-        <button id="menu-settings" type="button" class="btn btn-small btn-outline">Settings</button>
+        <div class="menu-util-row">
+          <button id="menu-full" type="button" class="btn btn-small btn-teal">Fullscreen</button>
+          <button id="menu-settings" type="button" class="btn btn-small btn-outline">Settings</button>
+        </div>
         <p id="menu-error" class="error" role="alert"></p>
       </form>
     </div>
@@ -157,6 +161,7 @@
     <svg class="fs-exit-ico hidden" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
     </svg>
+    <span class="fs-label">Fullscreen</span>
   </button>
 
   <!-- Real-time Crew Chat + WebRTC Voice Chat (active in Multiplayer rooms) -->

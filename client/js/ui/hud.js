@@ -83,6 +83,7 @@
           </ul>
           <button type="button" class="btn btn-outline" data-r="guideBtn">Quick guide</button>
           <div data-r="soundCtl"></div>
+          <button type="button" class="btn btn-teal hidden" data-r="saveExitBtn">Save &amp; exit to menu</button>
           <button type="button" class="btn btn-outline" data-r="leaveBtn">Leave game</button>
         </div>
       </div>`;
@@ -91,6 +92,9 @@
     refs.pauseBtn.addEventListener('click', () => Net.pause(true));
     refs.resumeBtn.addEventListener('click', () => Net.pause(false));
     refs.guideBtn.addEventListener('click', () => Guide.open(false));
+    refs.saveExitBtn.addEventListener('click', () => {
+      if (window.__saveAndExitRun) window.__saveAndExitRun(lastSnap);
+    });
     refs.leaveBtn.addEventListener('click', () => {
       if (confirm('Leave this game? Your team keeps playing without you.')) { Net.forgetRun(); location.href = location.pathname; }
     });
@@ -209,6 +213,7 @@
       showCard(snap);
       const wasPaused = !refs.pause.classList.contains('hidden');
       refs.pause.classList.toggle('hidden', !snap.paused || (window.Guide && Guide.isOpen()));
+      if (refs.saveExitBtn) refs.saveExitBtn.classList.toggle('hidden', !snap.story);
       if (!guideChecked && window.Guide) { guideChecked = true; Guide.maybeShow(snap); }
       refs.pausedBy.textContent = snap.pausedBy ? `${snap.pausedBy} paused the game for everyone. Anyone can resume.` : '';
       if (snap.paused && !wasPaused) refs.resumeBtn.focus();

@@ -8,11 +8,12 @@
   const CP_KEY = 'dc-run-cache';
   const SCREEN_KEY = 'dc-last-screen';
   const MAX_RUN_AGE_MS = 24 * 60 * 60 * 1000;
+  const MAX_STORY_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   const MIRROR_KEYS = [
     RUN_KEY, CP_KEY, SCREEN_KEY, 'dc-name',
     'eldmere-gold', 'eldmere-prog', 'eldmere-quest2', 'eldmere-story',
     'eldmere-role', 'eldmere-look4', 'eldmere-look-made', 'eldmere-chests',
-    'eldmere-state', 'eldmere-pending', 'eldmere-tips2'
+    'eldmere-state', 'eldmere-pending', 'eldmere-tips2', 'eldmere-grotto', 'eldmere-intro-seen'
   ];
 
   let dbPromise = null;
@@ -123,18 +124,51 @@
     lsSet(CP_KEY, JSON.stringify({ ...cp, savedAt: Date.now() }));
   }
 
+  function forgetActiveRunOnly() {
+    lsSet(RUN_KEY, null);
+    try { sessionStorage.removeItem(RUN_KEY); } catch (e) { /* ignore */ }
+  }
+
   function savedCheckpoint() {
     const raw = lsGet(CP_KEY);
     if (!raw) return null;
     try {
       const cp = JSON.parse(raw);
-      if (!cp || (cp.savedAt && Date.now() - cp.savedAt > MAX_RUN_AGE_MS)) return null;
+      const maxAge = cp && cp.story ? MAX_STORY_AGE_MS : MAX_RUN_AGE_MS;
+      if (!cp || (cp.savedAt && Date.now() - cp.savedAt > maxAge)) return null;
       return cp;
     } catch (e) { return null; }
   }
 
+  function storySummary() {
+    const parse = (k) => { try { const v = lsGet(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+    const cp = savedCheckpoint();
+    const prog = parse('eldmere-prog');
+    const q = parse('eldmere-quest2');
+    const story = parse('eldmere-story');
+    const role = parse('eldmere-role');
+    const state = parse('eldmere-state');
+    const hasTown = !!(state || role || (q && q.i > 0) || (prog && (prog.lv > 1 || prog.xp > 0)) || (story && story.shards > 0));
+    const hasStoryRun = !!(cp && cp.story);
+    if (!hasTown && !hasStoryRun) return null;
+    const ROLE_LABEL = { knight: 'Knight', archer: 'Archer', mage: 'Mage', warden: 'Warden', engineer: 'Engineer', cleric: 'Cleric' };
+    const lv = (prog && prog.lv) || (cp && cp.level) || 1;
+    const cls = ROLE_LABEL[role || (cp && cp.heroClass)] || 'New Delver';
+    const shards = (story && story.shards) || 0;
+    const savedAt = (hasStoryRun && cp.savedAt) || (state && state.savedAt) || null;
+    return {
+      lv,
+      cls,
+      shards,
+      inDungeon: hasStoryRun,
+      floorIndex: hasStoryRun ? (cp.floorIndex || 0) : null,
+      roomIndex: hasStoryRun ? (cp.roomIndex || 0) : null,
+      savedAt
+    };
+  }
+
   function setLastScreen(screen) {
-    if (screen === 'town' || screen === 'menu') lsSet(SCREEN_KEY, screen);
+    if (screen === 'town' || screen === 'menu' || screen === 'game') lsSet(SCREEN_KEY, screen);
   }
   function lastScreen() { return lsGet(SCREEN_KEY); }
 
@@ -158,8 +192,8 @@
 
   window.Cache = {
     ready, hydrate, syncAll,
-    saveRun, savedRun, forgetRun,
-    saveCheckpoint, savedCheckpoint,
+    saveRun, savedRun, forgetRun, forgetActiveRunOnly,
+    saveCheckpoint, savedCheckpoint, storySummary,
     setLastScreen, lastScreen,
     clearEldmere,
     MIRROR_KEYS
