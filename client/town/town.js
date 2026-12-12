@@ -269,7 +269,7 @@ const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || jo
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
 // Max HP: 90 + 10 * L.  Weapon power: 10 + 3 * (L - 1); each attack or skill multiplies it.  Crits: 15%, double damage.
 const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
-const power = () => (10 + 3 * (P.lv - 1)) * (story.sharp ? 1.2 : 1) * (story.whetstone ? 1.15 : 1);   // Brannoc's edge + Vessa's whetstone
+const power = () => (10 + 3 * (P.lv - 1)) * (1 + 0.18 * (story.wlv || (story.sharp ? 1 : 0))) * (story.whetstone ? 1.15 : 1);   // Brannoc's forge (+1..+5) + Vessa's whetstone
 const maxHpFor = (lv) => 90 + 10 * lv + (story.vest ? 25 : 0);
 function gainXp(n) {
   P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
@@ -511,6 +511,60 @@ const VESSA_SHOP = {
     { name: "Scholar's Tome", tag: 'Training', desc: 'Grants +150 XP immediately.', ico: 'tome', cost: 110, give: () => { gainXp(150); } },
   ]
 };
+const FORGE_TIERS = [
+  { lv: 1, name: 'Tempered Edge (+1)', cost: 40, desc: 'Hones your weapon for +18% attack power.' },
+  { lv: 2, name: 'Steel-Bound (+2)', cost: 90, desc: 'Reinforces your weapon for +36% total attack power.' },
+  { lv: 3, name: 'Ember-Forged (+3)', cost: 160, desc: 'Infuses forge heat for +54% total attack power.' },
+  { lv: 4, name: 'Dragon-Tempered (+4)', cost: 260, desc: 'Tempered in dragonfire for +72% total attack power.' },
+  { lv: 5, name: 'Mythic Masterwork (+5)', cost: 400, desc: 'Maximum forge mastery: +90% total attack power!' },
+];
+function forgeWeaponLevel() { return story.wlv || (story.sharp ? 1 : 0); }
+function openForge(note, warn) {
+  if (!P.role) return openDialog('Brannoc', ['Bring me a real weapon first, Delver! Lolo Tomas can take you to the Circle of Callings on Starfall Hill.']);
+  const R = ROLES[P.role];
+  const wlv = forgeWeaponLevel();
+  const nextTier = FORGE_TIERS.find((t) => t.lv === wlv + 1);
+  const items = [];
+  if (nextTier) {
+    items.push({
+      name: `${R.wname} +${nextTier.lv}`,
+      tag: `Weapon Upgrade · Tier ${nextTier.lv}/5`,
+      desc: nextTier.desc,
+      ico: 'anvil',
+      cost: nextTier.cost,
+      give: () => {
+        story.wlv = nextTier.lv; story.sharp = true; saveStory();
+        for (let i = 0; i < 28; i++) parts.push({ x: P.x + rnd(-6, 6), y: P.y - 20, vx: rnd(-120, 120), vy: rnd(-160, -40), life: .75, c: pick(['#FFD45E', '#FF9A3C', '#FFF2A8']), g: 260, glow: true });
+        sfx.clank(); shakeIt(.2, 3);
+        refreshTitle();
+        if (Q.i === CH1 + 1) advance();
+        openForge(`Forged ${R.wname} +${nextTier.lv}!`, false);
+      },
+    });
+  } else {
+    items.push({
+      name: `${R.wname} +5`,
+      tag: 'Weapon Upgrade · MAX',
+      desc: 'Your weapon is forged to Mythic Masterwork (+90% attack power).',
+      ico: 'anvil',
+      cost: 0,
+      owned: () => true,
+      give: () => {},
+    });
+  }
+  items.push(
+    { name: 'Iron Pauldrons', tag: 'Armor Upgrade', desc: 'Reduces all monster damage by 20% in Eldmere & Mossy Grotto.', ico: 'vest', cost: 90, give: () => { story.pauldrons = true; saveStory(); sfx.clank(); }, owned: () => !!story.pauldrons },
+    { name: 'Runed Pommel', tag: 'Weapon Mod', desc: 'Increases critical hit chance from 15% to 25%.', ico: 'charm', cost: 130, give: () => { story.critmod = true; saveStory(); sfx.clank(); }, owned: () => !!story.critmod },
+    { name: 'Quicksilver Oil', tag: 'Skill Mod', desc: 'Reduces Q and Space skill cooldowns by 15%.', ico: 'tonic', cost: 150, give: () => { story.haste = true; saveStory(); sfx.clank(); }, owned: () => !!story.haste },
+  );
+  openStall({
+    name: "Brannoc's Forge",
+    who: `Brannoc · ${R.wname}${wlv ? ' +' + wlv : ''} (${wlv}/5)`,
+    npc: 'Brannoc',
+    items,
+  }, note, warn);
+}
+
 let shopOpen = false, curShop = null;
 function openStall(st, note, warn) {
   curShop = st; shopOpen = true;
@@ -600,6 +654,7 @@ function act() {
       return openDialog('Lolo Tomas', loloLine());
     }
     if (storyTalk(it.name)) return;
+    if (it.name === 'Brannoc') return openForge();
     if (it.name === 'Vessa') return openStall(VESSA_SHOP);
     if (it.name === 'Guildmaster Maren') {
       if (Q.i === 5) { advance(); return openDialog(it.name, MAREN[2]); }
@@ -639,6 +694,7 @@ function act() {
     return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
       [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
+  if (it.title === 'Forge') return openForge();
   if (it.title === 'Mossy Grotto') {
     if (Q.i === 6) advance();
     const ready = grottoState.day !== grottoToday();
@@ -891,7 +947,8 @@ function updateSkillUI(force) {
     $('bQs').querySelector('small').textContent = 'Q'; $('bFs').querySelector('small').textContent = 'F';
     paintIcon($('bQs').querySelector('canvas'), R ? skillIcon(P.role, 'q') : null); paintIcon($('bFs').querySelector('canvas'), R ? skillIcon(P.role, 'f') : null);
     $('bQs').classList.toggle('lock', !R); $('bFs').classList.toggle('lock', !R); $('bA').firstChild.textContent = R ? 'Hit' : 'Punch';
-    $('role').textContent = R ? (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}` : 'No weapon yet';
+    const wlv = typeof forgeWeaponLevel === 'function' ? forgeWeaponLevel() : 0;
+    $('role').textContent = R ? (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}${wlv ? ' +' + wlv : ''}` : 'No weapon yet';
   }
   if (R) { $('bQs').style.setProperty('--p', P.cds.q / R.cd[1] * 100); $('bFs').style.setProperty('--p', P.cds.f / R.cd[2] * 100); $('bA').style.setProperty('--p', P.cds.a / R.cd[0] * 100); }
   $('skPn').textContent = 'x' + P.pots;
@@ -1034,7 +1091,8 @@ function burst(x, y, c, n, sp = 90, life = .45, glow = true) { for (let i = 0; i
 const rgbHex = (c) => toHex(c.map((v) => Math.round(v)));
 function hitMob(m, mult, o = {}) {
   if (m.dead) return 0;
-  const crit = Math.random() < .15, dmg = Math.max(1, Math.round(power() * mult * rnd(.85, 1.15) * (crit ? 2 : 1)));
+  const critChance = story.critmod ? .25 : .15;
+  const crit = Math.random() < critChance, dmg = Math.max(1, Math.round(power() * mult * rnd(.85, 1.15) * (crit ? 2 : 1)));
   m.hp -= dmg; m.hurt = .2; if (o.stun) { m.stun = Math.max(m.stun, o.stun); }
   const a = o.a ?? Math.atan2(m.y - P.y, m.x - P.x), kb = (o.kb ?? 120) * (crit ? 1.4 : 1) * (m.type === 'king' ? .25 : 1); m.kx = Math.cos(a) * kb; m.ky = Math.sin(a) * kb;
   const R = P.role ? ROLES[P.role] : { c: [255, 255, 255] };
@@ -1141,7 +1199,7 @@ function skill(slot, aimA) {
   if (busy() || P.gift) return;
   if (!P.role) { tip('noskill', 'Skills unlock when you get a weapon from Lolo Tomas.', true); return; }
   if (P.cds[slot] > 0 || P.roll || P.dash) return;
-  const R = ROLES[P.role], a = aimA ?? autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
+  const R = ROLES[P.role], a = aimA ?? autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2] * (story.haste ? .85 : 1); started || startGame(); faceTo(a);
   const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
   shout(R.sk[q ? 1 : 2] + '!');
   switch (P.role + (q ? 'Q' : 'F')) {
@@ -1216,6 +1274,7 @@ function drink() {
 function hurtPlayer(dmg, from) {
   if (P.inv > 0 || P.roll || P.dash) return;
   if (P.role === 'warden') dmg = Math.max(1, Math.round(dmg * 0.7));   // Stonewarden passive Thick Skin (matches dungeon)
+  if (story.pauldrons) dmg = Math.max(1, Math.round(dmg * 0.8));        // Brannoc's Iron Pauldrons (-20% dmg)
   if (P.shield) { const ab = Math.min(P.shield.hp, dmg); P.shield.hp -= ab; dmg -= ab; fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 26, t: 0, life: .15, c: [150, 215, 255] }); if (P.shield.hp <= 0) P.shield = null; if (!dmg) { P.inv = .5; return; } }
   P.hp -= dmg; P.inv = 0.9; sfx.hurt(); shakeIt(.18, 3);
   const dx = P.x - from.x, dy = P.y - from.y, d = Math.hypot(dx, dy) || 1; P.kx = dx / d * 160; P.ky = dy / d * 160;
@@ -1509,6 +1568,7 @@ const ICONS = {
   tonic: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 4); DISC(x, O, 8, 10, 6); R_(x, '#F2C14E', 6, 1, 4, 2); R_(x, '#C9C2D8', 6, 3, 4, 2); DISC(x, '#3EA88E', 8, 10, 5); DISC(x, '#7EE8C8', 7, 9, 3); R_(x, '#FFFFFF', 5, 8, 2, 2); R_(x, '#FFE68A', 12, 3, 1, 3); R_(x, '#FFE68A', 11, 4, 3, 1); }),
   whetstone: pix(16, 16, (x) => { for (let i = 0; i < 8; i++) { R_(x, O, 1 + i, 9 - i, 7, 5); } for (let i = 0; i < 7; i++) { R_(x, '#6E788A', 2 + i, 9 - i, 5, 3); R_(x, '#9AA4B8', 2 + i, 9 - i, 5, 1); } R_(x, '#C8D2E4', 6, 5, 4, 1); R_(x, '#FFFFFF', 8, 4, 2, 1); R_(x, '#FFD45E', 12, 9, 2, 2); R_(x, '#FFF2A8', 10, 12, 1, 1); R_(x, '#F28A1E', 13, 6, 1, 1); }),
   tome: pix(16, 16, (x) => { R_(x, O, 2, 1, 12, 14); R_(x, '#2E4A8A', 3, 2, 10, 12); R_(x, '#3E6AB8', 4, 2, 8, 10); R_(x, '#F4E6C0', 4, 12, 9, 2); R_(x, '#F2C14E', 3, 2, 2, 12); R_(x, '#F2C14E', 6, 5, 4, 4); R_(x, '#FFE68A', 7, 6, 2, 2); R_(x, '#E5534B', 9, 12, 2, 3); }),
+  anvil: pix(16, 16, (x) => { R_(x, O, 1, 5, 14, 5); R_(x, O, 4, 9, 8, 3); R_(x, O, 2, 11, 12, 4); R_(x, '#6E7484', 2, 6, 12, 3); R_(x, '#A8B2C8', 2, 6, 12, 1); R_(x, '#4E5462', 5, 9, 6, 3); R_(x, '#5A6070', 3, 12, 10, 2); R_(x, '#FFD45E', 6, 2, 2, 2); R_(x, '#FF8A2A', 10, 1, 2, 2); R_(x, '#FFF2A8', 8, 3, 1, 1); }),
 };
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
 function skillIcon(role, slot) {
@@ -2034,15 +2094,12 @@ function storyTalk(name) {
     return false;
   }
   if (name === 'Brannoc') {
-    if (Q.i === CH1 + 1) {
-      if (P.gold < SHARP_COST) return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it. You have ${P.gold}. Slimes drop coins, you know.`]);
-      return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it that the Gloop Mother will remember.`], null, null,
-        [{ label: `Pay ${SHARP_COST} gold`, fn: sharpen }, { label: 'Not yet', fn: null }]);
-    }
     if (Q.i === CH3) return say(name, ['Can you feel that heat from the well? Under the caverns lies the Molten Forge, and the Hollow King rules it.',
       'Watch out for Rubble Golems down there — their stone shields block hits from the front. Circle behind them, and never linger on glowing vents.',
       'Go down the Deepwell alone to enter the Molten Forge. Bring back that third Heart Shard!'], () => advance());
-    if (story.sharp) return say(name, `That edge still holding? Good. Bring me ore and scales from below and we will talk about real gear.`);
+    if (Q.i === CH1 + 1) {
+      return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `Step up to my anvil — ${SHARP_COST} gold and I'll forge a Tempered Edge (+1) on it!`], () => openForge());
+    }
     return false;
   }
   if (name === 'Sister Lio') {
@@ -2139,7 +2196,11 @@ function sharpen() {
   sfx.clank(); shakeIt(.2, 3);
   toast('Weapon sharpened!', 'Your attacks hit 20% harder in Eldmere.'); advance();
 }
-function refreshTitle() { const R = P.role ? ROLES[P.role] : null; if (R) $('role').textContent = (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}`; }
+function refreshTitle() {
+  const R = P.role ? ROLES[P.role] : null;
+  const wlv = forgeWeaponLevel();
+  if (R) $('role').textContent = (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}${wlv ? ' +' + wlv : ''}`;
+}
 
 // ---------------- after a run: the town hears what happened below
 function afterDelve(r) {

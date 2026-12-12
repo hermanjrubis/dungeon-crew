@@ -174,7 +174,7 @@ const busy = () => dialog || lookOpen || rolesOpen || bigOpen || partyOpen || jo
 // XP to reach the next level: 20 * L^1.5  ->  20, 57, 104, 160, 224 ...
 // Max HP: 90 + 10 * L.  Weapon power: 10 + 3 * (L - 1); each attack or skill multiplies it.  Crits: 15%, double damage.
 const xpNext = (L) => Math.round(20 * Math.pow(L, 1.5));
-const power = () => (10 + 3 * (P.lv - 1)) * (story.sharp ? 1.2 : 1) * (story.whetstone ? 1.15 : 1);   // Brannoc's edge + Vessa's whetstone
+const power = () => (10 + 3 * (P.lv - 1)) * (1 + 0.18 * (story.wlv || (story.sharp ? 1 : 0))) * (story.whetstone ? 1.15 : 1);   // Brannoc's forge (+1..+5) + Vessa's whetstone
 const maxHpFor = (lv) => 90 + 10 * lv + (story.vest ? 25 : 0);
 function gainXp(n) {
   P.xp += n; floats.push({ x: P.x + 12, y: P.y - 54, text: '+' + n + ' XP', c: '#9AD7F0', life: .9, s: 1 });
@@ -416,6 +416,60 @@ const VESSA_SHOP = {
     { name: "Scholar's Tome", tag: 'Training', desc: 'Grants +150 XP immediately.', ico: 'tome', cost: 110, give: () => { gainXp(150); } },
   ]
 };
+const FORGE_TIERS = [
+  { lv: 1, name: 'Tempered Edge (+1)', cost: 40, desc: 'Hones your weapon for +18% attack power.' },
+  { lv: 2, name: 'Steel-Bound (+2)', cost: 90, desc: 'Reinforces your weapon for +36% total attack power.' },
+  { lv: 3, name: 'Ember-Forged (+3)', cost: 160, desc: 'Infuses forge heat for +54% total attack power.' },
+  { lv: 4, name: 'Dragon-Tempered (+4)', cost: 260, desc: 'Tempered in dragonfire for +72% total attack power.' },
+  { lv: 5, name: 'Mythic Masterwork (+5)', cost: 400, desc: 'Maximum forge mastery: +90% total attack power!' },
+];
+function forgeWeaponLevel() { return story.wlv || (story.sharp ? 1 : 0); }
+function openForge(note, warn) {
+  if (!P.role) return openDialog('Brannoc', ['Bring me a real weapon first, Delver! Lolo Tomas can take you to the Circle of Callings on Starfall Hill.']);
+  const R = ROLES[P.role];
+  const wlv = forgeWeaponLevel();
+  const nextTier = FORGE_TIERS.find((t) => t.lv === wlv + 1);
+  const items = [];
+  if (nextTier) {
+    items.push({
+      name: `${R.wname} +${nextTier.lv}`,
+      tag: `Weapon Upgrade · Tier ${nextTier.lv}/5`,
+      desc: nextTier.desc,
+      ico: 'anvil',
+      cost: nextTier.cost,
+      give: () => {
+        story.wlv = nextTier.lv; story.sharp = true; saveStory();
+        for (let i = 0; i < 28; i++) parts.push({ x: P.x + rnd(-6, 6), y: P.y - 20, vx: rnd(-120, 120), vy: rnd(-160, -40), life: .75, c: pick(['#FFD45E', '#FF9A3C', '#FFF2A8']), g: 260, glow: true });
+        sfx.clank(); shakeIt(.2, 3);
+        refreshTitle();
+        if (Q.i === CH1 + 1) advance();
+        openForge(`Forged ${R.wname} +${nextTier.lv}!`, false);
+      },
+    });
+  } else {
+    items.push({
+      name: `${R.wname} +5`,
+      tag: 'Weapon Upgrade · MAX',
+      desc: 'Your weapon is forged to Mythic Masterwork (+90% attack power).',
+      ico: 'anvil',
+      cost: 0,
+      owned: () => true,
+      give: () => {},
+    });
+  }
+  items.push(
+    { name: 'Iron Pauldrons', tag: 'Armor Upgrade', desc: 'Reduces all monster damage by 20% in Eldmere & Mossy Grotto.', ico: 'vest', cost: 90, give: () => { story.pauldrons = true; saveStory(); sfx.clank(); }, owned: () => !!story.pauldrons },
+    { name: 'Runed Pommel', tag: 'Weapon Mod', desc: 'Increases critical hit chance from 15% to 25%.', ico: 'charm', cost: 130, give: () => { story.critmod = true; saveStory(); sfx.clank(); }, owned: () => !!story.critmod },
+    { name: 'Quicksilver Oil', tag: 'Skill Mod', desc: 'Reduces Q and Space skill cooldowns by 15%.', ico: 'tonic', cost: 150, give: () => { story.haste = true; saveStory(); sfx.clank(); }, owned: () => !!story.haste },
+  );
+  openStall({
+    name: "Brannoc's Forge",
+    who: `Brannoc · ${R.wname}${wlv ? ' +' + wlv : ''} (${wlv}/5)`,
+    npc: 'Brannoc',
+    items,
+  }, note, warn);
+}
+
 let shopOpen = false, curShop = null;
 function openStall(st, note, warn) {
   curShop = st; shopOpen = true;
@@ -505,6 +559,7 @@ function act() {
       return openDialog('Lolo Tomas', loloLine());
     }
     if (storyTalk(it.name)) return;
+    if (it.name === 'Brannoc') return openForge();
     if (it.name === 'Vessa') return openStall(VESSA_SHOP);
     if (it.name === 'Guildmaster Maren') {
       if (Q.i === 5) { advance(); return openDialog(it.name, MAREN[2]); }
@@ -544,6 +599,7 @@ function act() {
     return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
       [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
   }
+  if (it.title === 'Forge') return openForge();
   if (it.title === 'Mossy Grotto') {
     if (Q.i === 6) advance();
     const ready = grottoState.day !== grottoToday();

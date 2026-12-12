@@ -136,7 +136,8 @@ function burst(x, y, c, n, sp = 90, life = .45, glow = true) { for (let i = 0; i
 const rgbHex = (c) => toHex(c.map((v) => Math.round(v)));
 function hitMob(m, mult, o = {}) {
   if (m.dead) return 0;
-  const crit = Math.random() < .15, dmg = Math.max(1, Math.round(power() * mult * rnd(.85, 1.15) * (crit ? 2 : 1)));
+  const critChance = story.critmod ? .25 : .15;
+  const crit = Math.random() < critChance, dmg = Math.max(1, Math.round(power() * mult * rnd(.85, 1.15) * (crit ? 2 : 1)));
   m.hp -= dmg; m.hurt = .2; if (o.stun) { m.stun = Math.max(m.stun, o.stun); }
   const a = o.a ?? Math.atan2(m.y - P.y, m.x - P.x), kb = (o.kb ?? 120) * (crit ? 1.4 : 1) * (m.type === 'king' ? .25 : 1); m.kx = Math.cos(a) * kb; m.ky = Math.sin(a) * kb;
   const R = P.role ? ROLES[P.role] : { c: [255, 255, 255] };
@@ -243,7 +244,7 @@ function skill(slot, aimA) {
   if (busy() || P.gift) return;
   if (!P.role) { tip('noskill', 'Skills unlock when you get a weapon from Lolo Tomas.', true); return; }
   if (P.cds[slot] > 0 || P.roll || P.dash) return;
-  const R = ROLES[P.role], a = aimA ?? autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2]; started || startGame(); faceTo(a);
+  const R = ROLES[P.role], a = aimA ?? autoAim(240), q = slot === 'q'; P.cds[slot] = R.cd[q ? 1 : 2] * (story.haste ? .85 : 1); started || startGame(); faceTo(a);
   const shout = (t) => floats.push({ x: P.x, y: P.y - 56, text: t, c: R.hex, life: 1, s: 1.4, vy: -30 });
   shout(R.sk[q ? 1 : 2] + '!');
   switch (P.role + (q ? 'Q' : 'F')) {
@@ -318,6 +319,7 @@ function drink() {
 function hurtPlayer(dmg, from) {
   if (P.inv > 0 || P.roll || P.dash) return;
   if (P.role === 'warden') dmg = Math.max(1, Math.round(dmg * 0.7));   // Stonewarden passive Thick Skin (matches dungeon)
+  if (story.pauldrons) dmg = Math.max(1, Math.round(dmg * 0.8));        // Brannoc's Iron Pauldrons (-20% dmg)
   if (P.shield) { const ab = Math.min(P.shield.hp, dmg); P.shield.hp -= ab; dmg -= ab; fx.push({ k: 'flash', x: P.x, y: P.y - 18, r: 26, t: 0, life: .15, c: [150, 215, 255] }); if (P.shield.hp <= 0) P.shield = null; if (!dmg) { P.inv = .5; return; } }
   P.hp -= dmg; P.inv = 0.9; sfx.hurt(); shakeIt(.18, 3);
   const dx = P.x - from.x, dy = P.y - from.y, d = Math.hypot(dx, dy) || 1; P.kx = dx / d * 160; P.ky = dy / d * 160;

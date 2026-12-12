@@ -134,15 +134,12 @@ function storyTalk(name) {
     return false;
   }
   if (name === 'Brannoc') {
-    if (Q.i === CH1 + 1) {
-      if (P.gold < SHARP_COST) return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it. You have ${P.gold}. Slimes drop coins, you know.`]);
-      return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `${SHARP_COST} gold and I will put an edge on it that the Gloop Mother will remember.`], null, null,
-        [{ label: `Pay ${SHARP_COST} gold`, fn: sharpen }, { label: 'Not yet', fn: null }]);
-    }
     if (Q.i === CH3) return say(name, ['Can you feel that heat from the well? Under the caverns lies the Molten Forge, and the Hollow King rules it.',
       'Watch out for Rubble Golems down there — their stone shields block hits from the front. Circle behind them, and never linger on glowing vents.',
       'Go down the Deepwell alone to enter the Molten Forge. Bring back that third Heart Shard!'], () => advance());
-    if (story.sharp) return say(name, `That edge still holding? Good. Bring me ore and scales from below and we will talk about real gear.`);
+    if (Q.i === CH1 + 1) {
+      return say(name, [`So Maren sent you. Let me see that ${w}... dull as a spoon.`, `Step up to my anvil — ${SHARP_COST} gold and I'll forge a Tempered Edge (+1) on it!`], () => openForge());
+    }
     return false;
   }
   if (name === 'Sister Lio') {
@@ -239,7 +236,11 @@ function sharpen() {
   sfx.clank(); shakeIt(.2, 3);
   toast('Weapon sharpened!', 'Your attacks hit 20% harder in Eldmere.'); advance();
 }
-function refreshTitle() { const R = P.role ? ROLES[P.role] : null; if (R) $('role').textContent = (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}`; }
+function refreshTitle() {
+  const R = P.role ? ROLES[P.role] : null;
+  const wlv = forgeWeaponLevel();
+  if (R) $('role').textContent = (story.title ? story.title + ' · ' : '') + `${R.name} · ${R.wname}${wlv ? ' +' + wlv : ''}`;
+}
 
 // ---------------- after a run: the town hears what happened below
 function afterDelve(r) {

@@ -22,6 +22,7 @@ const ICONS = {
   tonic: pix(16, 16, (x) => { R_(x, O, 5, 0, 6, 4); DISC(x, O, 8, 10, 6); R_(x, '#F2C14E', 6, 1, 4, 2); R_(x, '#C9C2D8', 6, 3, 4, 2); DISC(x, '#3EA88E', 8, 10, 5); DISC(x, '#7EE8C8', 7, 9, 3); R_(x, '#FFFFFF', 5, 8, 2, 2); R_(x, '#FFE68A', 12, 3, 1, 3); R_(x, '#FFE68A', 11, 4, 3, 1); }),
   whetstone: pix(16, 16, (x) => { for (let i = 0; i < 8; i++) { R_(x, O, 1 + i, 9 - i, 7, 5); } for (let i = 0; i < 7; i++) { R_(x, '#6E788A', 2 + i, 9 - i, 5, 3); R_(x, '#9AA4B8', 2 + i, 9 - i, 5, 1); } R_(x, '#C8D2E4', 6, 5, 4, 1); R_(x, '#FFFFFF', 8, 4, 2, 1); R_(x, '#FFD45E', 12, 9, 2, 2); R_(x, '#FFF2A8', 10, 12, 1, 1); R_(x, '#F28A1E', 13, 6, 1, 1); }),
   tome: pix(16, 16, (x) => { R_(x, O, 2, 1, 12, 14); R_(x, '#2E4A8A', 3, 2, 10, 12); R_(x, '#3E6AB8', 4, 2, 8, 10); R_(x, '#F4E6C0', 4, 12, 9, 2); R_(x, '#F2C14E', 3, 2, 2, 12); R_(x, '#F2C14E', 6, 5, 4, 4); R_(x, '#FFE68A', 7, 6, 2, 2); R_(x, '#E5534B', 9, 12, 2, 3); }),
+  anvil: pix(16, 16, (x) => { R_(x, O, 1, 5, 14, 5); R_(x, O, 4, 9, 8, 3); R_(x, O, 2, 11, 12, 4); R_(x, '#6E7484', 2, 6, 12, 3); R_(x, '#A8B2C8', 2, 6, 12, 1); R_(x, '#4E5462', 5, 9, 6, 3); R_(x, '#5A6070', 3, 12, 10, 2); R_(x, '#FFD45E', 6, 2, 2, 2); R_(x, '#FF8A2A', 10, 1, 2, 2); R_(x, '#FFF2A8', 8, 3, 1, 1); }),
 };
 { const st = document.createElement('style'); st.textContent = Object.entries(ICONS).map(([k, c]) => `.ico.${k}{background-image:url(${c.toDataURL()})}`).join(''); document.head.append(st); }
 function skillIcon(role, slot) {
