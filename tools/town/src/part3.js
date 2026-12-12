@@ -183,9 +183,7 @@ addEventListener('keydown', (e) => {
   if (k === 'c') openLook();
   if (k === 'm') openBigMap();
   if (k === 'n') showMap = !showMap;
-  if (k === 'p') openParty();
   if (k === 'j') openJournal();
-  if (k === 'g') doWave();
   if (k === 't') fast = !fast;
   if (k === 'h' || k === '?') toggleHelp();
   if (k === 'escape' && dialog) { if (dialog.choices) closeDialogWith(null); else nextDialog(); }
@@ -198,7 +196,7 @@ function toggleHelp() { const h = $('helpcard'); h.style.display = h.style.displ
 $('hclose').addEventListener('click', toggleHelp);
 $('hmenu').addEventListener('click', () => { toggleHelp(); embedded ? toParent({ type: 'dc:menu' }) : toast('Main menu', 'Open Eldmere from the Dungeon Crew main menu.'); }); $('bH').addEventListener('click', toggleHelp);
 $('dialog').addEventListener('click', () => nextDialog());
-tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap()); tap('bY', () => openParty());
+tap('bE', () => act()); tap('bA', () => (dialog ? nextDialog() : attack())); tap('bQs', () => skill('q')); tap('bFs', () => skill('f')); tap('bP', () => drink()); tap('bC', () => openLook()); tap('bM', () => openBigMap());
 const toWorld = (cx, cy) => ({ x: cx * dpr / zoom + Math.round(cam.x), y: cy * dpr / zoom + Math.round(cam.y) });
 // Where the mouse points, so keyboard skills aim there too (null until the mouse is used).
 let mouseAt = null;

@@ -254,12 +254,11 @@ DOORS.append(('Forge', 'Brannoc\'s forge: gear, upgrades and crafting.', buildin
 building(55, 40, 4, 3, '#B8402E', '#A07A52', chimney=True); building(52, 46, 4, 3, '#4E7A3A', '#B89A72', style='plaster')
 DOORS.append(('Farmhouse', 'Farmer Tess lives here. Her fields feed Hearthhold.', building(78, 32, 5, 3, '#C8702E', '#A07A52', chimney=True, kind='farm')))
 
-# market stalls
+# market stalls (only the solid wooden counter row sy+1 blocks; overhead awning sy is walkable underneath)
 def stall(sx, sy, a):
     WA.stall(G, O, tx(sx), tx(sy), a)
-    block(sx, sy, sx + 2, sy + 1)
-    for y in (sy, sy + 1):
-        for x in range(sx, sx + 3): low[y][x] = True
+    block(sx, sy + 1, sx + 2, sy + 1)
+    for x in range(sx, sx + 3): low[sy + 1][x] = True
 stall(50, 36, '#C8402A'); stall(54, 36, '#3E6AB8')
 
 # the Deepwell
@@ -366,12 +365,12 @@ def tomas_extra(put, rect, layer):
 NPCS = []
 def npc(name, x, y, line, **p):
     NPCS.append({'name': name, 'x': x, 'y': y, 'line': line, 'img': png64(sprite(avatar(**p), 1, smooth=False))})
-    blocked[y][x] = True
-npc('Lolo Tomas', 47, 37, 'Ah, a new Delver! The Deepwell behind me goes down to the Sunken Cellar. Go when your crew is ready, apo.', gender='boy', hair='short', skin='#E3AE82', hair_color='#E8E4DA', main='#7A5232', trim='#C9A86A', eyes='sleepy', beard=True, extra=tomas_extra)
+    if name != 'Lolo Tomas': blocked[y][x] = True
+npc('Lolo Tomas', 47, 37, 'Ah, a new Delver! The Deepwell behind me goes down to the Sunken Cellar. Step down when you are ready, apo.', gender='boy', hair='short', skin='#E3AE82', hair_color='#E8E4DA', main='#7A5232', trim='#C9A86A', eyes='sleepy', beard=True, extra=tomas_extra)
 npc('Guildmaster Maren', 48, 30, 'Six Heart Shards. Six Fallen guard them. Bring them back and we can save Eldmere.', gender='girl', build='sturdy', hair='bob', skin=SKINS[3], hair_color='#9A9AA8', main='#3E5A9A', trim='#F2C14E', eyes='sharp')
 npc('Brannoc', 57, 30, 'Bring me ore and scales and I will make you gear worth dying less in.', gender='boy', build='sturdy', hair='short', skin=SKINS[4], hair_color='#C8452E', main='#5A5A6A', trim='#C8452E', beard=True, eyes='sharp')
-npc('Sister Lio', 41, 45, 'Potions are 30 gold. Feathers are worth every coin when a friend falls.', gender='girl', hair='long', skin=SKINS[0], hair_color='#F4EBD2', main='#E8E4DA', trim='#7A5AC8')
-npc('Vessa', 53, 38, 'Trading post is open. Swap gear with other Delvers face to face.', gender='girl', hair='buns', skin=SKINS[2], hair_color='#7A5AC8', main='#7A4EA8', trim='#F2C14E')
+npc('Sister Lio', 41, 45, 'Potions are 30 gold. Drink one before you fall.', gender='girl', hair='long', skin=SKINS[0], hair_color='#F4EBD2', main='#E8E4DA', trim='#7A5AC8')
+npc('Vessa', 55, 38, 'Welcome to the market stalls! Fresh supplies, charms, and gear right here.', gender='girl', hair='buns', skin=SKINS[2], hair_color='#7A5AC8', main='#7A4EA8', trim='#F2C14E')
 npc('Pip', 33, 36, 'Errands today: beat 40 monsters, revive a friend, pick up 300 gold. Easy, right?', gender='boy', hair='messy', skin=SKINS[1], hair_color='#B87A3A', main='#C88A2E', trim='#3E6AB8')
 npc('Farmer Tess', 80, 36, 'Spores ate half my mushroom farm. If you clear the caverns, I will pay you in crops and coin.', gender='girl', hair='ponytail', skin=SKINS[3], hair_color='#7A4A2A', main='#3E8A4E', trim='#E8C26A')
 npc('Old Fisher Ben', 45, 53, 'The lake was warm all winter, back when the Heart was whole. Now look at it.', gender='boy', hair='hood', skin=SKINS[5], main='#2E8A8A', eyes='sleepy')

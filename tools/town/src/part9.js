@@ -31,7 +31,7 @@ const SHARD_CHAPTERS = [
     cardSub: 'One Heart Shard is home. Five Fallen still hold the rest.',
     loloLines: ['Apo... is that what I think it is? You beat the Gloop Mother!', 'That glow in your hands is a Heart Shard. Hurry, take it to Maren at the Guild Hall!'],
     marenAsk: ['Is that... a Heart Shard? After all these years.', 'Hold it over the Deepwell. The Heart remembers where it belongs.'],
-    marenPlaced: ['Feel that? The water in the well is warm again. One shard home, five to go.', 'For this, the Guild names you Gloopbane. Wear it proudly. Your crewmates will see it over your head.'],
+    marenPlaced: ['Feel that? The water in the well is warm again. One shard home, five to go.', 'For this, the Guild names you Gloopbane. Wear it proudly, hero of Eldmere!'],
     reward: [150, 200, 0] },
   { shards: 2, bossQ: SHARD2_Q, floor: 1, floorName: 'Fungal Caverns', title: 'Sporebane',
     beam: [180, 255, 160], ring: [200, 255, 180], spark: '#A8F08A',
@@ -191,7 +191,7 @@ function storyLolo() {
   if (Q.i === CH1 + 1) return P.gold >= SHARP_COST ? 'Brannoc\'s forge is east of the plaza. Follow the orange glow.' : `Brannoc wants ${SHARP_COST} gold. Slimes south of town drop coins, apo.`;
   if (Q.i === CH1 + 2) return 'Glowing green herbs grow all around Eldmere. Walk over them to pick them.';
   if (Q.i === CH1 + 3) return 'Sister Lio is at the Moon Chapel, south-west of the plaza.';
-  if (Q.i === SHARD_Q) return 'The Gloop Mother is at the very bottom of the Sunken Cellar. Go down alone, or bring friends (P) if you like, apo.';
+  if (Q.i === SHARD_Q) return 'The Gloop Mother is at the very bottom of the Sunken Cellar. Step down the Deepwell when you are ready, apo.';
   if (Q.i === SHARD_Q + 1) return 'That shard is warm in your hands, apo! Maren is waiting.';
   if (Q.i === CH2) return 'Maren is looking for you, apo. Something about spores.';
   if (Q.i === CH2 + 1) return 'Tess\'s farm is across the river, east of town.';
@@ -277,7 +277,6 @@ const ERRANDS = {
   tkills: { need: 12, text: 'Defeat 12 monsters around Eldmere' },
   herbs: { need: 5, text: 'Pick 5 herbs or crystals' },
   pots: { need: 6, text: 'Break 6 pots or crates' },
-  wave: { need: 1, text: 'Wave at a crewmate in Eldmere' },
 };
 const ERRAND_PAY = { gold: 40, xp: 50 }, ERRAND_BONUS = { gold: 100, pots: 1 };
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -290,7 +289,7 @@ function dayPick(day) {   // always one Deepwell errand, plus two others
 let errands = store.get('eldmere-errands', null);
 function errandsToday() {
   const day = today();
-  if (!errands || errands.day !== day) { errands = { day, list: dayPick(day).map((id) => ({ id, n: 0, paid: false })), bonus: false }; store.set('eldmere-errands', errands); }
+  if (!errands || errands.day !== day || !errands.list || errands.list.some((e) => !ERRANDS[e.id])) { errands = { day, list: dayPick(day).map((id) => ({ id, n: 0, paid: false })), bonus: false }; store.set('eldmere-errands', errands); }
   return errands;
 }
 const errandsOpen = () => Q.i >= CH1;

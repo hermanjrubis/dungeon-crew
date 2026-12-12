@@ -18,13 +18,27 @@
   function compose(AV, ATLAS, lk, facing, f, canvas) {
     const c = canvas || document.createElement('canvas'); c.width = FRAME_W; c.height = FRAME_H;
     const x = c.getContext('2d', { willReadFrequently: true });
-    const g = lk.gender, acc = lk.acc || 'none', hat = lk.hat || 'none', fr = (p) => `${p}|${acc}|${facing}|${f}`;
-    const order = [acc !== 'none' && fr('accB'), `hairB|${lk.hair}|${facing}`, `body|${g}|${facing}|${f}`, `fit|${g}|${lk.fit}|${facing}|${f}`, `head|${facing}`,
+    const g = lk.gender, acc = lk.acc || 'none', hat = lk.hat || 'none', hooded = hat === 'hood', fr = (p) => `${p}|${acc}|${facing}|${f}`;
+    const order = [acc !== 'none' && fr('accB'), !hooded && `hairB|${lk.hair}|${facing}`, `body|${g}|${facing}|${f}`, `fit|${g}|${lk.fit}|${facing}|${f}`, `head|${facing}`,
       facing !== 'up' && `eyes|${lk.eyes}|${facing}`, lk.beard && facing !== 'up' && `beard|${facing}`, acc !== 'none' && fr('accM'),
-      `hairF|${lk.hair}|${facing}`, lk.face && lk.face !== 'none' && facing !== 'up' && `face|${lk.face}|${facing}`, hat !== 'none' && `hat|${hat}|${facing}`, acc !== 'none' && fr('accF')];
+      (!hooded || facing !== 'up') && `hairF|${lk.hair}|${facing}`, lk.face && lk.face !== 'none' && facing !== 'up' && `face|${lk.face}|${facing}`, hat !== 'none' && `hat|${hat}|${facing}`, acc !== 'none' && fr('accF')];
     for (const k of order) {
       if (!k || !(k in AV.index)) continue;
-      const i = AV.index[k]; x.drawImage(ATLAS, (i % AV.cols) * 32, Math.floor(i / AV.cols) * 46, 32, 46, 1, 1, 32, 46);
+      const i = AV.index[k];
+      const clipHair = hooded && k.startsWith('hairF|');
+      if (clipHair) {
+        // Keep only the bangs inside the hood opening so no hairstyle (afro, fluffy, spiky, mohawk, buns, etc.) pokes outside the hood.
+        x.save();
+        x.beginPath();
+        if (facing === 'side') {
+          x.rect(16, 11, 11, 14);
+        } else {
+          x.ellipse(17, 17.6, 10.2, 8.6, 0, 0, Math.PI * 2);
+        }
+        x.clip();
+      }
+      x.drawImage(ATLAS, (i % AV.cols) * 32, Math.floor(i / AV.cols) * 46, 32, 46, 1, 1, 32, 46);
+      if (clipHair) x.restore();
     }
     const d = x.getImageData(0, 0, FRAME_W, FRAME_H), px = d.data;
     const base = { skin: lk.skin, hair: lk.hair_c, main: lk.main, trim: lk.trim, pants: lk.pants, boots: lk.boots, eye: lk.eye, acc: lk.acc_c || '#B8402E', hat: lk.hat_c || '#3A3446' }, memo = {};

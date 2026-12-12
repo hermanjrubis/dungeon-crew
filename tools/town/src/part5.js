@@ -26,10 +26,28 @@ let zoneName = '', zoneTimer = 0, last = performance.now(), arrived = false;
 function startGame() { if (started) return; started = true; $('intro').style.display = 'none'; setTimeout(() => questBanner(Q.i === 0 ? 'Your first quest' : 'Current quest'), 400); }
 function zoneAt() { const tx = P.x / T, ty = P.y / T; return WORLD.zones.find((z) => tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1); }
 function collide(nx, ny) {
-  for (const [cx, cy] of [[nx - 6, ny - 6], [nx + 6, ny - 6], [nx - 6, ny], [nx + 6, ny]]) if (solid(cx, cy)) return true;
+  for (const [cx, cy] of [[nx - 5, ny - 5], [nx + 5, ny - 5], [nx - 5, ny], [nx + 5, ny]]) if (solid(cx, cy)) return true;
   return false;
 }
-function tryMove(dx, dy) { if (!collide(P.x + dx, P.y)) P.x += dx; if (!collide(P.x, P.y + dy)) P.y += dy; }
+function tryMove(dx, dy) {
+  if (dx) {
+    if (!collide(P.x + dx, P.y)) P.x += dx;
+    else {
+      // Gentle corner slide when grazing the edge of a 1-tile gap (stalls, benches, doorways)
+      const step = Math.min(Math.abs(dx), 2.2);
+      if (!collide(P.x + dx, P.y - 7) && !collide(P.x, P.y - step)) P.y -= step;
+      else if (!collide(P.x + dx, P.y + 7) && !collide(P.x, P.y + step)) P.y += step;
+    }
+  }
+  if (dy) {
+    if (!collide(P.x, P.y + dy)) P.y += dy;
+    else {
+      const step = Math.min(Math.abs(dy), 2.2);
+      if (!collide(P.x - 7, P.y + dy) && !collide(P.x - step, P.y)) P.x -= step;
+      else if (!collide(P.x + 7, P.y + dy) && !collide(P.x + step, P.y)) P.x += step;
+    }
+  }
+}
 function ghost() { P.ghosts.push({ x: P.x, y: P.y, face: P.face, f: P.anim ? 3 : 0, life: .25 }); }
 function updateLolo(dt) {
   const L = LOLO; L.sayT -= dt; L.moving = false;

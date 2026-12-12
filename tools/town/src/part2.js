@@ -301,7 +301,7 @@ const QUESTS = [
   { text: () => 'Defeat Prismaurus', hint: 'Press E at the Deepwell and choose Go down alone: Crystal Wastes. It waits in the last room.', key: 'look', target: () => ({ x: 48.5 * T, y: 33.2 * T }) },
   { text: () => 'Return the final Heart Shard to Maren', hint: 'Maren is in front of the Guild Hall, right behind the Deepwell.', key: 'talk', target: () => npcAt('Guildmaster Maren') },
   // Free roam after restoring all 6 Heart Shards (STORY_END = 33)
-  { text: () => 'The Heart of Eldmere is whole!', hint: 'All six Heart Shards are home! Choose any floor at the Deepwell, do Pip\'s errands, or delve with friends.', target: () => null },
+  { text: () => 'The Heart of Eldmere is whole!', hint: 'All six Heart Shards are home! Choose any floor at the Deepwell, explore Mossy Grotto, or do Pip\'s errands.', target: () => null },
 ];
 let Q = store.get('eldmere-quest2', { i: 0, n: 0 });
 Q.i = clamp(Q.i | 0, 0, QUESTS.length - 1);
@@ -384,12 +384,13 @@ function storyFloor() {
 }
 const FLOOR_NAMES = ['Sunken Cellar', 'Fungal Caverns', 'Molten Forge', "Dragon's Roost", 'Rot Warrens', 'Crystal Wastes'];
 function goDungeon(solo, floorOverride) {
-  if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to go down with a crew.');
-  const floor = solo ? (Number.isInteger(floorOverride) ? floorOverride : storyFloor()) : undefined;
-  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: !!solo, floor, look: curLook() });
+  if (!embedded) return toast('The Deepwell', 'Open Eldmere from the Dungeon Crew main menu to enter the Deepwell.');
+  // Story Mode is strictly 1-player solo play.
+  const floor = Number.isInteger(floorOverride) ? floorOverride : storyFloor();
+  toParent({ type: 'dc:dungeon', heroClass: P.role, color: heroColor(), level: P.lv, solo: true, floor, look: curLook() });
 }
 function openDeepwellFloors() {
-  openDialog('The Deepwell · Choose a floor', ['All six Heart Shards are home. Which floor will you delve alone?'], null, null, [
+  openDialog('The Deepwell · Choose a floor', ['All six Heart Shards are home. Which floor will you descend into?'], null, null, [
     ...FLOOR_NAMES.map((name, i) => ({ label: `Floor ${i + 1} · ${name}`, fn: () => goDungeon(true, i) })),
     { label: 'Not yet', fn: null }
   ]);
@@ -583,21 +584,16 @@ function act() {
   }
   if (it.title === 'The Deepwell') {
     if (!P.role) return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. You can hear something moving below.', 'You have no weapon yet. Lolo Tomas can help you with that.'], null, null);
-    const crew = PARTY.code ? PARTY.members.length : 0;
-    if (crew > 1) {
-      return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Take your party of ${crew} down as a ${ROLES[P.role].name}? Everyone goes to the lobby together.`], null, null,
-        [{ label: 'Go down', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
-    }
     if (SHARD_CHAPTERS.some((c) => Q.i === c.bossQ + 1)) {
-      return openDialog('The Deepwell', ['The Heart Shard in your hands hums over the well.', 'Bring it to Guildmaster Maren first so the next floor can open, or gather friends for a crew run.'], null, null,
-        [{ label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+      return openDialog('The Deepwell', ['The Heart Shard in your hands hums over the well.', 'Bring it to Guildmaster Maren first so the next floor can open.'], null, null,
+        [{ label: 'Okay', fn: null }]);
     }
     if (Q.i >= STORY_END) {
-      return openDialog('The Deepwell', ['Warm light rises from the restored Heart below. Every floor of the Deepwell is open to you.', 'Go down alone to any floor, or gather a crew of up to 4 for a full run from the top?'], null, null,
-        [{ label: 'Go down alone · Choose floor', fn: openDeepwellFloors }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+      return openDialog('The Deepwell', ['Warm light rises from the restored Heart below. Every floor of the Deepwell is open to you.', 'Choose which floor you want to descend into.'], null, null,
+        [{ label: 'Choose floor', fn: openDeepwellFloors }, { label: 'Not yet', fn: null }]);
     }
-    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Go down alone to the ${FLOOR_NAMES[storyFloor()]} (your story), or gather a crew of up to 4 for a full run from the top?`], null, null,
-      [{ label: 'Go down alone · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'With friends', fn: () => goDungeon(false) }, { label: 'Not yet', fn: null }]);
+    return openDialog('The Deepwell', ['Stone stairs spiral down into the dark. Monsters wait on every floor below.', `Descend into the ${FLOOR_NAMES[storyFloor()]} to continue your story?`], null, null,
+      [{ label: 'Descend · ' + FLOOR_NAMES[storyFloor()], fn: () => goDungeon(true) }, { label: 'Not yet', fn: null }]);
   }
   if (it.title === 'Forge') return openForge();
   if (it.title === 'Mossy Grotto') {

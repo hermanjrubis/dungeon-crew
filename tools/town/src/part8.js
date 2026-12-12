@@ -34,53 +34,18 @@ window.addEventListener('message', (e) => {
 });
 toParent({ type: 'dc:hello' });
 
-function openParty() { if (!embedded) return toast('Party', 'Open Eldmere from the Dungeon Crew main menu to play with friends.'); partyOpen = true; $('party').style.display = 'flex'; $('pmsg').textContent = ''; renderParty(); }
+function openParty() { /* Story Mode is strictly solo 1-player */ }
 function closeParty() { partyOpen = false; $('party').style.display = 'none'; }
 let partyRenderT = 0;
-function renderPartySoon() { if (partyOpen && performance.now() - partyRenderT > 800) renderParty(); }
+function renderPartySoon() {}
 function renderParty() {
-  partyRenderT = performance.now();
-  const box = $('pbody'); box.innerHTML = '';
-  const n = PARTY.members.length, inTown = [...PARTY.peers.values()].filter((p) => performance.now() - p.seen < 4000).length + 1;
-  $('pchip').style.display = PARTY.code ? 'block' : 'none';
-  $('pchip').textContent = PARTY.code ? `Party ${PARTY.code} · ${inTown} in town` : '';
-  if (!partyOpen) return;
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  if (!PARTY.code) {
-    box.append(el('p', 'pnote', 'Make a party and share its code, or type a friend\'s code. Your crew will see each other walk around Eldmere.'));
-    const name = el('input'); name.id = 'pname'; name.placeholder = 'Your name'; name.maxLength = 16; name.value = myName();
-    const create = el('button', 'pbig', 'Create party'); create.disabled = partyBusy;
-    create.addEventListener('click', () => { partyBusy = true; $('pmsg').textContent = ''; toParent({ type: 'dc:party-create', name: $('pname').value }); renderParty(); });
-    const code = el('input'); code.id = 'pcode'; code.placeholder = 'Party code'; code.maxLength = 6; code.autocapitalize = 'characters';
-    const join = el('button', 'pghost', 'Join'); join.disabled = partyBusy;
-    join.addEventListener('click', () => { partyBusy = true; $('pmsg').textContent = ''; toParent({ type: 'dc:party-join', name: $('pname').value, code: $('pcode').value }); renderParty(); });
-    const r1 = el('div', 'prow'); r1.append(el('label', '', 'Name'), name);
-    const r2 = el('div', 'prow'); r2.append(code, join);
-    box.append(r1, create, el('p', 'por', 'or join a friend'), r2);
-    for (const inp of [name, code]) inp.addEventListener('keydown', (e) => e.stopPropagation());
-    return;
-  }
-  const c = el('div', 'pcode'); c.append(el('small', '', 'Party code'), el('b', '', PARTY.code)); box.append(c);
-  box.append(el('p', 'pnote', `Share this code with up to ${4 - 1} friends. When anyone goes down the Deepwell, the whole party goes to the lobby together.`));
-  const list = el('ul', 'plist');
-  for (const m of PARTY.members) {
-    const li = el('li'); const p = PARTY.peers.get(m.id), here = m.id === PARTY.me || (p && performance.now() - p.seen < 4000);
-    const role = m.id === PARTY.me ? P.role : p && p.role;
-    li.append(el('b', '', m.name + (m.id === PARTY.me ? ' (you)' : '') + (m.id === PARTY.hostId ? ' ★' : '')),
-      el('span', '', (role ? ROLES[role].name : 'No weapon yet') + (m.id === PARTY.me ? ` · Lv ${P.lv}` : p ? ` · Lv ${p.lv}` : '')),
-      el('em', here ? 'on' : '', here ? 'In town' : 'In the lobby'));
-    list.append(li);
-  }
-  box.append(list);
-  const r = el('div', 'prow');
-  const wave = el('button', 'pbig', 'Wave (G)'); wave.addEventListener('click', () => { doWave(); });
-  const leave = el('button', 'pghost', 'Leave party'); leave.addEventListener('click', () => toParent({ type: 'dc:party-leave' }));
-  r.append(wave, leave); box.append(r);
+  $('pchip').style.display = 'none';
+  $('party').style.display = 'none';
 }
 $('pclose').addEventListener('click', closeParty);
 $('pchip').addEventListener('click', openParty);
 let myWave = 0;
-function doWave() { if (!PARTY.code) return openParty(); myWave = 2.2; toParent({ type: 'dc:wave' }); sfx.talk(); if (livePeers().length) errand('wave'); }
+function doWave() { /* Story Mode is strictly solo 1-player */ }
 function updateParty(dt) {
   myWave = Math.max(0, myWave - dt);
   for (const p of PARTY.peers.values()) {
