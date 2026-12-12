@@ -26,10 +26,8 @@ function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
   dark.width = Math.ceil(cv.width / 2); dark.height = Math.ceil(cv.height / 2);
-  const base = Math.max(2, Math.round(Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
-  zoom = Math.max(2 * dpr, Math.round(base * dpr * 1.25));   // a closer camera so the heroes read bigger
-  // a phone held sideways is short: pull the camera back so you see about 13 tiles up and down, not 8
-  if (innerHeight <= 520) zoom = Math.max(2, Math.round(dpr * Math.min(innerWidth / (22 * T), innerHeight / (13 * T))));
+  // Keep a consistent, comfortable POV (~25x14.5 tiles) across windowed, fullscreen, and mobile screens.
+  zoom = Math.max(2, Math.round(Math.min(cv.width / (25 * T), cv.height / (14.5 * T))));
 }
 addEventListener('resize', resize); resize();
 const touch = matchMedia('(pointer: coarse)').matches;
