@@ -20,20 +20,25 @@
         </div>
       </div>
       <div class="hud-box hud-team" data-r="team"></div>
-      <button type="button" class="hud-pause-btn" data-r="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)">
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
-      </button>
-      <button type="button" class="hud-pause-btn hud-chat-btn" data-r="chatBtn" aria-label="Quick chat" title="Quick chat" aria-expanded="false">
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-      </button>
-      <div class="chat-menu hidden" data-r="chatMenu" role="menu" aria-label="Quick chat">
-        <span class="chat-head">Quick chat</span>
-        ${DC.data.QUICK_CHAT.map((t, i) => `<button type="button" role="menuitem" data-chat="${i}"><kbd>${i + 1}</kbd>${t}</button>`).join('')}
-      </div>
-      <div class="hud-box hud-room">
-        <span class="room-title" data-r="roomTitle"></span>
-        <div class="room-dots" data-r="roomDots"></div>
-        <span class="hud-gold"><img class="px-icon" src="${DC.icons.iconUrl('coin')}" width="22" height="22" alt="gold"><span data-r="gold"></span></span>
+      <div class="hud-top-right">
+        <div id="hud-top-comms" class="top-comms-slot"></div>
+        <div class="hud-chat-wrap">
+          <button type="button" class="hud-pause-btn hud-chat-btn" data-r="chatBtn" aria-label="Quick chat" title="Quick chat" aria-expanded="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H10l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="chat-menu hidden" data-r="chatMenu" role="menu" aria-label="Quick chat">
+            <span class="chat-head">Quick chat</span>
+            ${DC.data.QUICK_CHAT.map((t, i) => `<button type="button" role="menuitem" data-chat="${i}"><kbd>${i + 1}</kbd>${t}</button>`).join('')}
+          </div>
+        </div>
+        <button type="button" class="hud-pause-btn" data-r="pauseBtn" aria-label="Pause (Esc)" title="Pause (Esc)">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>
+        </button>
+        <div class="hud-box hud-room">
+          <span class="room-title" data-r="roomTitle"></span>
+          <div class="room-dots" data-r="roomDots"></div>
+          <span class="hud-gold"><img class="px-icon" src="${DC.icons.iconUrl('coin')}" width="22" height="22" alt="gold"><span data-r="gold"></span></span>
+        </div>
       </div>
       <div class="hud-box hud-hotbar" aria-label="Action bar">
         <div class="act"><canvas data-r="atkIco" width="16" height="16"></canvas><span class="act-key">${MOUSE.l}</span><span class="act-name" data-r="atkName"></span><i class="act-cd" data-r="atkCd"></i><b class="act-num" data-r="atkNum"></b></div>
@@ -112,6 +117,8 @@
       Net.pause(!lastSnap.paused);
     });
     built = true;
+    if (window.__syncFsBtn) window.__syncFsBtn();
+    if (window.Comms) Comms.updateVisibility();
   }
 
   // Title card between stages. The server freezes the game while it's up.

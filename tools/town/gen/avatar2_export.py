@@ -129,7 +129,7 @@ for fc in ('down', 'side', 'up'):
             layers[f'eyes|{es}|{fc}'] = pad(g)
         g = C.blank(); bm = C.ellipse_mask(16, 23.5, 8, 4.5) - C.rect_mask(0, 0, C.W, 19); C.shade_fill(g, bm, K['hair']); layers[f'beard|{fc}'] = pad(g)
     for hat in C.HATS[1:]:
-        hm, band, extra = C.hat_mask(hat)
+        hm, band, extra = C.hat_mask(hat, fc)
         if hat == 'helmet' and fc != 'down': hm = {(x, y) for (x, y) in hm if not (y >= 13 and 15 <= x <= 16)}   # nose guard only from the front
         g = C.blank(); C.shade_fill(g, hm, K['hat'])
         if band: C.shade_fill(g, band, C.dark(K['hat'], .25) if hat != 'cap' else C.dark(K['hat'], .15))

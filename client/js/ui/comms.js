@@ -42,19 +42,58 @@
   function updateVisibility() {
     const dock = $('comms-dock');
     const vdock = $('comms-voice-dock');
+    const lobbySlot = $('lobby-chat-slot');
     const screen = window.App ? App.screen : 'menu';
     const hide = !inRoom || screen === 'menu' || screen === 'town' || (screen === 'game' && !gameReady);
+    const inLobby = !hide && screen === 'lobby' && !!lobbySlot;
+    if (lobbySlot) lobbySlot.classList.toggle('hidden', !inLobby);
     if (dock) {
       dock.classList.toggle('hidden', hide);
+      dock.classList.toggle('in-lobby', inLobby);
       dock.classList.toggle('in-game', screen === 'game');
+      dock.classList.toggle('in-shop', screen === 'shop');
+      dock.classList.toggle('in-end', screen === 'end');
+      if (inLobby) {
+        if (dock.parentElement !== lobbySlot) lobbySlot.append(dock);
+        // In lobby, keep the docked chat box open & ready to read/type with zero overlap.
+        const panel = $('comms-panel'), feed = $('comms-feed'), toggle = $('comms-chat-btn');
+        if (panel) panel.classList.remove('hidden');
+        if (feed) feed.classList.add('hidden');
+        if (toggle) toggle.classList.add('hidden');
+        unread = 0;
+        renderBadge();
+        const log = $('comms-log');
+        if (log) log.scrollTop = log.scrollHeight;
+      } else {
+        if (dock.parentElement !== document.body) document.body.append(dock);
+        // Restore collapsed/open state outside lobby
+        const panel = $('comms-panel'), feed = $('comms-feed'), toggle = $('comms-chat-btn');
+        if (panel) panel.classList.toggle('hidden', !chatOpen);
+        if (feed) feed.classList.toggle('hidden', chatOpen);
+        if (toggle) toggle.classList.toggle('hidden', chatOpen);
+      }
     }
     if (vdock) {
       vdock.classList.toggle('hidden', hide);
       vdock.classList.toggle('in-game', screen === 'game');
+      vdock.classList.toggle('in-lobby', screen === 'lobby');
+      vdock.classList.toggle('in-shop', screen === 'shop');
+      vdock.classList.toggle('in-end', screen === 'end');
     }
+    if (window.__syncTopSlots) window.__syncTopSlots();
   }
 
   function setChatOpen(open) {
+    const dock = $('comms-dock');
+    const inLobby = !!(dock && dock.classList.contains('in-lobby'));
+    if (inLobby) {
+      chatOpen = true;
+      unread = 0;
+      renderBadge();
+      const inp = $('comms-input');
+      if (open && inp) setTimeout(() => inp.focus(), 10);
+      return;
+    }
     chatOpen = !!open;
     const panel = $('comms-panel');
     const feed = $('comms-feed');
@@ -318,7 +357,9 @@
       countEl.textContent = String(voicePeers.length);
       countEl.classList.toggle('hidden', voicePeers.length <= 0);
     }
+    const drop = $('comms-vdrop');
     if (leaveBtn) leaveBtn.classList.toggle('hidden', !inVoice);
+    if (drop) drop.classList.toggle('hidden', !inVoice && !voicePeers.length);
     if (list) {
       list.classList.toggle('hidden', !voicePeers.length);
       list.replaceChildren(...voicePeers.map((p) => {
@@ -363,20 +404,22 @@
         e.preventDefault();
         if (!inp) return;
         const text = inp.value.trim();
-        if (!text) { inp.blur(); setChatOpen(false); return; }
+        const inLobby = $('comms-dock') && $('comms-dock').classList.contains('in-lobby');
+        if (!text) { inp.blur(); if (!inLobby) setChatOpen(false); return; }
         inp.value = '';
         await Net.sendChat(text);
-        inp.blur();
-        setChatOpen(false);
+        if (!inLobby) { inp.blur(); setChatOpen(false); }
       });
     }
 
-    // Hotkeys: T (or Enter) opens chat box; M toggles mic mute when in voice (only when not typing).
+    // Hotkeys: T opens/focuses chat box; M toggles mic mute when in voice (only when not typing or in a modal).
     window.addEventListener('keydown', (e) => {
       if (!inRoom || (window.App && (App.screen === 'menu' || App.screen === 'town'))) return;
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      const avModal = $('avatar-modal'), setModal = $('settings');
+      if ((avModal && !avModal.classList.contains('hidden')) || (setModal && !setModal.classList.contains('hidden'))) return;
       const k = e.key.toLowerCase();
-      if ((k === 't' || e.key === 'Enter') && !e.repeat) {
+      if ((k === 't' || (e.key === 'Enter' && e.target === document.body)) && !e.repeat) {
         e.preventDefault();
         setChatOpen(true);
       } else if (k === 'm' && inVoice && !e.repeat) {
@@ -416,7 +459,8 @@
 
     Net.on('room:chat', (msg) => {
       appendMessage(msg);
-      if (!chatOpen && msg.id !== Net.id) {
+      const inLobby = $('comms-dock') && $('comms-dock').classList.contains('in-lobby');
+      if (!chatOpen && !inLobby && msg.id !== Net.id) {
         unread++;
         renderBadge();
       }

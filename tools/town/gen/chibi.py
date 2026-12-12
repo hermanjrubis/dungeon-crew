@@ -208,13 +208,51 @@ def hair_masks(style, facing):
     return back, front
 
 
-def hat_mask(kind):
+def hat_mask(kind, facing='down'):
     if kind == 'beanie':
         return ellipse_mask(16, 10, 12.6, 9.5) - rect_mask(0, 13, W, H) | rect_mask(4, 11, 27, 13), rect_mask(4, 11, 27, 13), ellipse_mask(16, 1.5, 2.6, 2.2)
     if kind == 'bandana':
         return rect_mask(5, 9, 26, 11) | ellipse_mask(26, 11, 2.2, 2) | rect_mask(26, 12, 28, 16), set(), set()
     if kind == 'hood':
-        return (ellipse_mask(16, 13, 14, 12.5) - ellipse_mask(16, 17.5, 10.5, 8.5)) | rect_mask(2, 16, 5, 28) | rect_mask(26, 16, 29, 28), set(), set()
+        if facing == 'up':
+            # Solid back of hood covering entire head + smoothly draped V-cowl over shoulders
+            dome = ellipse_mask(16, 13.8, 13.6, 11.8)
+            crown = ellipse_mask(16, 6.2, 11.4, 5.2)
+            neck = rect_mask(8, 22, 23, 26)
+            cowl = (ellipse_mask(16, 26.2, 8.2, 3.6) - rect_mask(0, 0, W, 24)) | rect_mask(12, 28, 19, 29)
+            body = {p for p in (dome | crown) if p[1] <= 25} | neck | cowl
+            # Soft cloth drape creases near nape and lower sides
+            folds = {(x, 24) for x in range(8, 24)} | {(x, 25) for x in range(10, 22)}
+            folds |= {(11, 18), (11, 19), (12, 20), (12, 21), (13, 22), (20, 18), (20, 19), (19, 20), (19, 21), (18, 22)}
+            return body, folds & body, set()
+        if facing == 'side':
+            # Facing RIGHT: sleek ranger hood covering crown + back + pointed back drape,
+            # with a clean visor over the forehead and snug collar under the jaw.
+            dome = ellipse_mask(15.4, 13.8, 13.0, 11.6)
+            crown = ellipse_mask(15.2, 6.2, 11.2, 5.0)
+            # Smooth pointed ranger hood drape at the back-left, curving cleanly down the nape
+            tail = ellipse_mask(5.2, 12.2, 4.2, 4.8) | ellipse_mask(7.5, 18.5, 4.4, 5.2) | {(1, 13), (2, 12), (2, 13), (2, 14), (3, 15)}
+            brow = rect_mask(18, 6, 26, 10) | {(27, 8), (27, 9)}
+            face_cut = rect_mask(15, 11, W, 24) | ellipse_mask(22.2, 17.6, 7.2, 6.5)
+            face_cut -= rect_mask(0, 0, 17, 12) | rect_mask(0, 0, 21, 10)
+            main_part = {p for p in (dome | crown | tail | brow) if p[1] <= 25} - face_cut
+            # Snug cowl hugging neck & draping gently down the back shoulder (no horizontal fins)
+            cowl = rect_mask(8, 24, 21, 26) | rect_mask(7, 25, 16, 27) | rect_mask(9, 27, 14, 28)
+            body = main_part | cowl
+            rim = {(x, y) for (x, y) in main_part if (x + 1, y) in face_cut or (x, y + 1) in face_cut}
+            folds = rim | {(x, 25) for x in range(8, 21)} | {(7, 16), (8, 17), (8, 18), (9, 19), (10, 20), (10, 21)}
+            return body, folds & body, set()
+        # Front ('down'): smooth rounded hood framing the face + snug draped cowl over chest
+        dome = ellipse_mask(16, 13.8, 13.6, 11.8)
+        crown = ellipse_mask(16, 6.2, 11.4, 5.2)
+        opening = ellipse_mask(16, 16.6, 9.8, 8.2)
+        main_part = {p for p in (dome | crown) if p[1] <= 25} - opening
+        # Snug V-drape cowl connected smoothly under the chin (matches torso width)
+        cowl = rect_mask(8, 24, 23, 26) | rect_mask(10, 26, 21, 27) | rect_mask(13, 27, 18, 28)
+        body = main_part | cowl
+        rim = {(x, y) for (x, y) in main_part if any((x + dx, y + dy) in opening for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+        folds = rim | {(x, 25) for x in range(9, 23)} | {(x, 26) for x in range(12, 20)}
+        return body, folds & body, set()
     if kind == 'cap':
         return ellipse_mask(16, 10, 12, 7.5) - rect_mask(0, 12, W, H) | rect_mask(5, 11, 31, 12), rect_mask(16, 11, 31, 12), set()
     if kind == 'crown':
@@ -304,7 +342,7 @@ def chibi(gender='boy', skin='#F2C9A0', hair='spiky', hair_c='#4A2E1E', eyes_s='
                     g[y][x] = dark(skin, .12)
     # 5. hat
     if hat != 'none':
-        hm, band, extra = hat_mask(hat)
+        hm, band, extra = hat_mask(hat, 'up' if facing == 'up' else 'side' if facing in ('right', 'left') else 'down')
         hl_ = blank()
         shade_fill(hl_, hm, hat_c)
         if band: shade_fill(hl_, band, dark(hat_c, .25) if hat != 'cap' else dark(hat_c, .15))

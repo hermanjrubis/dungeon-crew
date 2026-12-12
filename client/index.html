@@ -49,6 +49,7 @@
         <button id="copy-link" type="button" class="btn btn-small btn-outline">Copy link</button>
         <button id="room-lock" type="button" class="btn btn-small btn-outline hidden" aria-pressed="false">Lock room</button>
         <button id="lobby-settings" type="button" class="btn btn-small btn-outline" aria-label="Settings">Settings</button>
+        <div id="lobby-top-comms" class="top-comms-slot"></div>
       </div>
     </header>
     <div class="lobby-body">
@@ -59,6 +60,7 @@
           <div id="color-list" class="color-list"></div>
           <span id="color-note" class="muted small"></span>
         </div>
+        <div id="lobby-chat-slot" class="lobby-chat-slot hidden"></div>
       </div>
       <div class="hero-preview panel">
         <img id="preview-img" alt="" width="240" height="240">
@@ -159,21 +161,21 @@
 
   <!-- Real-time Crew Chat + WebRTC Voice Chat (active in Multiplayer rooms) -->
   <div id="comms-voice-dock" class="comms-voice-dock hidden" aria-label="Voice chat">
-    <div class="comms-voice-row">
-      <button id="comms-voice-btn" type="button" class="hud-pause-btn comms-mic-btn" aria-label="Join voice chat" title="Join voice chat">
-        <svg class="mic-on-ico" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <svg class="mic-off-ico hidden" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
-          <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <span id="comms-vcount" class="comms-vcount hidden">0</span>
-      </button>
-      <button id="comms-vleave-btn" type="button" class="comms-vleave hidden" aria-label="Leave voice chat" title="Leave voice chat">✕</button>
+    <button id="comms-voice-btn" type="button" class="hud-pause-btn comms-mic-btn" aria-label="Join voice chat" title="Join voice chat">
+      <svg class="mic-on-ico" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <svg class="mic-off-ico hidden" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8M4 4l16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span id="comms-vcount" class="comms-vcount hidden">0</span>
+    </button>
+    <div id="comms-vdrop" class="comms-vdrop hidden">
+      <div id="comms-vpeers" class="comms-vpeers"></div>
+      <button id="comms-vleave-btn" type="button" class="comms-vleave hidden" aria-label="Leave voice chat" title="Leave voice chat">✕ Leave voice</button>
     </div>
-    <div id="comms-vpeers" class="comms-vpeers hidden"></div>
   </div>
 
   <aside id="comms-dock" class="comms-dock hidden" aria-label="Crew chat">

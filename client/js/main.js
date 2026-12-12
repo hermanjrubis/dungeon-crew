@@ -11,6 +11,7 @@
       if (window.Cache) Cache.setLastScreen(id);
       if (window.Comms) Comms.updateVisibility();
       if (window.__syncFsBtn) window.__syncFsBtn();
+      if (window.__syncTopSlots) window.__syncTopSlots();
     }
   };
   window.App = App;
@@ -32,6 +33,31 @@
   let lastSnap = null;
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const fsBtn = document.getElementById('fs-btn');
+  const syncTopSlots = () => {
+    const vdock = document.getElementById('comms-voice-dock');
+    const screen = App.screen;
+    let slot = null;
+    if (screen === 'lobby') slot = document.getElementById('lobby-top-comms');
+    else if (screen === 'game') slot = document.getElementById('hud-top-comms');
+    else if (screen === 'shop') slot = document.getElementById('shop-top-comms');
+    if (slot) {
+      // Order: in-game puts [Fullscreen][Mic] so Mic sits directly beside Quick Chat;
+      // lobby/shop puts [Mic][Fullscreen] so Fullscreen sits cleanly on the far right edge.
+      const order = screen === 'game' ? [fsBtn, vdock] : [vdock, fsBtn];
+      for (const el of order) {
+        if (!el) continue;
+        el.classList.add('is-docked');
+        if (el.parentElement !== slot) slot.append(el);
+      }
+    } else {
+      for (const el of [vdock, fsBtn]) {
+        if (!el) continue;
+        el.classList.remove('is-docked');
+        if (el.parentElement !== document.body) document.body.append(el);
+      }
+    }
+  };
+  window.__syncTopSlots = syncTopSlots;
   const syncFsBtn = () => {
     if (!fsBtn) return;
     const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -42,13 +68,16 @@
     fsBtn.classList.toggle('fs-on', on);
     fsBtn.querySelector('.fs-enter-ico').classList.toggle('hidden', on);
     fsBtn.querySelector('.fs-exit-ico').classList.toggle('hidden', !on);
-    fsBtn.classList.remove('in-game', 'in-lobby', 'in-town');
+    fsBtn.classList.remove('in-game', 'in-lobby', 'in-town', 'in-shop', 'in-end');
     if (App.screen === 'game') fsBtn.classList.add('in-game');
     else if (App.screen === 'lobby') fsBtn.classList.add('in-lobby');
     else if (App.screen === 'town') fsBtn.classList.add('in-town');
+    else if (App.screen === 'shop') fsBtn.classList.add('in-shop');
+    else if (App.screen === 'end') fsBtn.classList.add('in-end');
     // Hide during dungeon loading/title card
     const gameLoading = App.screen === 'game' && (!lastSnap || !!lastSnap.transition);
     fsBtn.classList.toggle('hidden', gameLoading);
+    syncTopSlots();
   };
   window.__syncFsBtn = syncFsBtn;
   const syncFull = () => { fullBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Go fullscreen'; syncFsBtn(); };

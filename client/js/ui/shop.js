@@ -73,6 +73,11 @@
        <span class="team-name">${esc(p.name)}${p.id === me.id ? ' (you)' : ''}</span>
        <span class="muted small">${p.ready ? 'ready' : 'shopping'}</span></span>`).join('');
 
+    // Rescue shared top-slot buttons before replacing shop DOM.
+    for (const sid of ['fs-btn', 'comms-voice-dock']) {
+      const node = document.getElementById(sid);
+      if (node && root.contains(node)) document.body.append(node);
+    }
     root.innerHTML = `
       <div class="shop-top">
         <div>
@@ -84,7 +89,10 @@
           <span class="shop-timer-track"><span class="shop-timer-fill"></span></span>
           <span class="muted small">The crew moves on when time runs out</span>
         </div>
-        <span class="shop-gold">${icon('coin', null, 28)}${me.gold}</span>
+        <div class="shop-top-right">
+          <span class="shop-gold">${icon('coin', null, 28)}${me.gold}</span>
+          <div id="shop-top-comms" class="top-comms-slot"></div>
+        </div>
       </div>
       <div class="shop-body">
         <div class="panel shop-me">
@@ -130,6 +138,7 @@
       AvatarUI.applyToImg(av, lk, me.heroClass);
     }
     updateTimer();
+    if (window.__syncTopSlots) window.__syncTopSlots();
   }
 
   const TROPHY_WEAPONS = { knight: 'Dragonfang Sword', archer: 'Emberstorm Bow', mage: 'Wyrmflame Staff', warden: 'Mountainheart', engineer: 'Thunder Gauntlet', cleric: 'Halo of Dawn' };
@@ -160,6 +169,11 @@
   function renderStoryEnd(state) {
     const root = document.getElementById('end');
     const boss = FINAL_BOSS[state.floorIndex];
+    // Rescue shared top-slot buttons before replacing shop DOM.
+    for (const sid of ['fs-btn', 'comms-voice-dock']) {
+      const node = document.getElementById(sid);
+      if (node && root.contains(node)) document.body.append(node);
+    }
     root.innerHTML = `
       <div class="end-card victory">
         <h1>${esc(state.floorName)} cleared!</h1>
@@ -186,6 +200,11 @@
         <span class="muted small">${esc(HEROES[p.heroClass].name)} · Level ${p.level}</span>
         <span class="hud-gold">${p.gold} gold</span>
       </div>`).join('');
+    // Rescue shared top-slot buttons before replacing shop DOM.
+    for (const sid of ['fs-btn', 'comms-voice-dock']) {
+      const node = document.getElementById(sid);
+      if (node && root.contains(node)) document.body.append(node);
+    }
     root.innerHTML = `
       <div class="end-card">
         <h1>Floor ${state.floorIndex + 1} cleared!</h1>
@@ -226,6 +245,11 @@
         <span class="trophy">${smallIcon('weapon5', p.heroClass)}<span class="trophy-name">${esc(TROPHY_WEAPONS[p.heroClass])}</span><span class="trophy-tag">Legendary</span></span>
       </div>`;
     }).join('');
+    // Rescue shared top-slot buttons before replacing shop DOM.
+    for (const sid of ['fs-btn', 'comms-voice-dock']) {
+      const node = document.getElementById(sid);
+      if (node && root.contains(node)) document.body.append(node);
+    }
     root.innerHTML = `
       <div class="end-card victory">
         <h1>${esc(cap(FINAL_BOSS[state.floorIndex] || 'The last boss'))} is defeated!</h1>
